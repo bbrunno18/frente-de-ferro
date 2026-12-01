@@ -1,95 +1,107 @@
-# game-3d starter (three.js + Rapier)
+<div align="center">
 
-A complete, small 3D game — **Sky Cores**: run, jump and dash across floating islands to collect
-every energy core before the clock runs out, avoiding patrol drones. It exists to be *changed*:
-the engine layer is fixed scaffolding, the game layer is the part you rewrite.
+# ⚔️ Frente de Ferro
+
+### Estratégia em tempo real para o celular. Partidas curtas, guerra de verdade.
+
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Three.js](https://img.shields.io/badge/Three.js-000000?style=for-the-badge&logo=threedotjs&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![Capacitor](https://img.shields.io/badge/Capacitor-119EFF?style=for-the-badge&logo=capacitor&logoColor=white)
+![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+![iOS](https://img.shields.io/badge/iOS-000000?style=for-the-badge&logo=apple&logoColor=white)
+
+</div>
+
+## 🎮 O jogo
+
+**Frente de Ferro** é um RTS (estratégia em tempo real) de bases feito para o toque. Você constrói a base, coleta Cristal de Cobalto, treina tropas e destrói as construções do inimigo. Cada partida dura de 10 a 20 minutos.
+
+Tudo é original: universo, facções, história, gráficos e sons (os gráficos e sons são gerados por código).
+
+## 🛡️ Duas facções, dois jeitos de vencer
+
+| | **Vanguarda Solar** | **Sindicato Ferro** |
+|---|---|---|
+| Estilo | Blindados, energia e defesa | Velocidade, artilharia e pressão |
+| Vantagem | Mais blindagem e mais energia | Mais velocidade e alcance |
+| Tropa exclusiva | Tanque Prisma | Artilharia Pesada |
+| Superpoder | **Pulso Solar**, um feixe orbital em área | **Barragem de Artilharia**, uma chuva de obuses |
+
+## ✨ O que você encontra no jogo
+
+- 🗺️ **Campanha com missões**, começando por um tutorial guiado ("Primeiro Contato").
+- 🤖 **Escaramuça contra IA**, com dificuldades diferentes e mapas gerados automaticamente.
+- 🌐 **Partidas online** entre jogadores.
+- 🏗️ **Economia e energia de verdade.** Sem energia, a produção cai pela metade e o radar desliga.
+- 🌳 **Árvore de tecnologia**, evolução de tropas em 3 níveis e veterania por abates.
+- 📖 **História com peso moral:** *quem poderia ter evitado a guerra?*
+- 🏆 **Conquistas** e efeitos sonoros gerados por código.
+- 📱 **Feito para o toque:** caixa de seleção, seleção do exército inteiro, zoom em pinça e minimapa. No computador, usa mouse e teclado.
+- 🚫 **Sem anúncios.**
+
+## 💰 Modelo de negócio
+
+Baixar é grátis. As primeiras missões, a escaramuça e o online são gratuitos. A **Edição Completa** é uma compra única dentro do app e libera o restante da campanha e os conteúdos futuros.
+
+O mesmo código gera **dois apps**:
+
+| Versão | Para quê |
+|---|---|
+| **Completo** (`br.com.frentedeferro.rts`) | Google Play e App Store, com compra pela loja do aparelho e "Restaurar compras" |
+| **Demo** (`br.com.frentedeferro.demo`) | Teste fechado, TestFlight e envio a amigos |
+
+## 🧱 Tecnologia
+
+TypeScript, Vite, Three.js, PeerJS (partidas online), Capacitor 7 (Android e iOS) e `cordova-plugin-purchase` (compra no app).
+
+## 🚀 Como rodar
 
 ```bash
-pnpm install
-pnpm dev      # http://localhost:5173
-pnpm build    # typecheck + production build + JS/font budgets + total-size report
-pnpm test     # unit tests (rules, save, i18n, level)
-pnpm smoke    # after build: headless browser playthrough + screenshots in shots/
+npm install
+npm run dev            # abra o endereço "Network" no celular (mesmo Wi-Fi)
 ```
 
-## Layout
+Outros comandos úteis:
 
-| Path | Role | Change it? |
-| --- | --- | --- |
-| `src/engine/loop.ts` | Fixed 60 Hz simulation + interpolated rendering | Rarely |
-| `src/engine/input.ts` | Keyboard/mouse, gamepad, touch → one action state | Add actions here |
-| `src/engine/physics.ts` | Rapier world, collider helpers, render interpolation | Rarely |
-| `src/engine/renderer.ts` | WebGL renderer, quality presets, bloom | Rarely |
-| `src/engine/audio.ts` | Music/SFX buses, synthesized SFX, `load()` for files | Add sounds |
-| `src/engine/save.ts` | Versioned localStorage save + leaderboard | Add fields + parsing |
-| `src/engine/i18n.ts` | en / zh-CN, browser detection, saved choice wins | Rarely |
-| `src/engine/assets.ts` | Cached GLTF/texture loading with progress | Use it for models |
-| `src/game/config.ts` | Source defaults and active gameplay configuration | Yes |
-| `src/game/tuning.ts` | Tweak catalog, atomic validation and activation boundaries | Yes |
-| `src/game/rules.ts` | Pure score/lives/clock/win rules (unit tested) | Yes |
-| `src/game/world.ts` | Level layout, sky, lights, islands, stones, lifts | Yes |
-| `src/game/player.ts` | Character controller + game feel + procedural model | Yes |
-| `src/game/*.ts` | Camera, cores, drones, particles, scene orchestration | Yes |
-| `src/ui/`, `src/styles/main.css` | HTML/CSS title, HUD, pause, settings, results | Yes |
-| `src/i18n/*.json` | All player-facing text (both files, same keys) | Yes |
+```bash
+npm run build:mobile   # compila e sincroniza com Android e iOS
+npm run open:android   # abre no Android Studio
+npm run open:ios       # abre no Xcode (precisa de macOS)
+npm run sim -- normal 12   # simula IA contra IA e mostra economia e exército
+npm run test:missions
+npm run test:balance
+```
 
-## Rules for changes
+## 🕹️ Controles
 
-- **Simulation in `step()`, visuals in `render()`/`animate()`.** Gameplay state only changes in
-  fixed steps; read presses there with `input.consume(action)`, never `pressed()`.
-- **Rules stay pure.** Scoring, win/lose and progression go in `rules.ts` with tests; scene code
-  reports events and reads state.
-- **Every visible string is an i18n key** in both `en.json` and `zh-CN.json` (a test enforces
-  matching keys and placeholders). English and Chinese use the bundled Manus CC0 fonts in `public/fonts/`;
-  if you add new Chinese text, check it renders (missing glyphs fall back to system fonts).
-- **UI is HTML/CSS**, not canvas. Keep the game look: display font, outlined text, hard offset
-  shadows, skewed buttons, notched panels. Menus must stay keyboard/gamepad navigable
-  (`data-nav` on focusable controls).
-- **Colliders come from the helpers** in `physics.ts` with the same sizes as the meshes.
-- Keep `npm run build` within the JS/font budgets (`scripts/check-size.mjs`) and `npm run smoke` green.
-  Total game asset size is reported without a hard limit.
+| Ação | Celular | Computador |
+|---|---|---|
+| Selecionar e ordenar | Toque | Clique e botão direito |
+| Caixa de seleção | Botão **▭ Caixa** e arrastar | Arrastar |
+| Selecionar todo o exército | Botão **⚔ Exército** | Botão **⚔ Exército** |
+| Mover a câmera | Arrastar, 2 dedos ou minimapa | Setas, WASD ou borda da tela |
+| Zoom | Pinça | Roda do mouse |
 
-## Controls
+## 📚 Documentação do projeto
 
-Keyboard/mouse: WASD move, mouse look (click to capture), Space jump (hold = higher), Shift
-sprint, F or left click dash, Esc pause. Gamepad: left stick, right stick, A jump, X/RB dash,
-LB sprint, Start pause. Touch: left-side stick, right-side drag to look, JUMP / DASH buttons.
+- [`docs/GDD.md`](docs/GDD.md): design do jogo (facções, mecânicas, economia)
+- [`docs/HISTORIA.md`](docs/HISTORIA.md): a origem da guerra
+- [`docs/APP.md`](docs/APP.md): como gerar os apps para iPhone, iPad e Android
+- [`docs/DESENVOLVIMENTO.md`](docs/DESENVOLVIMENTO.md): guia técnico de desenvolvimento
 
-## Credits
+---
 
-Fonts: ManusCC0 (regular, medium, bold) and ManusCC0 Sans CJK SC — CC0 1.0.
-The bundled Chinese font preserves its 6,547-codepoint repertoire; no font download is required.
-See `public/fonts/ManusCC0-LICENSE.txt`.
-Libraries: three.js (MIT), Rapier (Apache-2.0).
+## 🤝 Quer um sistema assim para o seu negócio?
 
-## Preview Tweak
+Este projeto faz parte do portfólio da **BR Intelligence**: sistemas sob medida, agentes de IA que atendem no WhatsApp e sites feitos para vender. O foco são empresas e clínicas que querem atender melhor, perder menos clientes e ganhar tempo.
 
-`src/game/tuning.ts` is this game's parameter manager. The Addon panel reads its
-catalog; `config.ts` owns source defaults and the active configuration used by gameplay.
-When adapting the game, keep only controls with actual gameplay consumers, and preserve
-stable IDs for unchanged parameters. Define ranges, units and the correct activation
-boundary. Register through `scripts/manus-tuning/adapter.js` only under `import.meta.env.DEV`.
-Keep the Vite plugin and `scripts/__manus__/` helpers intact; production builds exclude
-the browser adapter and never inject the bridge.
+- 💬 **Fale agora com o nosso agente de IA no WhatsApp:** [wa.me/556193541717](https://wa.me/556193541717?text=Ol%C3%A1!%20Vim%20pelo%20seu%20GitHub%20e%20quero%20saber%20mais%20sobre%20os%20seus%20sistemas.)
+- ✉️ **E-mail:** [bbrunno18@yahoo.com.br](mailto:bbrunno18@yahoo.com.br)
+- 🌐 **Site:** https://br-intelligence.vercel.app
+- 💼 **Mais projetos:** https://github.com/bbrunno18
+- 📍 **Brasília/DF**, com atendimento para todo o Brasil
 
-Apply changes preview state only. `LIVE` parameters are read in the next game update;
-`NEXT_ACTION` parameters activate at the relevant jump/dash start; `NEXT_RUN` parameters
-activate in `Game.start`. Model/collider size and gravity are not exposed by this version.
-Do not mutate the source defaults or persist Apply to localStorage. Save with Manus
-checks the snapshot against the current catalog and edits `DEFAULT_CONFIG`, then uses
-the normal Three.js Web build/checkpoint workflow. Keep existing gameplay parameter
-managers when extending an older project; do not create a competing store.
+> Tem uma ideia, um processo manual que cansa ou um atendimento que perde cliente? Chame o agente no WhatsApp e vamos transformar isso em sistema.
 
-For server-authoritative multiplayer, expose local cosmetic controls only until gameplay
-parameters have explicit server-side development support. The descriptor's GAMEPLAY flag
-is a classification, not server authorization or ranked-score enforcement.
-
-The preview plugin reads the ignored `.manus-webdev/preview-identity.json` v1 projection
-written by the Runtime when initializing, attaching or restoring this project. It contains
-only the resource ID and canonical project directory; private Host bindings and starter
-receipts are not template dependencies. Missing identity disables the bridge.
-The manager latches `tuning.unranked` when non-default GAMEPLAY values become active and
-resets it only at the next run using that run's active values. `Game` snapshots this onto
-`RunState.unranked`; local results cannot save such runs. Preserve this guard when changing
-scoring. When adding online leaderboards, skip submissions for unranked runs and enforce
-eligibility in the authoritative server too; client flags are not proof of a fair score.
+<sub>Criado por **Brunno Almeida** · BR Intelligence</sub>
