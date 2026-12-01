@@ -525,12 +525,41 @@ export class World {
     }
   }
   orderMove(units: Entity[], x: number, y: number) {
-    const n = units.length;
-    const cols = Math.ceil(Math.sqrt(n));
-    const rows = Math.ceil(n / cols);
-    units.forEach((u, i) => {
-      const cx = (i % cols) - (cols - 1) / 2, cy = Math.floor(i / cols) - (rows - 1) / 2;
-      u.order = { t: 'move', x: Math.max(16, Math.min(MAP_W * TILE - 16, x + cx * 28)), y: Math.max(16, Math.min(MAP_H * TILE - 16, y + cy * 28)) };
+    if (!units.length) return;
+    if (units.length === 1) {
+      const u = units[0];
+      u.order = { t: 'move', x: Math.max(16, Math.min(MAP_W * TILE - 16, x)), y: Math.max(16, Math.min(MAP_H * TILE - 16, y)) };
+      u.needPath = true; u.auto = null; u.path = [];
+      return;
+    }
+
+    const cx0 = units.reduce((s, u) => s + u.x, 0) / units.length;
+    const cy0 = units.reduce((s, u) => s + u.y, 0) / units.length;
+    const ang = Math.atan2(y - cy0, x - cx0);
+    const cos = Math.cos(ang), sin = Math.sin(ang);
+
+    // Formação tática: blindados na frente, infantaria no meio, artilharia/snipers atrás
+    const sorted = [...units].sort((a, b) => {
+      const score = (e: Entity) => (e.def.range >= 8 ? 2 : e.def.category === 'vehicle' ? 0 : 1);
+      return score(a) - score(b);
+    });
+
+    const cols = Math.ceil(Math.sqrt(sorted.length));
+    const rows = Math.ceil(sorted.length / cols);
+
+    sorted.forEach((u, i) => {
+      const col = (i % cols) - (cols - 1) / 2;
+      const row = Math.floor(i / cols) - (rows - 1) / 2;
+      const lx = -row * 28;
+      const ly = col * 28;
+      const gx = x + lx * cos - ly * sin;
+      const gy = y + lx * sin + ly * cos;
+
+      u.order = {
+        t: 'move',
+        x: Math.max(16, Math.min(MAP_W * TILE - 16, gx)),
+        y: Math.max(16, Math.min(MAP_H * TILE - 16, gy)),
+      };
       u.needPath = true; u.auto = null; u.path = [];
     });
   }

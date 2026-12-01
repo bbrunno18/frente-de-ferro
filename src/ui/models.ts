@@ -356,20 +356,40 @@ function buildStructure(kind: Kind, f: Faction): THREE.Group {
   g.add(cyl(0.3, 0.3, 26, c.black, W / 2 - 4, 3, -D / 2 + 4, 4));
   switch (kind) {
     case 'conyard': {
-      g.add(box(W - 16, 20, D - 16, c.steel, 0, 3, 0), box(W - 22, 3, D - 22, c.main, 0, 23, 0));
-      const bw = (W - 16) / 2, bd = (D - 16) / 2;
-      windows(g, c, 5, W - 36, 12, bd + 0.3, 'z'); windows(g, c, 5, W - 36, 12, -bd - 0.3, 'z');
-      windows(g, c, 5, D - 36, 12, bw + 0.3, 'x'); windows(g, c, 5, D - 36, 12, -bw - 0.3, 'x');
-      g.add(decal(f, 17, 0, 14, bd + 0.9), decal(f, 17, bw + 0.9, 14, 0, Math.PI / 2));
-      g.add(cyl(26, 28, 6, c.steelD, 0, 26, 0, 20), sph(20, c.light, 0, 32, 0, 1, 0.8, 1, true));
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(21, 1.1, 6, 28), c.accent); ring.rotation.x = Math.PI / 2; ring.position.y = 33; g.add(ring);
-      g.add(sph(6, c.accent, 0, 48, 0));
-      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        const px = x * (W / 2 - 10), pz = z * (D / 2 - 10);
-        g.add(cyl(6, 7, 34, c.dark, px, 3, pz, 10), cone(7, 8, c.main, px, 37, pz, 10), cyl(6.4, 6.4, 2, c.hazard, px, 12, pz, 10), sph(1.5, c.red, px, 46.5, pz));
+      g.add(box(W - 14, 18, D - 14, c.steel, 0, 3, 0), box(W - 20, 3, D - 20, c.main, 0, 21, 0));
+      const bw = (W - 14) / 2, bd = (D - 14) / 2;
+      windows(g, c, 5, W - 36, 11, bd + 0.3, 'z');
+      windows(g, c, 5, D - 36, 11, bw + 0.3, 'x');
+      g.add(decal(f, 18, 0, 13, bd + 0.9), decal(f, 18, bw + 0.9, 13, 0, Math.PI / 2));
+
+      g.add(cyl(22, 25, 8, c.steelD, -8, 24, -6, 16), sph(16, c.light, -8, 32, -6, 1, 0.75, 1, true));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(18, 1.4, 6, 24), c.accent);
+      ring.rotation.x = Math.PI / 2; ring.position.set(-8, 33, -6); g.add(ring);
+
+      // Guindaste articulado estilo C&C Construction Yard
+      const crane = new THREE.Group();
+      crane.position.set(18, 24, 14);
+      crane.add(cyl(6, 7, 10, c.hazard, 0, 0, 0, 10));
+      const arm1 = box(5, 32, 5, c.hazard, 0, 8, 0);
+      arm1.rotation.z = -0.45; arm1.position.set(7, 20, 0);
+      const arm2 = box(4, 26, 4, c.steel, 0, 0, 0);
+      arm2.rotation.z = 0.65; arm2.position.set(22, 26, 0);
+      const claw = new THREE.Group();
+      claw.position.set(30, 17, 0);
+      claw.add(cyl(3.5, 2, 4, c.black, 0, 0, 0, 8));
+      for (const sd of [-1, 1]) {
+        const finger = box(1.4, 7, 2, c.steelD, 0, -4, sd * 2.8);
+        finger.rotation.x = sd * 0.35;
+        claw.add(finger);
       }
-      for (let i = 0; i < 3; i++) g.add(box(7, 3, 7, c.steelD, -16 + i * 10, 26, -(D / 2 - 22)), box(5, 1, 5, c.black, -16 + i * 10, 29, -(D / 2 - 22)));
-      g.add(cyl(0.9, 0.9, 28, c.black, 24, 26, -22, 6), sph(2, c.red, 24, 55, -22));
+      crane.add(arm1, arm2, claw);
+      g.add(crane);
+      g.userData.spin = crane; g.userData.spinSpeed = 0.35;
+
+      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const px = x * (W / 2 - 9), pz = z * (D / 2 - 9);
+        g.add(cyl(5.5, 6.5, 30, c.dark, px, 3, pz, 8), cyl(6, 6, 2.2, c.hazard, px, 14, pz, 8), sph(1.6, c.red, px, 35, pz));
+      }
       g.userData.h = 56; break;
     }
     case 'power': {
@@ -427,14 +447,20 @@ function buildStructure(kind: Kind, f: Faction): THREE.Group {
       g.userData.h = 50; break;
     }
     case 'lab': {
-      g.add(box(W - 14, 16, D - 14, mat('#2d4a63', { metal: 0.5, rough: 0.4 }), 0, 3, 0), box(W - 18, 2.5, D - 18, c.main, 0, 19, 0));
-      windows(g, c, 4, W - 34, 11, (D - 14) / 2 + 0.3, 'z', 4, 3.4); windows(g, c, 4, D - 34, 11, (W - 14) / 2 + 0.3, 'x', 4, 3.4);
-      g.add(sph(16, c.glass, 0, 21.5, 0, 1, 0.9, 1, true));
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(16.5, 1, 6, 24), c.steelD); ring.rotation.x = Math.PI / 2; ring.position.y = 21.8; g.add(ring);
-      for (let i = -1; i <= 1; i++) g.add(cyl(2.6, 2.6, 18, c.crystal, i * 7, 21.5, 0, 8));
-      g.add(decal(f, 11, 0, 11, -(D - 14) / 2 - 0.9, Math.PI));
-      g.add(sph(4, c.red, W / 2 - 10, 26, -D / 2 + 10), cyl(1, 1, 14, c.black, W / 2 - 10, 19, -D / 2 + 10, 6));
-      g.userData.h = 40; break;
+      g.add(cyl(26, 29, 8, c.concrete, 0, 3, 0, 8), box(W - 14, 14, D - 14, c.steel, 0, 11, 0));
+      windows(g, c, 4, W - 32, 16, (D - 14) / 2 + 0.3, 'z', 4, 3.2);
+      windows(g, c, 4, D - 32, 16, (W - 14) / 2 + 0.3, 'x', 4, 3.2);
+
+      g.add(cyl(15, 18, 12, c.main, 0, 25, 0, 12));
+      g.add(cyl(11, 11, 14, c.crystal, 0, 37, 0, 12));
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.4;
+        g.add(box(3, 18, 3, c.steelD, Math.cos(a) * 12, 35, Math.sin(a) * 12));
+      }
+      g.add(sph(11, c.light, 0, 51, 0, 1, 0.7, 1, true));
+      g.add(cyl(0.8, 1.2, 18, c.black, 0, 58, 0, 6), sph(2.2, c.accent, 0, 77, 0));
+      g.add(decal(f, 12, 0, 17, -(D - 14) / 2 - 0.9, Math.PI));
+      g.userData.h = 58; break;
     }
     case 'helipad': {
       g.add(box(W - 8, 2, D - 8, c.concrete, 0, 3, 0));
@@ -507,15 +533,35 @@ function buildUnit(kind: Kind, f: Faction): THREE.Group {
       g.userData.h = 20; break;
     }
     case 'tank': {
-      tracks(36, 24); g.add(box(34, 9, 22, c.main, 0, 5, 0), box(30, 2, 18, c.dark, -1, 14, 0), box(32, 5, 2, c.dark, 0, 5, 12.5), box(32, 5, 2, c.dark, 0, 5, -12.5));
-      g.add(box(6, 2, 14, c.steelD, -16, 12, 0), sph(1.4, c.lit, 17, 11, -7), sph(1.4, c.lit, 17, 11, 7));
-      const t = new THREE.Group(); t.position.y = 16;
-      t.add(box(17, 8, 15, c.light, -1, 0, 0), box(10, 1.6, 12, c.dark, -1, 8, 0), sph(3, c.accent, -3, 9.5, 0), roll(2.4, 2, c.steelD, -4, 9, 4.4, 8), cyl(0.5, 0.5, 18, c.black, -9, 8, -5, 4));
-      t.add(decal(f, 7, -1, 8.9, 0, 0, -Math.PI / 2));
-      const bar = new THREE.Group(); bar.position.set(7, 4.5, 0);
-      bar.add(barrel(2, 2.5, 22, c.steelD), cyl(3, 3, 4, c.black, 20, -2, 0, 8).rotateZ(Math.PI / 2)); (bar.children[1] as THREE.Object3D).position.set(21, 0, 0);
+      for (const x of [-11, 11]) for (const z of [-13.5, 13.5]) {
+        g.add(box(17, 7.5, 5.5, c.black, x, 0, z), box(18, 1.5, 6.2, c.steelD, x, 7.5, z));
+        for (const wx of [-5, 5]) g.add(roll(3.2, 5.8, c.steel, x + wx, 3.8, z, 8));
+      }
+      g.add(box(38, 9.5, 23, c.main, 0, 5, 0), box(32, 2.5, 19, c.dark, -1, 14.5, 0));
+      g.add(box(7, 4, 24, c.hazard, 16, 6, 0), sph(1.5, c.lit, 19.5, 11, -8), sph(1.5, c.lit, 19.5, 11, 8));
+
+      const t = new THREE.Group(); t.position.y = 17;
+      t.add(box(19, 8.5, 18, c.light, -2, 0, 0), box(12, 1.8, 14, c.dark, -2, 8.5, 0));
+      t.add(decal(f, 8, -2, 9.5, 0, 0, -Math.PI / 2));
+
+      for (const z of [-10.5, 10.5]) {
+        t.add(box(11, 6, 4.5, c.steelD, -3, 2, z));
+        for (const dy of [1, 3]) {
+          const tip = cone(1.1, 3, c.red, 0, 0, 0, 6).rotateZ(-Math.PI / 2);
+          tip.position.set(3.5, dy, z);
+          t.add(tip);
+        }
+      }
+
+      const bar = new THREE.Group(); bar.position.set(7.5, 4.5, 0);
+      for (const z of [-3.2, 3.2]) {
+        const b = barrel(1.8, 2.3, 24, c.steelD); b.position.z = z;
+        const muzzle = cyl(2.6, 2.6, 3.5, c.black, 0, 0, 0, 8).rotateZ(Math.PI / 2);
+        muzzle.position.set(23, 0, z);
+        bar.add(b, muzzle);
+      }
       t.add(bar);
-      g.add(t); g.userData.barrel = bar; g.userData.h = 28; break;
+      g.add(t); g.userData.barrel = bar; g.userData.h = 30; break;
     }
     case 'artillery': {
       tracks(42, 26); g.add(box(40, 9, 24, c.main, 0, 5, 0), box(16, 5, 24, c.dark, -12, 14, 0), box(8, 1.4, 26, c.hazard, 14, 5, 0));

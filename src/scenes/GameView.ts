@@ -117,6 +117,7 @@ export class GameView {
   private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private ents = new Map<number, Rec>();
   private fogTex!: THREE.CanvasTexture;
+  private fogImg: ImageData | null = null;
   private fogCtx!: CanvasRenderingContext2D;
   private crystalInst!: THREE.InstancedMesh;
   private crystalPool!: THREE.InstancedMesh;
@@ -1390,6 +1391,18 @@ export class GameView {
     this.smokeT += dt;
     if (this.smokeT > 0.28) {
       this.smokeT = 0;
+      // fumaça contínua nas chaminés de fábricas e refinarias
+      if (this.q !== 'low' && Math.random() < 0.35) {
+        for (const e of w.entities) {
+          if (!e.alive || !e.building || !w.isVisible(e) || !this.nearCam(e.x, e.y)) continue;
+          if (e.kind === 'factory' || e.kind === 'refinery') {
+            this.emit('smoke', e.x - 16, 46, e.y - 10, {
+              vx: rnd(3, 8), vy: rnd(12, 20), vz: rnd(-2, 2),
+              s0: 5, s1: 18, life: 2.2, a: 0.25, color: 0xc8c4bc,
+            });
+          }
+        }
+      }
       for (const wk of this.wrecks) if (Math.random() < 0.35 && this.nearCam(wk.x, wk.z) && this.q !== 'low') this.emit('smoke', wk.x + rnd(-4, 4), 12, wk.z + rnd(-4, 4), { vy: rnd(10, 18), vx: rnd(2, 7), s0: 5, s1: 18, life: 2.4, a: 0.3, color: 0x2e2a26 });
       for (const e of w.entities) {
         if (e.alive && !e.building && e.def.category === 'vehicle' && e.hp < e.maxHp * 0.5 && w.isVisible(e) && this.nearCam(e.x, e.y)) {
@@ -1441,21 +1454,36 @@ export class GameView {
     }
     this.crystalPool.count = g2; this.crystalPool.instanceMatrix.needsUpdate = true;
     [...cells.values()].sort((a2, b2) => b2.n - a2.n).forEach((c, i) => { const l = this.crystalLights[i]; if (l) { l.position.set(c.x / c.n, 22, c.y / c.n); l.intensity = Math.min(1, c.n / 8) * 7; } });
-    this.crystalGlow.geometry.dispose();
-    this.crystalGlow.geometry = new THREE.BufferGeometry();
-    this.crystalGlow.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const geo = this.crystalGlow.geometry;
+    const oldAttr = geo.getAttribute('position') as THREE.BufferAttribute | undefined;
+    if (oldAttr && oldAttr.array.length >= pos.length) {
+      (oldAttr.array as Float32Array).set(pos);
+      oldAttr.needsUpdate = true;
+      geo.setDrawRange(0, pos.length / 3);
+    } else {
+      const buf = new Float32Array(Math.max(pos.length, 3600));
+      buf.set(pos);
+      geo.setAttribute('position', new THREE.BufferAttribute(buf, 3));
+      geo.setDrawRange(0, pos.length / 3);
+    }
+    geo.computeBoundingSphere(); // os pontos mudam de lugar: sem isso o recorte por câmera usaria a esfera antiga
   }
 
   private drawFog() {
     const w = this.world, ctx = this.fogCtx;
-    const img = ctx.createImageData(MAP_W, MAP_H);
-    for (let i = 0; i < MAP_W * MAP_H; i++) {
-      img.data[i * 4] = 9; img.data[i * 4 + 1] = 8; img.data[i * 4 + 2] = 6;
-      img.data[i * 4 + 3] = w.visible[i] ? 0 : w.explored[i] ? 120 : 255;
+    if (!this.fogImg || this.fogImg.width !== MAP_W || this.fogImg.height !== MAP_H) {
+      this.fogImg = ctx.createImageData(MAP_W, MAP_H);
     }
-    ctx.putImageData(img, 0, 0);
+    const data = this.fogImg.data;
+    let ex = 0;
+    for (let i = 0; i < MAP_W * MAP_H; i++) {
+      const p = i * 4;
+      data[p] = 9; data[p + 1] = 8; data[p + 2] = 6;
+      data[p + 3] = w.visible[i] ? 0 : w.explored[i] ? 120 : 255;
+      ex += w.explored[i];
+    }
+    ctx.putImageData(this.fogImg, 0, 0);
     this.fogTex.needsUpdate = true;
-    let ex = 0; for (let i = 0; i < MAP_W * MAP_H; i++) ex += w.explored[i];
     if (ex !== this.exploredN) { this.exploredN = ex; this.crystalRev = -1; }
   }
 
@@ -1708,6 +1736,29 @@ export class GameView {
           c.beginPath(); c.moveTo(cx - 3.5, cy + 2.5); c.lineTo(cx, cy - 1); c.lineTo(cx + 3.5, cy + 2.5); c.stroke();
         }
       }
+    }
+    // linhas de ordem tática das unidades selecionadas (verde = mover, vermelho = atacar)
+    for (const u of this.selection) {
+      if (!u.alive || u.building || u.team !== me || u.order.t === 'idle') continue;
+      const p0 = this.proj(u.x, 1, u.y);
+      if (!p0.ok) continue;
+      let tx = u.x, ty = u.y, isAtk = false;
+      if (u.order.t === 'move' || u.order.t === 'amove' || u.order.t === 'patrol') {
+        tx = u.order.x; ty = u.order.y; isAtk = u.order.t === 'amove';
+      } else if ((u.order.t === 'attack' || u.order.t === 'capture') && u.order.target.alive) {
+        tx = u.order.target.x; ty = u.order.target.y; isAtk = true;
+      } else continue;
+      const p1 = this.proj(tx, 1, ty);
+      if (!p1.ok) continue;
+      c.save();
+      c.strokeStyle = isAtk ? 'rgba(255, 90, 70, 0.75)' : 'rgba(124, 252, 154, 0.65)';
+      c.lineWidth = 1.6;
+      c.setLineDash([6, 5]);
+      c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = isAtk ? '#ff5a46' : '#7cfc9a';
+      c.beginPath(); c.arc(p1.x, p1.y, 3.2, 0, Math.PI * 2); c.fill();
+      c.restore();
     }
     this.marks = this.marks.filter(m => (m.t += dt) < 0.6);
     if (this.tgt === 'sp' && this.hoverG) this.poly(this.ringPoly(this.hoverG.x, this.hoverG.y, SP_RADIUS * TILE), 'rgba(255,200,80,.95)', 3);
