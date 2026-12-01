@@ -4,7 +4,6 @@ import { DEFS, FACTIONS, Faction, Kind, TILE } from '../config';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { Storage } from '../systems/Storage';
-import tankUrl from '../assets/models/tank.glb?url';
 import tank2Url from '../assets/models/tank2.glb?url';
 import tank3Url from '../assets/models/tank3.glb?url';
 import tank4Url from '../assets/models/tank4.glb?url';
@@ -15,7 +14,6 @@ import tank4Url from '../assets/models/tank4.glb?url';
  *  len = comprimento final em px do mundo; yaw = giro para a frente apontar para +X. Licenças: src/assets/models/LICENSES.md */
 interface GlbSpec { url: string; len: number; yaw: number }
 const GLB: Partial<Record<Kind, GlbSpec>> = {
-  tank: { url: tankUrl, len: 44, yaw: Math.PI },
   artillery: { url: tank2Url, len: 50, yaw: Math.PI },
   prism: { url: tank3Url, len: 50, yaw: Math.PI },
   cryo: { url: tank4Url, len: 54, yaw: Math.PI },
