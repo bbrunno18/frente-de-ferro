@@ -45,13 +45,29 @@ export class AI {
 
   private home(): Entity | null { return this.w.entities.find(e => e.team === this.team && e.alive && e.kind === 'conyard') ?? this.w.buildings(this.team)[0] ?? null; }
   private retreated = new Set<number>();
-  /** recua veículos muito feridos para perto da base, onde as defesas ajudam (uma vez por unidade) */
+  private fled = new Map<number, number>(); // extrator -> instante da última fuga (evita fugir em loop)
+  /** há tropa inimiga armada a menos de `r` tiles de (x,y)? */
+  private threatNear(x: number, y: number, r: number): Entity | null {
+    const R = r * TILE;
+    return this.w.entities.find(e => e.alive && !e.building && e.def.damage > 0 && this.w.isEnemy(this.team, e.team) && Math.hypot(e.x - x, e.y - y) < R) ?? null;
+  }
+  /** recua veículos muito feridos para perto da base (uma vez por unidade) e salva Extratores sob ataque */
   private retreat() {
     const h = this.home(); if (!h) return;
-    const hurt = this.army().filter(u => u.def.category === 'vehicle' && u.hp < u.maxHp * 0.28 && !this.retreated.has(u.id) && this.w.distTo(u, h) > 10 * TILE);
-    if (!hurt.length) return;
-    for (const u of hurt) this.retreated.add(u.id);
-    this.w.orderMove(hurt, h.x + (Math.random() - 0.5) * 120, h.y + (Math.random() - 0.5) * 120);
+    const hurt = this.army().filter(u => u.def.category === 'vehicle' && u.hp < u.maxHp * 0.30 && !this.retreated.has(u.id) && this.w.distTo(u, h) > 10 * TILE);
+    if (hurt.length) {
+      for (const u of hurt) this.retreated.add(u.id);
+      this.w.orderMove(hurt, h.x + (Math.random() - 0.5) * 100, h.y + (Math.random() - 0.5) * 100);
+    }
+    // Extrator ferido, longe da base e com inimigo armado por perto: foge para casa e chama tropas ociosas
+    const now = this.w.time;
+    const harvsHurt = this.w.entities.filter(e => e.alive && e.team === this.team && e.kind === 'harvester' && e.hp < e.maxHp * 0.75
+      && e.order.t !== 'move' && this.w.distTo(e, h) > 8 * TILE && now - (this.fled.get(e.id) ?? -99) > 12 && this.threatNear(e.x, e.y, 9));
+    if (!harvsHurt.length) return;
+    for (const e of harvsHurt) this.fled.set(e.id, now);
+    this.w.orderMove(harvsHurt, h.x, h.y);
+    const idle = this.army().filter(u => u.order.t === 'idle');
+    if (idle.length) this.w.orderAMove(idle.slice(0, 4), harvsHurt[0].x, harvsHurt[0].y);
   }
   private raidT = 0;
   /** incursão: 2 a 3 unidades rápidas caçam os Extratores do jogador */
@@ -154,22 +170,36 @@ export class AI {
       w.startProduction(this.team, 'harvester');
       return;
     }
-    const f = ts.faction;
-    const fPick: Kind[] = f === 'ferro' ? ['tank', 'artillery', 'buggy', 'tank'] : f === 'solar' ? ['tank', 'prism', 'tank', 'buggy'] : f === 'viboras' ? ['raider', 'tank', 'raider', 'buggy'] : ['tank', 'cryo', 'tank', 'buggy'];
-    const veh = fPick[Math.floor(Math.random() * fPick.length)];
-    const inf: Kind[] = ['rifle', 'rocket', 'rifle', 'sniper', 'flamer', 'rocket'];
-    const inf1 = inf[Math.floor(Math.random() * inf.length)];
+    // Leitura do campo: só conta tropas inimigas perto da base ou do exército (a IA não "vê" o mapa inteiro)
+    const h = this.home(), army = this.army();
+    const ref: { x: number; y: number }[] = [];
+    if (h) ref.push(h); if (army.length) ref.push(army[0]);
+    const foes = w.entities.filter(e => e.alive && !e.building && w.isEnemy(this.team, e.team) && ref.some(r => Math.hypot(e.x - r.x, e.y - r.y) < 22 * TILE));
+    const foeAir = foes.filter(e => e.def.armor === 'air').length;
+    const foeVeh = foes.filter(e => e.def.armor === 'veh').length;
+    const foeInf = foes.filter(e => e.def.armor === 'inf').length;
     const tryProd = (k: Kind) => {
       if (!w.canBuild(this.team, k)) return false;
       if (ts.queues[DEFS[k].category].length >= 2) return false;
       if (ts.credits < DEFS[k].cost + 100) return false;
       return w.startProduction(this.team, k).ok;
     };
-    if (this.humanHasAir() && (tryProd('flak') || tryProd('rocket'))) return;
-    if (!saving) tryProd(inf1);
-    if (!saving && !tryProd(veh)) tryProd('tank'); // guardando para o Extrator: não gasta em blindados
-    if (this.army().length > 6 && !saving) tryProd(Math.random() < 0.5 ? 'heli' : Math.random() < 0.6 ? 'jet' : 'bomber');
-    if (this.army().length > 4 && Math.random() < 0.25) tryProd('mlrs');
+    // 1. antiaéreo prioritário (cobre também o caso de o humano ter aeronaves fora do raio)
+    const aaHave = this.count('flak') + this.count('rocket');
+    if ((foeAir > 0 && aaHave < foeAir + 1 || this.humanHasAir() && aaHave < 2) && (tryProd('flak') || tryProd('rocket'))) return;
+    if (saving) return; // guardando para o Extrator: não gasta em tropas
+    // 2. infantaria com bônus contra a composição inimiga
+    if (foeVeh > foeInf) tryProd('rocket');
+    else if (foeInf > 4) tryProd(Math.random() < 0.5 ? 'flamer' : 'sniper');
+    else tryProd(Math.random() < 0.7 ? 'rifle' : 'rocket');
+    // 3. blindados: elite da facção contra muitos veículos, senão tanque
+    const f = ts.faction;
+    const elite: Kind = f === 'ferro' ? 'artillery' : f === 'solar' ? 'prism' : f === 'viboras' ? 'raider' : 'cryo';
+    if (foeVeh >= 3 && tryProd(elite)) return;
+    if (!tryProd(foeInf > foeVeh + 3 ? 'mlrs' : 'tank')) tryProd('tank') || tryProd('buggy');
+    // 4. apoio aéreo no late-game
+    if (army.length > 6) tryProd(Math.random() < 0.5 ? 'heli' : Math.random() < 0.6 ? 'jet' : 'bomber');
+    if (army.length > 4 && Math.random() < 0.25) tryProd('mlrs');
   }
 
   private upgrades() {
