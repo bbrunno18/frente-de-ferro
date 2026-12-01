@@ -1,0 +1,12 @@
+{
+  "name": "Frente de Ferro",
+  "short_name": "Frente de Ferro",
+  "description": "Estratégia em tempo real militar sci-fi.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#14110e",
+  "theme_color": "#14110e",
+  "icons": [{ "src": "./icon.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
