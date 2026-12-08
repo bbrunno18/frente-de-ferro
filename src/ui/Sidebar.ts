@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { DEFS, Kind, STRUCTURES, INFANTRY, VEHICLES, AIRCRAFT, Category, FACTIONS, Team } from '../config';
 import { icon } from './sprites';
 import { Minimap } from './Minimap';
@@ -181,11 +182,11 @@ export class Sidebar {
 
   /** Leitura rápida da força selecionada, sem depender do cartão sobre o mapa. */
   setSelectionSummary(items: { name: string; count: number; order: string }[]) {
-    if (!items.length) { this.selectionSummary.textContent = 'Nenhuma unidade selecionada'; this.selectionSummary.classList.remove('active'); return; }
-    const groups = items.slice(0, 3).map(i => `${i.count}× ${i.name}`).join(' · ');
+    if (!items.length) { this.selectionSummary.textContent = tr('Nenhuma unidade selecionada'); this.selectionSummary.classList.remove('active'); return; }
+    const groups = items.slice(0, 3).map(i => `${i.count}× ${tr(i.name)}`).join(' · ');
     const more = items.length > 3 ? ` +${items.length - 3}` : '';
     const order = items.find(i => i.order)?.order || 'Pronta';
-    this.selectionSummary.innerHTML = `<b>${groups}${more}</b><span>${order}</span>`;
+    this.selectionSummary.innerHTML = `<b>${groups}${more}</b><span>${tr(order)}</span>`;
     this.selectionSummary.classList.add('active');
   }
 

@@ -232,7 +232,7 @@ export class GameView {
     r.setPixelRatio(this.dpr);
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.06;
-    r.shadowMap.enabled = this.q !== 'low'; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.enabled = this.q !== 'low'; r.shadowMap.type = THREE.PCFShadowMap; // PCFSoft foi removido do three.js e já caía neste
     r.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
     this.host.append(r.domElement);
     // Se o celular perder o gráfico 3D (pouca memória de vídeo), tenta se recuperar no modo leve em vez de ficar tela branca

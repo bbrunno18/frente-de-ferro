@@ -3,6 +3,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { DEFS, FACTIONS, Faction, Kind, TILE } from '../config';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import tank2Url from '../assets/models/tank2.glb?url';
+import tank3Url from '../assets/models/tank3.glb?url';
+import tank4Url from '../assets/models/tank4.glb?url';
 import { Storage } from '../systems/Storage';
 
 // ---------- modelos prontos (GLB) com reserva procedural ----------
@@ -10,9 +13,12 @@ import { Storage } from '../systems/Storage';
  *  falhar ao carregar ou a opção "Modelos detalhados" estiver desligada, usa o modelo procedural abaixo.
  *  len = comprimento final em px do mundo; yaw = giro para a frente apontar para +X. Licenças: src/assets/models/LICENSES.md */
 interface GlbSpec { url: string; len: number; yaw: number }
-// Os GLBs históricos não acompanham o arquivo-fonte fornecido. A reserva
-// procedural abaixo é completa e evita requests quebrados durante o boot.
-const GLB: Partial<Record<Kind, GlbSpec>> = {};
+// Modelos prontos (GLB) com reserva procedural: se o arquivo falhar, a unidade usa o modelo desenhado em código
+const GLB: Partial<Record<Kind, GlbSpec>> = {
+  artillery: { url: tank2Url, len: 50, yaw: Math.PI },
+  prism: { url: tank3Url, len: 50, yaw: Math.PI },
+  cryo: { url: tank4Url, len: 54, yaw: Math.PI },
+};
 const glbTmpl = new Map<Kind, THREE.Group>();
 let glbOn = true;
 /** o modo gráfico Baixo usa sempre os modelos procedurais (menos vértices no celular) */
