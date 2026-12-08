@@ -32,7 +32,7 @@ import type { NetMsg } from '../systems/Net';
 interface Rec { tsx?: number; tsz?: number; e?: Entity; fx?: number; fz?: number; hd?: number; bank?: number; ph?: number; tm: number; fc: string; g: THREE.Group; t0: number; lx: number; ly: number; dust: number; h: number; head?: THREE.Object3D; spin?: THREE.Object3D; spinSpeed: number; spinObj?: THREE.Object3D; axis: 'x' | 'y' | 'z'; legs?: THREE.Object3D[]; barrel?: THREE.Object3D; barrelX: number; kick: number; phase: number; moving: number }
 interface Part { g: number; s: THREE.Sprite; life: number; max: number; vx: number; vy: number; vz: number; s0: number; s1: number; a0: number; add: boolean; spin: number; active: boolean }
 
-const PITCH = 0.92; // ~53°
+const PITCH = 0.92; // câmera alta, com leitura clara de bases e rotas
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 function glowTex(inner = 'rgba(255,255,255,1)', mid = 'rgba(255,255,255,0.45)'): THREE.CanvasTexture {
@@ -68,7 +68,7 @@ export class GameView {
   placing: Kind | null = null;
   box: { x0: number; y0: number; x1: number; y1: number } | null = null;
   selection: Entity[] = [];
-  camDist = 760;
+  camDist = 820;
 
   private renderer!: THREE.WebGLRenderer;
   private composer: EffectComposer | null = null;
@@ -244,7 +244,7 @@ export class GameView {
     });
     if (this.q !== 'low') r.domElement.style.filter = 'saturate(.84) contrast(1.24) brightness(1.04)';
     this.renderer = r;
-    this.cam = new THREE.PerspectiveCamera(38, 1, 20, 6000);
+    this.cam = new THREE.PerspectiveCamera(42, 1, 20, 6000);
     this.ov = document.createElement('canvas');
     this.ov.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
     this.host.append(this.ov);
@@ -582,8 +582,17 @@ export class GameView {
     this.sun.target.position.set(this.target.x, 0, this.target.z);
     this.sun.position.set(this.target.x - 680, 430, this.target.z + 380);
   }
-  setDist(d: number) { this.camDist = Math.max(230, Math.min(1150, d)); }
-  zoomBy(f: number) { this.setDist(this.camDist * f); }
+  setDist(d: number) { this.camDist = Math.max(240, Math.min(1250, d)); }
+  /** Mantém o ponto sob o cursor/dedo no mesmo lugar durante o zoom, como nos RTS de PC. */
+  setDistAt(d: number, sx: number, sy: number) {
+    this.applyCam();
+    const before = this.ground(sx, sy);
+    this.setDist(d);
+    this.applyCam();
+    const after = this.ground(sx, sy);
+    if (before && after) { this.target.x += before.x - after.x; this.target.z += before.y - after.y; this.applyCam(); }
+  }
+  zoomBy(f: number, sx = this.W * 0.5, sy = this.H * 0.5) { this.setDistAt(this.camDist * f, sx, sy); }
   centerOn(x: number, y: number) { this.target.set(x, 0, y + 70); }
   ground(sx: number, sy: number): { x: number; y: number } | null {
     this.ray.setFromCamera(new THREE.Vector2((sx / this.W) * 2 - 1, -(sy / this.H) * 2 + 1), this.cam);
@@ -816,13 +825,25 @@ export class GameView {
 
   onBox(x0: number, y0: number, x1: number, y1: number) {
     const minx = Math.min(x0, x1), maxx = Math.max(x0, x1), miny = Math.min(y0, y1), maxy = Math.max(y0, y1);
+    const overlaps = (a0: number, a1: number, b0: number, b1: number) => a0 <= b1 && a1 >= b0;
     const own = this.world.entities.filter(e => {
       if (!e.alive || e.team !== this.me) return false;
-      const p = this.proj(e.x, 8, e.y);
-      return p.ok && p.x >= minx && p.x <= maxx && p.y >= miny && p.y <= maxy;
+      if (e.building) {
+        // Construções ocupam vários tiles: selecionar pelo centro fazia a caixa parecer inconsistente.
+        const ps = [
+          this.proj(e.tx * TILE, 0, e.ty * TILE),
+          this.proj((e.tx + e.def.w) * TILE, 0, e.ty * TILE),
+          this.proj((e.tx + e.def.w) * TILE, 0, (e.ty + e.def.h) * TILE),
+          this.proj(e.tx * TILE, 0, (e.ty + e.def.h) * TILE),
+        ];
+        const xs = ps.map(p => p.x), ys = ps.map(p => p.y);
+        return ps.some(p => p.ok) && overlaps(Math.min(...xs), Math.max(...xs), minx, maxx) && overlaps(Math.min(...ys), Math.max(...ys), miny, maxy);
+      }
+      const p = this.proj(e.x, 8, e.y), rr = Math.max(8, e.radius * 0.35);
+      return p.ok && overlaps(p.x - rr, p.x + rr, minx, maxx) && overlaps(p.y - rr, p.y + rr, miny, maxy);
     });
     const units = own.filter(e => !e.building);
-    this.selection = units.length ? units : own.filter(e => e.building).slice(0, 1);
+    this.selection = units.length ? units : own.filter(e => e.building);
     this.inspect = null;
     if (this.selection.length) { sfx.select(); this.ack('sel'); this.runner?.note('select'); }
   }
@@ -982,6 +1003,27 @@ export class GameView {
     if (this.inspect && !this.inspect.alive) this.inspect = null;
     { const mine = sel.filter(e => e.team === this.me), ck = mine.map(e => e.kind).join();
       if (ck !== this.ctxKey) { this.ctxKey = ck; this.sidebar.setContext({ units: mine.filter(e => !e.building).length, buildings: mine.filter(e => e.building).length, producer: mine.some(e => e.kind === 'barracks' || e.kind === 'factory' || e.kind === 'helipad' || e.kind === 'conyard'), transport: mine.some(e => e.kind === 'apc') }); } }
+    const orderName = (e: Entity) => {
+      if (e.building) return e.order.t === 'idle' ? 'Operacional' : 'Em produção';
+      switch (e.order.t) {
+        case 'move': return 'Movendo';
+        case 'amove': return 'Atacando-movendo';
+        case 'attack': return 'Atacando';
+        case 'patrol': return 'Patrulhando';
+        case 'hold': return 'Guardando posição';
+        case 'capture': return 'Capturando';
+        case 'board': return 'Embarcando';
+        default: return '';
+      }
+    };
+    const groups = new Map<string, { name: string; count: number; order: string }>();
+    for (const e of sel.filter(x => x.team === this.me)) {
+      const key = e.kind, g = groups.get(key) ?? { name: e.def.name, count: 0, order: '' };
+      g.count++;
+      if (!g.order) g.order = orderName(e);
+      groups.set(key, g);
+    }
+    this.sidebar.setSelectionSummary([...groups.values()]);
     if (!sel.length && !this.inspect) { this.hud.setInfo(null); return; }
     if (this.inspect && !sel.length) {
       const e = this.inspect;
@@ -1772,4 +1814,3 @@ export class GameView {
     }
   }
 }
-

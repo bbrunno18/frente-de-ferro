@@ -25,6 +25,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .minimap { height: 100%; max-width: 100%; aspect-ratio: 1 / 1; image-rendering: pixelated; touch-action: none; }
 .power-text { font: 700 11px ui-monospace, monospace; color: #8fe6ad; text-align: center; letter-spacing: .5px; }
 .power-text.low { color: #ff7b6e; animation: blink 0.8s infinite; }
+.selection-summary { min-height: 28px; padding: 4px 6px; border: 1px solid transparent; border-radius: 7px; color: #7890aa; font-size: 10px; line-height: 1.15; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selection-summary.active { color: #dce9f7; background: rgba(63,184,255,.08); border-color: rgba(63,184,255,.28); }
+.selection-summary b, .selection-summary span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selection-summary span { color: #7cfc9a; font-size: 9px; margin-top: 2px; text-transform: uppercase; letter-spacing: .4px; }
 @keyframes blink { 50% { opacity: 0.45; } }
 .tabs { display: flex; gap: 3px; padding-top: 2px; }
 .tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 3px 0 2px; background: linear-gradient(180deg, #1b2a40, #121d2e); border: 1px solid #28405c; border-bottom: 0; border-radius: 8px 8px 0 0; color: #8da3bf; line-height: 1.05; }
@@ -229,6 +233,7 @@ html[data-short='1'][data-orient='landscape'] .sb-top { gap: 4px; }
 html[data-short='1'][data-orient='landscape'] .credits { padding: 2px 8px; }
 html[data-short='1'][data-orient='landscape'] .emblem, html[data-short='1'][data-orient='landscape'] .mini { width: 28px; height: 28px; }
 html[data-short='1'][data-orient='landscape'] .power-text { display: none; }
+html[data-short='1'][data-orient='landscape'] .selection-summary { min-height: 20px; padding: 2px; }
 html[data-short='1'][data-orient='landscape'] .tabs button i { display: none; }
 
 /* tablet paisagem: barra maior e confortável */
@@ -244,6 +249,7 @@ html[data-orient='portrait'] #app.playing #sidebar { display: grid; --acols: 9; 
 html[data-orient='portrait'] #sidebar .sb-top { grid-area: top; }
 html[data-orient='portrait'] #sidebar .radar-row { grid-area: radar; height: auto; min-height: 0; }
 html[data-orient='portrait'] #sidebar .power-text { grid-area: ptext; }
+html[data-orient='portrait'] #sidebar .selection-summary { position: absolute; left: 6px; bottom: 4px; width: calc(34% - 10px); min-height: 24px; z-index: 2; }
 html[data-orient='portrait'] #sidebar .tabs { grid-area: tabs; align-self: end; }
 html[data-orient='portrait'] #sidebar .lists { grid-area: lists; margin-top: -4px; }
 html[data-orient='portrait'] #sidebar .actions { grid-area: act; }

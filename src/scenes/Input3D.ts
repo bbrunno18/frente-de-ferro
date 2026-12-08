@@ -30,7 +30,7 @@ export class Input3D {
     on('pointerup', e => this.up(e));
     on('pointercancel', e => this.up(e));
     on('pointerleave', () => { this.mouse.inside = false; v.onLeave(); });
-    on('wheel', e => { e.preventDefault(); v.zoomBy(e.deltaY > 0 ? 1.1 : 0.9); }, el, { passive: false });
+    on('wheel', e => { e.preventDefault(); const p = this.pos(e); v.zoomBy(e.deltaY > 0 ? 1.1 : 0.9, p.x, p.y); }, el, { passive: false });
     on('contextmenu', e => e.preventDefault());
     on('keydown', e => this.key(e, true), window);
     on('keyup', e => this.key(e, false), window);
@@ -38,7 +38,7 @@ export class Input3D {
 
   destroy() { this.off.forEach(f => f()); this.off = []; }
 
-  private pos(e: PointerEvent) { const r = this.el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  private pos(e: { clientX: number; clientY: number }) { const r = this.el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   private touches(): P[] { return [...this.ptrs.values()].filter(p => p.touch); }
 
   private key(e: KeyboardEvent, down: boolean) {
@@ -82,7 +82,7 @@ export class Input3D {
       const mx = (t[0].x + t[1].x) / 2, my = (t[0].y + t[1].y) / 2;
       this.v.grabPan(this.midX, this.midY, mx, my);
       this.midX = mx; this.midY = my;
-      this.v.setDist(this.d0 * this.dist0 / Math.max(10, Math.hypot(t[0].x - t[1].x, t[0].y - t[1].y)));
+      this.v.setDistAt(this.d0 * this.dist0 / Math.max(10, Math.hypot(t[0].x - t[1].x, t[0].y - t[1].y)), mx, my);
       return;
     }
     if (!rec) { if (!touch) this.v.onHover(p.x, p.y, e.clientX, e.clientY); return; }
@@ -116,4 +116,3 @@ export class Input3D {
     if (this.lock && this.touches().length === 0) this.lock = false;
   }
 }
-

@@ -66,6 +66,7 @@ export class Sidebar {
   private lists = new Map<TabId, HTMLElement>();
   private shownCr = 0;
   private fab!: HTMLElement;
+  private selectionSummary!: HTMLElement;
   minimap: Minimap;
 
   constructor(private root: HTMLElement, private world: World, private me: Team, private h: SidebarHandlers) {
@@ -84,6 +85,7 @@ export class Sidebar {
         <div class="radar-slot"></div>
       </div>
       <div class="power-text" id="sb-pt"></div>
+      <div class="selection-summary" id="sb-sel">Nenhuma unidade selecionada</div>
       <div class="tabs"></div>
       <div class="lists"></div>
       <div class="actions">
@@ -102,6 +104,7 @@ export class Sidebar {
     this.credits = root.querySelector('#sb-cr')!;
     this.powerFill = root.querySelector('#sb-pf')!;
     this.powerText = root.querySelector('#sb-pt')!;
+    this.selectionSummary = root.querySelector('#sb-sel')!;
     this.minimap = new Minimap(world, me, h.onNav);
     root.querySelector('.radar-slot')!.append(this.minimap.canvas);
     root.querySelector('#sb-menu')!.addEventListener('click', () => h.onMenu());
@@ -176,6 +179,16 @@ export class Sidebar {
   setMode(rally: boolean, sp: boolean, patrol = false) { this.fab.querySelector('#sb-rally')?.classList.toggle('on', rally); this.fab.querySelector('#sb-sp')?.classList.toggle('on', sp); this.fab.querySelector('#sb-patrol')?.classList.toggle('on', patrol); }
   setAMove(on: boolean) { this.fab.querySelector('#sb-amove')?.classList.toggle('on', on); }
 
+  /** Leitura rápida da força selecionada, sem depender do cartão sobre o mapa. */
+  setSelectionSummary(items: { name: string; count: number; order: string }[]) {
+    if (!items.length) { this.selectionSummary.textContent = 'Nenhuma unidade selecionada'; this.selectionSummary.classList.remove('active'); return; }
+    const groups = items.slice(0, 3).map(i => `${i.count}× ${i.name}`).join(' · ');
+    const more = items.length > 3 ? ` +${items.length - 3}` : '';
+    const order = items.find(i => i.order)?.order || 'Pronta';
+    this.selectionSummary.innerHTML = `<b>${groups}${more}</b><span>${order}</span>`;
+    this.selectionSummary.classList.add('active');
+  }
+
   /** Mostra só os atalhos úteis para o que está selecionado. */
   setContext(c: { units: number; buildings: number; producer: boolean; transport: boolean }) {
     const show = (id: string, on: boolean) => this.fab.querySelector('#sb-' + id)?.classList.toggle('gone', !on);
@@ -224,4 +237,3 @@ export class Sidebar {
 
   destroy() { tooltip.hide(); this.fab?.remove(); this.root.innerHTML = ''; }
 }
-
