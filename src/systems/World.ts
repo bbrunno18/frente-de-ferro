@@ -126,7 +126,8 @@ export class World {
   private regenT = 0;
   private checkT = 0;
   lastAlert: ({ x: number; y: number } | null)[] = [null, null, null, null];
-  private lastWarn = [-99, -99, -99, -99];
+  /** instante do último aviso "Base sob ataque" por time (o minimapa usa para o ping) */
+  lastWarn = [-99, -99, -99, -99];
   private lastLow = [false, false, false, false];
 
   constructor(opts: WorldOpts) {
@@ -1024,6 +1025,8 @@ export class World {
         for (const j of l) {
           if (j <= i) continue;
           const b = us[j];
+          // Extratores do mesmo time atravessam uns aos outros: não engarrafam no campo nem na refinaria
+          if (a.kind === 'harvester' && b.kind === 'harvester' && a.team === b.team) continue;
           const dx = b.x - a.x, dy = b.y - a.y;
           const min = (a.radius + b.radius) * 0.85;
           const d2 = dx * dx + dy * dy;

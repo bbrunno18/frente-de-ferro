@@ -1,6 +1,8 @@
 import { MAP_W, MAP_H, TILE, WORLD_W, WORLD_H, TEAM_COLORS, Team } from '../config';
 import type { World } from '../systems/World';
 
+/** por quantos segundos o minimapa pulsa no local de um ataque */
+export const PING_SECS = 5;
 const S_BASE = 3; // pixels por tile no canvas interno (64×64 → 192 px); o mapa 96 usa 2 px/tile → 192 px também
 export class Minimap {
   canvas: HTMLCanvasElement;
@@ -69,6 +71,17 @@ export class Minimap {
       c.fillStyle = tc.main;
       if (e.building) { c.fillRect(e.tx * S, e.ty * S, e.def.w * S, e.def.h * S); c.strokeStyle = mine ? 'rgba(255,255,255,.7)' : tc.light; c.lineWidth = 1; c.strokeRect(e.tx * S + 0.5, e.ty * S + 0.5, e.def.w * S - 1, e.def.h * S - 1); }
       else c.fillRect(Math.floor(e.x / TILE) * S - 1, Math.floor(e.y / TILE) * S - 1, 4, 4);
+    }
+    // ping de ataque: anéis vermelhos pulsando onde a base/unidade foi atingida (alerta dura PING_SECS)
+    const a = w.lastAlert[this.me], age = w.time - w.lastWarn[this.me];
+    if (a && age >= 0 && age < PING_SECS) {
+      const px = a.x / WORLD_W * W, py = a.y / WORLD_H * H;
+      for (let k = 0; k < 2; k++) {
+        const f = ((age * 1.6 + k * 0.5) % 1);
+        c.strokeStyle = `rgba(255,70,55,${(1 - f) * 0.95})`; c.lineWidth = 2;
+        c.beginPath(); c.arc(px, py, 4 + f * 22, 0, Math.PI * 2); c.stroke();
+      }
+      c.fillStyle = '#ff4637'; c.beginPath(); c.arc(px, py, 2.5, 0, Math.PI * 2); c.fill();
     }
     c.strokeStyle = '#ffffff'; c.lineWidth = 1.5;
     c.strokeRect(cam.x / WORLD_W * W, cam.y / WORLD_H * H, cam.w / WORLD_W * W, cam.h / WORLD_H * H);
