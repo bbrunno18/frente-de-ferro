@@ -144,7 +144,7 @@ export class Menu {
             <div class="menu-actions">
               <button id="m-camp" class="big camp">🎖 Campanha <small>${Object.values(s.campaign).filter(v => v > 0).length}/${DEMO ? DEMO_IDS.length : MISSIONS.length}</small></button>
               <button id="m-play" class="big go" ${alSet.size < 2 ? 'disabled' : ''}>▶ Jogar Escaramuça</button>
-              ${DEMO ? '' : '<button id="m-online" class="big alt">🌐 Jogar Online (até 4)</button>'}
+              <button id="m-online" class="big alt">🌐 Jogar Online (até 4)</button>
               <button id="m-ach" class="big alt">🏅 Conquistas <small>${ACH.filter(a => Achievements.has(a.id)).length}/${ACH.length}</small></button>
               <button id="m-audio">🔊 Configurações</button>
             </div>

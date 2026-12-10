@@ -1,4 +1,8 @@
 import Peer, { DataConnection, PeerOptions } from 'peerjs';
+import { Capacitor } from '@capacitor/core';
+
+/** endereço público da versão web: convites feitos no app nativo apontam para cá (o endereço do app só existe no celular) */
+export const WEB_URL = 'https://bbrunno18.github.io/frente-de-ferro/';
 import type { Cmd, Snapshot } from './World';
 import type { Faction, Difficulty, Slot, Team, MapSize } from '../config';
 
@@ -155,7 +159,8 @@ export class NetSession {
   }
 
   inviteLink(): string {
-    const u = new URL(location.href);
+    const native = Capacitor.isNativePlatform() || !/^https?:$/.test(location.protocol);
+    const u = new URL(native ? WEB_URL : location.href);
     u.search = ''; u.hash = '';
     const q = new URLSearchParams(location.search);
     for (const k of ['ph', 'pp', 'ps']) if (q.get(k)) u.searchParams.set(k, q.get(k)!);
