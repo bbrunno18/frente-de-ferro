@@ -1,3 +1,4 @@
+import { fxTex, pick } from '../ui/fxTex';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -187,6 +188,7 @@ export class GameView {
   private parts: Part[] = [];
   private texGlow = glowTex();
   private texSmoke = smokeTex();
+  private fx = fxTex();
   private texRing!: THREE.CanvasTexture;
   private starCache = new Map<number, THREE.CanvasTexture>();
   private projPool = new Map<string, THREE.Mesh[]>();
@@ -1784,7 +1786,7 @@ export class GameView {
     }
     const m = p.s.material as THREE.SpriteMaterial;
     const add = kind === 'fire' || kind === 'ring';
-    m.map = o.tex ?? (kind === 'smoke' ? this.texSmoke : kind === 'ring' ? this.texRing : this.texGlow);
+    m.map = o.tex ?? (kind === 'smoke' ? pick(this.fx.smoke) : kind === 'ring' ? this.texRing : this.texGlow);
     m.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending;
     m.color.set(o.color ?? 0xffffff); m.needsUpdate = true;
     Object.assign(p, { g: o.g ?? 0, life: 0, max: o.life ?? 1, vx: o.vx ?? 0, vy: o.vy ?? 0, vz: o.vz ?? 0, s0: o.s0 ?? 8, s1: o.s1 ?? 8, a0: o.a ?? 1, add, spin: o.spin ?? 0, active: true });
@@ -1815,29 +1817,34 @@ export class GameView {
   private explosion(x: number, y: number, s: number) {
     if (s >= 1.4 && this.nearCam(x, y)) haptic(s >= 2.2);
     if (s >= 0.6) this.scorch(x, y, s);
-    this.emit('fire', x, 10, y, { s0: 16 * s, s1: 54 * s, life: 0.3, a: 1, color: 0xfff1a8 });
-    for (let i = 0; i < 6 + s * 3; i++) this.emit('fire', x + rnd(-8, 8) * s, 8 + rnd(0, 12) * s, y + rnd(-8, 8) * s, { vx: rnd(-26, 26) * s, vy: rnd(12, 50) * s, vz: rnd(-26, 26) * s, s0: 18 * s, s1: 38 * s, life: rnd(0.35, 0.75), a: 0.95, color: i % 3 === 0 ? 0xff4a1a : i % 2 ? 0xff7a2a : 0xffb347 });
-    for (let i = 0; i < 5 + s * 2; i++) this.emit('smoke', x + rnd(-10, 10), 10 + rnd(0, 10), y + rnd(-10, 10), { vx: rnd(-16, 16), vy: rnd(14, 38), vz: rnd(-16, 16), s0: 14 * s, s1: 46 * s, life: rnd(1.2, 2.4), a: 0.65, color: 0x242424 });
-    // faíscas com gravidade
-    for (let i = 0; i < 10 + s * 5; i++) { const a = rnd(0, 6.28), v = rnd(50, 150) * Math.min(1.8, s); this.emit('fire', x, 10, y, { vx: Math.cos(a) * v, vy: rnd(50, 140), vz: Math.sin(a) * v, s0: 4, s1: 1.2, life: rnd(0.4, 0.9), a: 1, color: 0xffc766, g: 260 }); }
-    // destroços
-    if (s >= 0.9) for (let i = 0; i < 5 + s * 4; i++) { const a = rnd(0, 6.28), v = rnd(40, 110) * Math.min(1.6, s); this.emit('star', x, 12, y, { vx: Math.cos(a) * v, vy: rnd(70, 170), vz: Math.sin(a) * v, s0: rnd(4, 8), s1: rnd(3, 6), life: rnd(0.9, 1.6), a: 1, tex: this.texChip, g: 300, spin: rnd(-8, 8) }); }
-    // jorro de terra e poeira (explosão no chão), anel de poeira rente ao solo e fumaça que fica pairando
+    const fx = this.fx, lo = this.q === 'low';
+    // 1) clarão curto (um instante) e bola de fogo texturizada que some rápido
+    this.emit('fire', x, 10, y, { s0: 22 * s, s1: 46 * s, life: 0.12, a: 1, color: 0xfff2cf, tex: fx.flash });
+    for (let i = 0; i < 3 + s * 2; i++) this.emit('fire', x + rnd(-7, 7) * s, 9 + rnd(0, 10) * s, y + rnd(-7, 7) * s, { vx: rnd(-14, 14) * s, vy: rnd(14, 34) * s, vz: rnd(-14, 14) * s, s0: 14 * s, s1: 34 * s, life: rnd(0.28, 0.5), a: 0.95, color: i % 2 ? 0xff7a30 : 0xffa555, tex: pick(fx.fire), spin: rnd(-2, 2) });
+    // 2) fumaça preta densa que rola e sobe (substitui o fogo)
+    for (let i = 0; i < (lo ? 4 : 6) + s * 3; i++) this.emit('smoke', x + rnd(-9, 9) * s, 10 + rnd(0, 10) * s, y + rnd(-9, 9) * s, { vx: rnd(-12, 12) * s, vy: rnd(16, 34), vz: rnd(-12, 12) * s, s0: 12 * s, s1: 50 * s, life: rnd(1.8, 3.2), a: 0.9, color: i % 3 === 0 ? 0x3a2e24 : 0x161514, spin: rnd(-0.5, 0.5) });
+    // 3) terra e torrões arremessados (caem com gravidade)
     if (s >= 0.6) {
-      for (let i = 0; i < 6 + s * 4; i++) this.emit('smoke', x + rnd(-6, 6) * s, 6, y + rnd(-6, 6) * s, { vx: rnd(-14, 14) * s, vy: rnd(60, 130) * s, vz: rnd(-14, 14) * s, s0: 8 * s, s1: 26 * s, life: rnd(0.9, 1.4), a: 0.8, color: i % 2 ? 0x4e3d2a : 0x6b5a44, g: 120 });
-      for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.28 + rnd(-0.2, 0.2), v = rnd(70, 110) * Math.min(1.6, s); this.emit('smoke', x, 4, y, { vx: Math.cos(a) * v, vy: rnd(2, 8), vz: Math.sin(a) * v, s0: 10 * s, s1: 34 * s, life: rnd(1.1, 1.6), a: 0.5, color: 0x8a7d68 }); }
-      const n = this.q === 'low' ? 0 : Math.ceil(1 + s);
-      for (let i = 0; i < n; i++) this.emit('smoke', x + rnd(-14, 14) * s, 18 + rnd(0, 14) * s, y + rnd(-14, 14) * s, { vx: rnd(3, 8), vy: rnd(1.5, 5), vz: rnd(-3, 3), s0: 30 * s, s1: 110 * s, life: rnd(9, 15), a: 0.28, color: 0x4b4640 });
+      for (let i = 0; i < 5 + s * 4; i++) { const a = rnd(0, 6.28), v = rnd(20, 70) * s; this.emit('smoke', x, 6, y, { vx: Math.cos(a) * v, vy: rnd(80, 160) * Math.min(1.5, s), vz: Math.sin(a) * v, s0: 9 * s, s1: 16 * s, life: rnd(0.9, 1.3), a: 1, color: i % 2 ? 0x3b2d20 : 0x56442f, tex: pick(fx.dirt), g: 240, spin: rnd(-3, 3) }); }
+      for (let i = 0; i < 4 + s * 2; i++) this.emit('smoke', x + rnd(-6, 6) * s, 6, y + rnd(-6, 6) * s, { vx: rnd(-10, 10) * s, vy: rnd(50, 100) * s, vz: rnd(-10, 10) * s, s0: 10 * s, s1: 30 * s, life: rnd(1.0, 1.5), a: 0.75, color: i % 2 ? 0x5a4a38 : 0x766650, g: 70 });
+      // poeira levantada rente ao chão, espalhando em anel
+      this.emit('smoke', x, 3, y, { s0: 14 * s, s1: 70 * s, life: 0.8, a: 0.3, color: 0x6e6252, tex: fx.ring });
+      for (let i = 0; i < (lo ? 5 : 9); i++) { const a = (i / 9) * 6.28 + rnd(-0.2, 0.2), v = rnd(60, 100) * Math.min(1.6, s); this.emit('smoke', x, 4, y, { vx: Math.cos(a) * v, vy: rnd(2, 8), vz: Math.sin(a) * v, s0: 10 * s, s1: 36 * s, life: rnd(1.2, 1.8), a: 0.5, color: 0x8a7d68 }); }
+      // fumaça que fica pairando e é levada pelo vento
+      const n = lo ? 0 : Math.ceil(1 + s);
+      for (let i = 0; i < n; i++) this.emit('smoke', x + rnd(-14, 14) * s, 18 + rnd(0, 14) * s, y + rnd(-14, 14) * s, { vx: rnd(3, 8), vy: rnd(1.5, 5), vz: rnd(-3, 3), s0: 30 * s, s1: 110 * s, life: rnd(9, 15), a: 0.32, color: 0x3a3632, spin: rnd(-0.1, 0.1) });
       if (s >= 1) this.crater(x, y, s);
     }
-    this.emit('ring', x, 2, y, { s0: 10 * s, s1: 90 * s, life: 0.45, a: 0.8, color: 0xffd9a0 });
-    if (s >= 1.4) this.emit('ring', x, 2, y, { s0: 6 * s, s1: 130 * s, life: 0.7, a: 0.5, color: 0xff9a50 });
+    // 4) poucos estilhaços incandescentes (sem chuva de faíscas de desenho)
+    for (let i = 0; i < 3 + s * 2; i++) { const a = rnd(0, 6.28), v = rnd(60, 150) * Math.min(1.8, s); this.emit('fire', x, 10, y, { vx: Math.cos(a) * v, vy: rnd(60, 150), vz: Math.sin(a) * v, s0: 2.2, s1: 0.8, life: rnd(0.35, 0.7), a: 1, color: 0xffb45a, g: 300 }); }
+    if (s >= 0.9) for (let i = 0; i < 5 + s * 4; i++) { const a = rnd(0, 6.28), v = rnd(40, 110) * Math.min(1.6, s); this.emit('star', x, 12, y, { vx: Math.cos(a) * v, vy: rnd(70, 170), vz: Math.sin(a) * v, s0: rnd(4, 8), s1: rnd(3, 6), life: rnd(0.9, 1.6), a: 1, tex: this.texChip, g: 300, spin: rnd(-8, 8) }); }
+    if (s >= 1.4) this.emit('ring', x, 2, y, { s0: 8 * s, s1: 110 * s, life: 0.35, a: 0.22, color: 0xffe2b8 });
     // tremor e luz proporcionais à distância da câmera
     const k = Math.max(0, 1 - Math.hypot(x - this.target.x, y - this.target.z) / (this.camDist * 1.1));
     this.shake = Math.min(3.2, this.shake + s * 0.45 * k);
-    if (s >= 1.4 && k > 0.2) this.flashA = Math.min(0.55, this.flashA + 0.12 * s * k);
+    if (s >= 1.4 && k > 0.2) this.flashA = Math.min(0.45, this.flashA + 0.1 * s * k);
     const L = this.lights.find(l => l.t <= 0) ?? this.lights[0];
-    if (L) { L.l.position.set(x, 38, y); L.l.intensity = 5 + s * 3; L.t = 0.35; }
+    if (L) { L.l.position.set(x, 38, y); L.l.intensity = 5 + s * 3; L.t = 0.22; }
     if (this.decals.length < 40) {
       const m = new THREE.Mesh(new THREE.CircleGeometry(10 * s, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }));
       m.position.set(x, 0.5, y); m.renderOrder = 1; this.scene.add(m); this.decals.push({ m, t: 0 });
@@ -1849,7 +1856,7 @@ export class GameView {
   }
   private muzzle(x: number, y: number, ang: number, k: string) {
     if (k === 'flame') {
-      for (let i = 0; i < 5; i++) { const d = 6 + i * 9; this.emit('fire', x + Math.cos(ang) * d + rnd(-3, 3), 9 + i * 0.6, y + Math.sin(ang) * d + rnd(-3, 3), { vy: 6, s0: 6 + i * 3, s1: 12 + i * 4, life: 0.3 + i * 0.05, a: 0.9, color: i < 2 ? 0xffd27a : 0xff6a1a }); }
+      for (let i = 0; i < 5; i++) { const d = 6 + i * 9; this.emit('fire', x + Math.cos(ang) * d + rnd(-3, 3), 9 + i * 0.6, y + Math.sin(ang) * d + rnd(-3, 3), { vy: 6, s0: 6 + i * 3, s1: 12 + i * 4, life: 0.3 + i * 0.05, a: 0.9, color: i < 2 ? 0xffd27a : 0xff6a1a, tex: pick(this.fx.fire), spin: rnd(-3, 3) }); }
       this.puff(x + Math.cos(ang) * 40, 14, y + Math.sin(ang) * 40, 0x3a332c, 0.4); return;
     }
     const c = k === 'laser' ? 0x66e0ff : 0xffd37a;
