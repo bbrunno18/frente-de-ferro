@@ -8,6 +8,8 @@ export interface AudioBus { ctx: AudioContext; out: GainNode; rev: GainNode }
 
 /** MIXAGEM — ajuste aqui o volume relativo de cada categoria (1 = normal). O volume geral fica no menu (sfx.setVolume). */
 export const MIX = { war: 1, ui: 1, alarm: 1, engine: 1, fanfare: 1 };
+/** nível de cada grupo de gravações reais (normalizadas no pico) em relação aos sons sintéticos que substituem */
+const EXT_GAIN: Record<string, number> = { bullet: 0.5, shell: 0.85, rocket: 0.75, flame: 0.7, boom0: 0.85, boom1: 0.95, boom2: 1, boom3: 1, hit: 0.55, die: 0.5, tank: 0.8, heli: 0.75, jet: 0.7 };
 
 const TAU = Math.PI * 2;
 const rnd = Math.random;
@@ -53,7 +55,6 @@ class SfxEngine {
       this.ctx = new AC();
       this.setup(this.ctx);
       this.apply();
-      if (this.pending) { const m = this.pending; this.pending = null; void this.loadFiles(m); }
       if (this.pending) { const m = this.pending; this.pending = null; void this.loadFiles(m); }
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
@@ -261,12 +262,26 @@ class SfxEngine {
    *        boom0 boom1 boom2 boom3 bullet shell rocket laser flame hit die  |  laços: tank heli jet war
    * Aceita um arquivo ou uma lista (sorteia entre eles para não repetir). Ex.: sfx.loadFiles({ boom3: ['audio/b1.ogg','audio/b2.ogg'] })
    */
+  /** Ajusta o volume de cada gravação ao nível da mixagem e, nos laços, corta o silêncio que o MP3 põe nas pontas (evita "tique" na emenda). */
+  private prep(ctx: BaseAudioContext, k: string, b: AudioBuffer): AudioBuffer {
+    const gain = EXT_GAIN[k] ?? 1, isLoop = k === 'tank' || k === 'heli' || k === 'jet' || k === 'war';
+    let a = 0, z = b.length;
+    if (isLoop) {
+      const d0 = b.getChannelData(0), th = 2e-3;
+      while (a < z && Math.abs(d0[a]) < th) a++;
+      while (z > a && Math.abs(d0[z - 1]) < th) z--;
+    }
+    if (gain === 1 && a === 0 && z === b.length) return b;
+    const o = ctx.createBuffer(b.numberOfChannels, Math.max(1, z - a), b.sampleRate);
+    for (let c = 0; c < b.numberOfChannels; c++) { const src = b.getChannelData(c), dst = o.getChannelData(c); for (let i = 0; i < dst.length; i++) dst[i] = src[a + i] * gain; }
+    return o;
+  }
   async loadFiles(map: Record<string, string | string[]>) {
     const ctx = this.ctx; if (!ctx) { this.pending = { ...(this.pending ?? {}), ...map }; return; }
     for (const [k, v] of Object.entries(map)) {
       const bufs: AudioBuffer[] = [];
       for (const url of Array.isArray(v) ? v : [v]) {
-        try { const r = await fetch(url); bufs.push(await ctx.decodeAudioData(await r.arrayBuffer())); } catch { /* arquivo ausente: mantém o som sintético */ }
+        try { const r = await fetch(url); bufs.push(this.prep(ctx, k, await ctx.decodeAudioData(await r.arrayBuffer()))); } catch { /* arquivo ausente: mantém o som sintético */ }
       }
       if (!bufs.length) continue;
       this.ext[k] = bufs;
@@ -439,7 +454,7 @@ class SfxEngine {
   /** construção posicionada: pancada de concreto/aço sendo assentado + chiado hidráulico */
   place() {
     if (!this.ok('place', 120) || this.file('place', 0.8)) return;
-    this.play(this.pick('boom0'), 0.35 * MIX.ui, undefined, 0.7, 0.2); this.burst(0.2, 0.22 * MIX.ui, 200, 1500); this.tone(110, 0.2, 'sine', 0.3 * MIX.ui, 60); this.clank(260, 0.3, 0.18, 0.08, 0.25); this.burst(0.25, 0.08 * MIX.ui, 2500, 9000, 0.15);
+    this.play(this.bufs['boom0']?.[0], 0.35 * MIX.ui, undefined, 0.7, 0.2); this.burst(0.2, 0.22 * MIX.ui, 200, 1500); this.tone(110, 0.2, 'sine', 0.3 * MIX.ui, 60); this.clank(260, 0.3, 0.18, 0.08, 0.25); this.burst(0.25, 0.08 * MIX.ui, 2500, 9000, 0.15);
   }
   /** venda: moedas de metal */
   sell() { if (!this.ok('sell', 200) || this.file('sell', 0.8)) return; [2093, 2637, 3136].forEach((f, i) => this.clank(f, 0.16, 0.09, i * 0.06, 0.25)); this.tone(120, 0.1, 'sine', 0.25 * MIX.ui, 80); }
@@ -478,3 +493,13 @@ class SfxEngine {
 
 export const sfx = new SfxEngine();
 
+// Gravações reais (CC0 — Freesound via FSD50K, seleção do projeto sfx-skill): tiros, canhões, explosões, impactos,
+// gritos e motores. Os arquivos ficam em src/assets/sfx (créditos em CREDITS.md); o som sintético fica de reserva.
+const files = import.meta.glob('../assets/sfx/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const groups: Record<string, string[]> = {};
+for (const [path, url] of Object.entries(files)) {
+  const n = path.split('/').pop()!.replace('.mp3', '');
+  const key = /^boom\d_/.test(n) ? n.slice(0, 5) : n.replace(/\d+$/, '');
+  (groups[key] ??= []).push(url);
+}
+void sfx.loadFiles(groups);
