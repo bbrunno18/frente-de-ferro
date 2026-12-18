@@ -1427,37 +1427,67 @@ export class GameView {
   private poolTex: THREE.CanvasTexture | null = null;
   private bloodFx(x: number, z: number, s: number) {
     if (!BLOOD) { this.hitSparks(x, z); return; }
-    this.emit('smoke', x, 10, z, { vy: rnd(4, 10), s0: 4 + s * 4, s1: 10 + s * 10, life: 0.45, a: 0.55, color: 0x7a0c0c });
-    const n = 3 + Math.round(s * 4);
-    for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), v = rnd(20, 55) * (0.6 + s); this.emit('star', x, 10, z, { vx: Math.cos(a) * v, vy: rnd(15, 45), vz: Math.sin(a) * v, s0: 2.2, s1: 1.2, life: rnd(0.3, 0.5), a: 1, color: 0x8a0a0a, g: 220 }); }
-    if (Math.random() < 0.35 + s * 0.3) this.pool(x + rnd(-8, 8), z + rnd(-8, 8), 4 + s * 4, 6 + s * 8);
+    // jato numa direção só (como sai de um ferimento), névoa fina escura e gotas pesadas que caem; nada brilha
+    const dir = rnd(0, 6.28), fx = this.fx;
+    this.emit('smoke', x, 10, z, { vx: Math.cos(dir) * 10, vy: rnd(2, 6), vz: Math.sin(dir) * 10, s0: 3 + s * 3, s1: 9 + s * 8, life: 0.35, a: 0.6, color: 0x4a0303 });
+    this.emit('smoke', x + Math.cos(dir) * 3, 10, z + Math.sin(dir) * 3, { vx: Math.cos(dir) * 30, vy: rnd(10, 20), vz: Math.sin(dir) * 30, s0: 4 + s * 3, s1: 8 + s * 5, life: 0.45, a: 0.95, color: 0x3d0202, tex: pick(fx.dirt), g: 160, spin: rnd(-2, 2) });
+    const n = 4 + Math.round(s * 5);
+    for (let i = 0; i < n; i++) { const a = dir + rnd(-0.5, 0.5), v = rnd(25, 70) * (0.6 + s); this.emit('star', x, 10, z, { vx: Math.cos(a) * v, vy: rnd(15, 45), vz: Math.sin(a) * v, s0: rnd(1.2, 2.4), s1: 1, life: rnd(0.3, 0.55), a: 1, color: 0x2e0202, g: 260 }); }
+    if (Math.random() < 0.45 + s * 0.3) this.splat(x + Math.cos(dir) * rnd(4, 10), z + Math.sin(dir) * rnd(4, 10), dir, 7 + s * 6);
+    if (Math.random() < 0.25 + s * 0.3) this.pool(x + rnd(-5, 5), z + rnd(-5, 5), 3 + s * 3, 5 + s * 7);
+  }
+  /** textura de sangue procedural: mancha irregular de bordas recortadas, tons de vermelho quase preto no centro;
+   *  com `dir`, vira respingo alongado (gotas e riscos espalhados para um lado) */
+  private bloodTex(streak: boolean): THREE.CanvasTexture {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!;
+    const blob = (px: number, py: number, r: number, a: number) => {
+      for (let i = 0; i < 14; i++) { const t = rnd(0, 6.28), d = rnd(0, r * 0.55); g.fillStyle = `rgba(${48 + rnd(0, 26) | 0},${2 + rnd(0, 4) | 0},${2 + rnd(0, 3) | 0},${a})`; g.beginPath(); g.arc(px + Math.cos(t) * d, py + Math.sin(t) * d, r * rnd(0.35, 0.6), 0, 6.28); g.fill(); }
+    };
+    if (!streak) {
+      for (let i = 0; i < 7; i++) blob(128 + rnd(-30, 30), 128 + rnd(-30, 30), rnd(26, 50), 0.55);
+      for (let i = 0; i < 30; i++) { const t = rnd(0, 6.28), d = rnd(70, 118); blob(128 + Math.cos(t) * d, 128 + Math.sin(t) * d, rnd(2, 6), 0.8); }
+    } else {
+      blob(70, 128, 34, 0.6); blob(92, 128, 24, 0.6);
+      for (let i = 0; i < 26; i++) { // riscos e gotas voando para +x
+        const t = rnd(-0.45, 0.45), d = rnd(40, 175), px = 80 + Math.cos(t) * d, py = 128 + Math.sin(t) * d, len = rnd(4, 18), w = rnd(1.5, 5);
+        g.save(); g.translate(px, py); g.rotate(t); g.fillStyle = `rgba(${55 + rnd(0, 25) | 0},3,3,0.85)`; g.beginPath(); g.ellipse(0, 0, len, w, 0, 0, 6.28); g.fill(); g.restore();
+        if (Math.random() < 0.5) blob(px + 6, py, w * 1.4, 0.85);
+      }
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
+  private splatTex: THREE.CanvasTexture[] = [];
+  /** material molhado: pouca rugosidade para refletir a luz do céu (brilho de líquido), sem emitir luz */
+  private wetMat(map: THREE.Texture) {
+    return new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.16, metalness: 0.15, envMapIntensity: 1.4, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  }
+  private splat(x: number, z: number, dir: number, size: number) {
+    if (!this.splatTex.length) this.splatTex = [this.bloodTex(true), this.bloodTex(true), this.bloodTex(true)];
+    const o = this.pool(x, z, size, size);
+    const m = o.m.material as THREE.MeshStandardMaterial; m.map = pick(this.splatTex); m.needsUpdate = true;
+    o.m.rotation.y = -dir; o.m.scale.set(size * 1.6, 1, size);
   }
   private pool(x: number, z: number, size: number, max: number): Pool {
-    if (!this.poolTex) {
-      const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
-      for (let i = 0; i < 9; i++) { // manchas irregulares sobrepostas
-        const px = 64 + rnd(-22, 22), py = 64 + rnd(-22, 22), r = rnd(14, 34);
-        const gr = g.createRadialGradient(px, py, 2, px, py, r); gr.addColorStop(0, 'rgba(70,4,4,0.95)'); gr.addColorStop(0.7, 'rgba(95,8,8,0.75)'); gr.addColorStop(1, 'rgba(95,8,8,0)');
-        g.fillStyle = gr; g.beginPath(); g.arc(px, py, r, 0, 6.28); g.fill();
-      }
-      for (let i = 0; i < 18; i++) { g.fillStyle = 'rgba(80,6,6,0.8)'; g.beginPath(); g.arc(64 + rnd(-56, 56), 64 + rnd(-56, 56), rnd(1.5, 4), 0, 6.28); g.fill(); }
-      this.poolTex = new THREE.CanvasTexture(c);
-    }
+    if (!this.poolTex) this.poolTex = this.bloodTex(false);
     const max0 = this.q === 'low' ? 30 : POOL_MAX;
     let o = this.pools.length < max0 ? null : this.pools.shift()!;
     if (!o) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.poolTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false }));
-      m.renderOrder = 2; this.scene.add(m); o = { m, t: 0, size, max };
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.wetMat(this.poolTex));
+      m.renderOrder = 2; m.receiveShadow = true; this.scene.add(m); o = { m, t: 0, size, max };
     }
+    const mt = o.m.material as THREE.MeshStandardMaterial;
+    if (mt.map !== this.poolTex) { mt.map = this.poolTex; mt.needsUpdate = true; }
     o.t = 0; o.size = size; o.max = max; o.m.position.set(x, 0.5, z); o.m.rotation.y = rnd(0, 6.28); o.m.scale.set(size, 1, size);
-    (o.m.material as THREE.MeshBasicMaterial).opacity = 0.9; this.pools.push(o);
+    mt.opacity = 0.95; mt.roughness = 0.16; mt.color.setRGB(1, 1, 1); this.pools.push(o);
     return o;
   }
   private updatePools(dt: number) {
     for (const o of this.pools) {
       o.t += dt;
       if (o.size < o.max) { o.size = Math.min(o.max, o.size + dt * 2.2); o.m.scale.set(o.size, 1, o.size); }
-      (o.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0.4, 0.9 - o.t / 240);
+      // seca com o tempo: perde o brilho molhado e escurece para marrom
+      const m = o.m.material as THREE.MeshStandardMaterial, k = Math.min(1, o.t / 180);
+      m.opacity = Math.max(0.45, 0.95 - o.t / 260); m.roughness = 0.16 + k * 0.7; m.color.setRGB(1 - k * 0.35, 1 - k * 0.2, 1 - k * 0.15);
     }
   }
 
