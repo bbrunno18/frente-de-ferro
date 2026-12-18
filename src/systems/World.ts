@@ -1,6 +1,6 @@
 import {
   DEFS, KINDS, CATEGORIES, Kind, Category, Team, Faction, Difficulty, DIFFS, FACTIONS, MAPS, TILE, MAP_W, MAP_H,
-  HARVEST_CAP, HARVEST_RATE, UNLOAD_RATE, PROJ_SPEED, ProjectileKind, Armor, MAX_TECH, VET_NAMES, TEAMS, MAX_TEAMS, WORLD_W, setMapSize, defaultSlots, Slot, MapSize } from '../config';
+  HARVEST_CAP, HARVEST_RATE, UNLOAD_RATE, PROJ_SPEED, ProjectileKind, Armor, MAX_TECH, AIR_SLOTS, VET_NAMES, TEAMS, MAX_TEAMS, WORLD_W, setMapSize, defaultSlots, Slot, MapSize } from '../config';
 import { Entity } from '../entities/Entity';
 import { findPath, Pt } from './Pathfinding';
 import { BASE_CENTERS, generateMap, MapData } from './MapGen';
@@ -344,8 +344,20 @@ export class World {
     if (!this.canBuild(team, kind)) return 'Requisito não atendido';
     if (d.category === 'structure' && q.length > 0) return 'Já há uma construção em andamento';
     if (q.length >= 5) return 'Fila cheia';
+    if (d.category === 'air') { const v = this.airSlots(team); if (v.used >= v.max) return `Heliponto lotado (${v.used}/${v.max}) — evolua o Heliponto para abrir mais vagas`; }
     if (t.credits < d.cost) return 'Créditos insuficientes';
     return undefined;
+  }
+
+  /** Vagas de aeronave do time: aeronaves vivas + na fila de produção contra a capacidade somada dos Helipontos. */
+  airSlots(team: Team): { used: number; max: number } {
+    let used = this.teams[team].queues.air.length, max = 0;
+    for (const e of this.entities) {
+      if (!e.alive || e.team !== team) continue;
+      if (e.def.category === 'air') used++;
+      else if (e.kind === 'helipad') max += AIR_SLOTS.base + AIR_SLOTS.perLevel * (e.tech - 1);
+    }
+    return { used, max };
   }
 
   startProduction(team: Team, kind: Kind): { ok: boolean; msg?: string } {

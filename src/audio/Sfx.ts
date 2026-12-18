@@ -9,7 +9,7 @@ export interface AudioBus { ctx: AudioContext; out: GainNode; rev: GainNode }
 /** MIXAGEM — ajuste aqui o volume relativo de cada categoria (1 = normal). O volume geral fica no menu (sfx.setVolume). */
 export const MIX = { war: 1, ui: 1, alarm: 1, engine: 1, fanfare: 1 };
 /** nível de cada grupo de gravações reais (normalizadas no pico) em relação aos sons sintéticos que substituem */
-const EXT_GAIN: Record<string, number> = { bullet: 0.5, shell: 0.85, rocket: 0.75, flame: 0.7, boom0: 0.85, boom1: 0.95, boom2: 1, boom3: 1, hit: 0.55, die: 0.5, tank: 0.8, heli: 0.75, jet: 0.7 };
+const EXT_GAIN: Record<string, number> = { bullet: 0.5, shell: 0.85, rocket: 0.75, flame: 0.7, boom0: 0.85, boom1: 0.95, boom2: 1, boom3: 1, hit: 0.55, die: 0.5, tank: 0.8, heli: 0.75, jet: 0.7, laser: 0.6, war: 0.9 };
 
 const TAU = Math.PI * 2;
 const rnd = Math.random;
@@ -276,18 +276,28 @@ class SfxEngine {
     for (let c = 0; c < b.numberOfChannels; c++) { const src = b.getChannelData(c), dst = o.getChannelData(c); for (let i = 0; i < dst.length; i++) dst[i] = src[a + i] * gain; }
     return o;
   }
+  /** bytes já baixados (o download começa antes do primeiro toque; só a decodificação espera o áudio destravar) */
+  private raw = new Map<string, Promise<ArrayBuffer | null>>();
+  private fetchRaw(url: string) {
+    let p = this.raw.get(url);
+    if (!p) { p = fetch(url).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null); this.raw.set(url, p); }
+    return p;
+  }
   async loadFiles(map: Record<string, string | string[]>) {
+    // tiros e explosões primeiro: são os que mais aparecem no começo da partida
+    const order = Object.keys(map).sort((a, b) => (/^(bullet|shell|rocket|boom|laser|hit)/.test(a) ? 0 : 1) - (/^(bullet|shell|rocket|boom|laser|hit)/.test(b) ? 0 : 1));
+    for (const k of order) for (const url of ([] as string[]).concat(map[k])) void this.fetchRaw(url);
     const ctx = this.ctx; if (!ctx) { this.pending = { ...(this.pending ?? {}), ...map }; return; }
-    for (const [k, v] of Object.entries(map)) {
-      const bufs: AudioBuffer[] = [];
-      for (const url of Array.isArray(v) ? v : [v]) {
-        try { const r = await fetch(url); bufs.push(this.prep(ctx, k, await ctx.decodeAudioData(await r.arrayBuffer()))); } catch { /* arquivo ausente: mantém o som sintético */ }
-      }
-      if (!bufs.length) continue;
+    await Promise.all(order.map(async k => {
+      const bufs = (await Promise.all(([] as string[]).concat(map[k]).map(async url => {
+        const ab = await this.fetchRaw(url); if (!ab) return null;
+        try { return this.prep(ctx, k, await ctx.decodeAudioData(ab.slice(0))); } catch { return null; } // arquivo ruim: mantém o som sintético
+      }))).filter((b): b is AudioBuffer => !!b);
+      if (!bufs.length) return;
       this.ext[k] = bufs;
       const l = (this.loops as Record<string, { src: AudioBufferSourceNode; g: GainNode } | undefined>)[k];
       if (l) { try { l.src.stop(); } catch { /* já parado */ } const n = ctx.createBufferSource(); n.buffer = bufs[0]; n.loop = true; n.connect(l.g); n.start(); l.src = n; }
-    }
+    }));
   }
 
   /** Contexto e saída mestre (usados pela trilha musical). */
@@ -451,10 +461,10 @@ class SfxEngine {
     if (!this.ok('ready', 300) || this.file('ready', 0.8)) return;
     this.squelch(0, 0.1, 0.05); this.tone(130, 0.14, 'sine', 0.5 * MIX.ui, 80, 0.06); this.burst(0.05, 0.3 * MIX.ui, 300, 3000, 0.06); this.clank(1175, 0.35, 0.12, 0.07, 0.35); this.clank(1568, 0.4, 0.08, 0.17, 0.4);
   }
-  /** construção posicionada: pancada de concreto/aço sendo assentado + chiado hidráulico */
+  /** construção posicionada: baque surdo e trava metálica discretos */
   place() {
-    if (!this.ok('place', 120) || this.file('place', 0.8)) return;
-    this.play(this.bufs['boom0']?.[0], 0.35 * MIX.ui, undefined, 0.7, 0.2); this.burst(0.2, 0.22 * MIX.ui, 200, 1500); this.tone(110, 0.2, 'sine', 0.3 * MIX.ui, 60); this.clank(260, 0.3, 0.18, 0.08, 0.25); this.burst(0.25, 0.08 * MIX.ui, 2500, 9000, 0.15);
+    if (!this.ok('place', 120) || this.file('place', 0.55 * MIX.ui)) return;
+    this.tone(95, 0.12, 'sine', 0.18 * MIX.ui, 70); this.burst(0.05, 0.06 * MIX.ui, 400, 2500); this.clank(420, 0.08, 0.06, 0.05);
   }
   /** venda: moedas de metal */
   sell() { if (!this.ok('sell', 200) || this.file('sell', 0.8)) return; [2093, 2637, 3136].forEach((f, i) => this.clank(f, 0.16, 0.09, i * 0.06, 0.25)); this.tone(120, 0.1, 'sine', 0.25 * MIX.ui, 80); }
@@ -471,6 +481,15 @@ class SfxEngine {
   /** evolução: zumbido de servo subindo + brilho */
   upgrade() { if (this.ok('upg', 300) && !this.file('upgrade', 0.8)) { this.servo(110, 420, 0.4, 0.16); this.burst(0.3, 0.1 * MIX.ui, 1000, 4000); this.clank(600, 0.3, 0.14, 0.38, 0.3); this.brass(392, 0.5, 0.1, 0.4, 0.5); } }
   /** rádio antes do locutor */
+  /** Fala gravada do locutor/tropas (chave sem o prefixo `v_`). Interrompe a fala anterior. Devolve a duração, ou 0 se não houver gravação. */
+  private vSrc: AudioBufferSourceNode | null = null;
+  speak(key: string, vol: number, delay = 0): number {
+    const c = this.ctx, b = this.ext['v_' + key]?.length ? this.pick('v_' + key) : undefined;
+    if (!c || !b || !this.master) return 0;
+    try { this.vSrc?.stop(); } catch { /* já terminou */ }
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(this.master);
+    s.start(c.currentTime + delay); this.vSrc = s; return b.duration + delay;
+  }
   radio() {
     if (!this.ctx || this.muted) return;
     if (this.file('radio', 0.8)) return;

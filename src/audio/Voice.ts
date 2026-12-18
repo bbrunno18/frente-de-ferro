@@ -3,10 +3,17 @@ import { Storage } from '../systems/Storage';
 import { currentLang } from '../i18n';
 
 /**
- * Locutor de campo e respostas das unidades, com a voz sintetizada do próprio aparelho (offline, sem custo).
+ * Locutor de campo e respostas das unidades. Em português usa falas gravadas (src/assets/voice: voz grave de
+ * comandante para os avisos e voz de rádio para as tropas — geradas com Piper TTS, voz "edresson", CC BY 4.0);
+ * em inglês, ou se a gravação faltar, usa a voz sintetizada do aparelho, o mais grave que ele permitir.
  * Cada fala tem prioridade e intervalo mínimo para não virar falatório. Um bip de rádio antecede os avisos.
- * Para trocar por vozes gravadas (ex.: ElevenLabs), basta substituir `speak()` por um tocador de áudio.
  */
+const files = import.meta.glob('../assets/voice/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const groups: Record<string, string[]> = {};
+for (const [path, url] of Object.entries(files)) (groups[path.split('/').pop()!.replace('.mp3', '').replace(/\d+$/, '')] ??= []).push(url);
+void sfx.loadFiles(groups);
+/** volume das falas gravadas: avisos do locutor e respostas das tropas */
+export const VOICE_MIX = { narrator: 1.0, troops: 0.75 };
 type Line = { pt: string[]; en: string[]; prio: number; cd: number; radio?: boolean };
 const L: Record<string, Line> = {
   built: { pt: ['Construção concluída.'], en: ['Construction complete.'], prio: 2, cd: 2, radio: true },
@@ -25,6 +32,7 @@ const L: Record<string, Line> = {
   funds: { pt: ['Créditos insuficientes.'], en: ['Insufficient funds.'], prio: 2, cd: 6, radio: true },
   win: { pt: ['Missão cumprida.', 'Vitória.'], en: ['Mission accomplished.'], prio: 5, cd: 1, radio: true },
   lose: { pt: ['Missão fracassada.'], en: ['Mission failed.'], prio: 5, cd: 1, radio: true },
+  airfull: { pt: ['Heliponto lotado.'], en: ['Helipad full.'], prio: 2, cd: 6, radio: true },
   // respostas das tropas
   selInf: { pt: ['Às ordens!', 'Pronto, comandante!', 'Na escuta.', 'Fala, comandante.'], en: ['Yes, sir!', 'Ready, commander!', 'Standing by.'], prio: 0, cd: 1.4 },
   selVeh: { pt: ['Blindado em posição.', 'Motores ligados.', 'Aguardando ordens.'], en: ['Armor in position.', 'Engines running.', 'Awaiting orders.'], prio: 0, cd: 1.4 },
@@ -50,7 +58,7 @@ class VoiceImpl {
     this.voice = vs.find(v => /br/i.test(v.lang) && /(male|masculin|daniel|felipe|ricardo|reed|eddy|rocko)/i.test(v.name))
       ?? vs.find(v => /br|us/i.test(v.lang)) ?? vs[0] ?? null;
   }
-  enabled() { return this.ok && Storage.data.voice !== false && !Storage.data.muted && sfx.volume > 0; }
+  enabled() { return Storage.data.voice !== false && !Storage.data.muted && sfx.volume > 0; }
 
   say(key: string) {
     const ln = L[key]; if (!ln || !this.enabled()) return;
@@ -58,15 +66,21 @@ class VoiceImpl {
     if (now - (this.last.get(key) ?? -99) < ln.cd) return;
     const speaking = now < this.busyUntil;
     if (speaking && ln.prio <= this.curPrio) return; // não atropela fala mais importante
-    if (speaking) speechSynthesis.cancel();
+    if (speaking && this.ok) speechSynthesis.cancel();
     this.last.set(key, now);
+    if (currentLang() !== 'en') {
+      if (ln.radio) sfx.radio();
+      const dur = sfx.speak(key, 1.1 * (ln.prio === 0 ? VOICE_MIX.troops : VOICE_MIX.narrator), ln.radio ? 0.14 : 0);
+      if (dur > 0) { this.curPrio = ln.prio; this.busyUntil = now + dur; return; }
+    }
     const opts = currentLang() === 'en' ? ln.en : ln.pt, text = opts[Math.floor(Math.random() * opts.length)];
     if (ln.radio) sfx.radio();
+    if (!this.ok) return;
     const u = new SpeechSynthesisUtterance(text);
     if (!this.voice) this.pickVoice();
     if (this.voice) u.voice = this.voice;
     u.lang = currentLang() === 'en' ? 'en-US' : 'pt-BR';
-    u.rate = ln.prio === 0 ? 1.15 : 1.02; u.pitch = ln.prio === 0 ? 0.95 : 0.72;
+    u.rate = ln.prio === 0 ? 1.1 : 0.95; u.pitch = ln.prio === 0 ? 0.7 : 0.45; // o mais grave que o aparelho permitir
     u.volume = Math.min(1, sfx.volume * (ln.prio === 0 ? 0.7 : 1));
     this.curPrio = ln.prio; this.busyUntil = now + 0.4 + text.length * 0.065;
     u.onend = () => { this.busyUntil = 0; this.curPrio = -1; };

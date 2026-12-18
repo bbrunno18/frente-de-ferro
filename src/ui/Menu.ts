@@ -1,3 +1,4 @@
+import { voice } from '../audio/Voice';
 import { DIFFS, FACTIONS, MAPS, TILE, Difficulty, Faction, Kind, MatchOpts, Slot, TEAMS, TEAM_COLORS, ALLIANCE_NAMES, MapSize, Team, setMapSize } from '../config';
 import { generateMap, BASE_CENTERS } from '../systems/MapGen';
 import { drawTerrain } from './sprites';
@@ -162,6 +163,7 @@ export class Menu {
             <select id="m-qual">${(['auto', 'low', 'med', 'high'] as const).map(q => `<option value="${q}" ${s.quality === q ? 'selected' : ''}>${{ auto: 'Automático', low: 'Baixo (economiza bateria)', med: 'Médio', high: 'Alto (bloom e sombras)' }[q]}</option>`).join('')}</select></label>
           <label class="vol"><input id="m-mute" type="checkbox" ${s.muted ? 'checked' : ''}> Silenciar tudo</label>
           <div class="btns"><button id="m-test">Testar som</button><button id="m-close">Fechar</button></div>
+          <p class="credits" style="font-size:10px;opacity:.55;margin:8px 0 0;line-height:1.35">Sons: gravações CC0 do Freesound (FSD50K). Partículas: Kenney (CC0). Vozes: Piper TTS, voz "edresson" — TTS-Portuguese-Corpus de Edresson Casanova (CC BY 4.0).</p>
         </div>
       </div>`;
     const q = <T extends HTMLElement>(sel: string) => this.el.querySelector(sel) as T;
@@ -219,7 +221,7 @@ export class Menu {
     q('#m-close').addEventListener('click', () => modal.classList.add('hidden'));
     q<HTMLInputElement>('#m-vol').addEventListener('input', e => { s.volume = Number((e.target as HTMLInputElement).value) / 100; sfx.setVolume(s.volume); Storage.save(); });
     q<HTMLInputElement>('#m-mute').addEventListener('change', e => { s.muted = (e.target as HTMLInputElement).checked; sfx.setMuted(s.muted); music.setVolume(s.muted ? 0 : s.musicVolume); Storage.save(); });
-    q('#m-test').addEventListener('click', () => { sfx.unlock(); sfx.shoot('rocket'); setTimeout(() => sfx.boom(1.5), 250); setTimeout(() => sfx.alert(), 700); });
+    q('#m-test').addEventListener('click', () => { sfx.unlock(); sfx.shoot('bullet'); setTimeout(() => sfx.shoot('rocket'), 300); setTimeout(() => sfx.boom(1.5), 650); setTimeout(() => voice.say('attack'), 1500); });
   }
 
   // ---------- Campanha ----------

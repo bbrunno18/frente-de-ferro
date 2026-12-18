@@ -1,5 +1,5 @@
 import { tr } from '../i18n';
-import { DEFS, Kind, STRUCTURES, INFANTRY, VEHICLES, AIRCRAFT, Category, FACTIONS, Team } from '../config';
+import { DEFS, Kind, STRUCTURES, INFANTRY, VEHICLES, AIRCRAFT, Category, FACTIONS, Team, AIR_SLOTS } from '../config';
 import { icon } from './sprites';
 import { Minimap } from './Minimap';
 import { tooltip } from './Tooltip';
@@ -41,6 +41,7 @@ export function describe(kind: Kind): string {
   const rows: string[] = [];
   rows.push(stat('Custo', `◆ ${d.cost}`));
   rows.push(stat('Vida', String(d.hp)));
+  if (kind === 'helipad') rows.push(stat('Vagas', `${AIR_SLOTS.base} aeronaves (+${AIR_SLOTS.perLevel} por evolução)`));
   if (d.damage > 0) {
     rows.push(stat('Dano', `${d.damage}${d.splash ? ' (área)' : ''}`));
     rows.push(stat('Alcance', `${d.range} tiles`));
@@ -215,6 +216,7 @@ export class Sidebar {
       spb.classList.toggle('ready', hasRadar && t.sp <= 0);
       spb.classList.toggle('off', !hasRadar || t.sp > 0);
     }
+    const air = w.airSlots(this.me);
     for (const it of this.items) {
       const d = DEFS[it.kind];
       const cat: Category = d.category;
@@ -229,7 +231,9 @@ export class Sidebar {
       it.el.classList.toggle('busy', d.building && !d.line && !!head && !active);
       it.el.classList.toggle('ready', !!ready);
       it.shade.style.height = active && !ready ? `${(1 - head.progress) * 100}%` : '0%';
-      it.tag.textContent = ready ? 'PRONTO' : active ? `${Math.floor(head.progress * 100)}%` : !avail ? '🔒' : '';
+      const full = cat === 'air' && avail && air.used >= air.max;
+      if (full) it.el.classList.add('poor');
+      it.tag.textContent = ready ? 'PRONTO' : active ? `${Math.floor(head.progress * 100)}%` : !avail ? '🔒' : cat === 'air' ? `${air.used}/${air.max}` : '';
       it.badge.textContent = !d.building && mine > 0 ? String(mine) : '';
       it.x.style.display = mine > 0 ? 'block' : 'none';
     }

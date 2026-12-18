@@ -767,7 +767,7 @@ export class GameView {
       if (head && head.kind === kind && head.progress >= 1) { this.beginPlacement(kind); return; }
     }
     const err = w.prodError(this.me, kind);
-    if (err) { this.hud.toast(err, 1800); sfx.error(); if (/Créditos/.test(err)) voice.say('funds'); return; }
+    if (err) { this.hud.toast(err, 1800); sfx.error(); if (/Créditos/.test(err)) voice.say('funds'); else if (/Heliponto lotado/.test(err)) voice.say('airfull'); return; }
     this.cmd({ c: 'prod', k: kind }); sfx.click();
   }
   private beginPlacement(kind: Kind) {
