@@ -5,6 +5,7 @@ import { Entity } from '../entities/Entity';
 import { findPath, Pt } from './Pathfinding';
 import { BASE_CENTERS, generateMap, MapData } from './MapGen';
 import { AI } from './AI';
+import { Tactics } from './Tactics';
 
 export interface QueueItem { kind: Kind; progress: number; notified?: boolean }
 export interface TeamState {
@@ -35,7 +36,9 @@ export type Fx =
   | { t: 'boom'; x: number; y: number; s: number }
   | { t: 'muzzle'; x: number; y: number; a: number; k: ProjectileKind | 'flame' }
   | { t: 'hit'; x: number; y: number }
-  | { t: 'rank'; x: number; y: number; v: number };
+  | { t: 'rank'; x: number; y: number; v: number }
+  | { t: 'blood'; x: number; y: number; s: number }
+  | { t: 'heal'; x: number; y: number };
 export type SoundId = 'alert' | 'lowpower' | 'ready' | 'wave' | 'rank';
 export interface TeamMsg { team: Team; text: string }
 export interface TeamSound { team: Team; s: SoundId; k?: Kind }
@@ -188,6 +191,8 @@ export class World {
     return this.terrain[i] !== 0 || this.occ[i] !== 0;
   };
   strikes: Strike[] = [];
+  /** comportamento tático da infantaria: cobertura, mergulho, feridos e resgate */
+  tactics = new Tactics(this);
   repairLock = new Map<number, number>();
   msg(text: string, team: Team) { this.messages.push({ team, text }); }
   sound(s: SoundId, team: Team, k?: Kind) { this.sounds.push({ team, s, k }); }
@@ -277,6 +282,7 @@ export class World {
     const e = this.born(new Entity(kind, team, (tx + def.w / 2) * TILE, (ty + def.h / 2) * TILE, this.teams[team].faction));
     e.tx = tx; e.ty = ty;
     for (let y = ty; y < ty + def.h; y++) for (let x = tx; x < tx + def.w; x++) this.occ[this.idx(x, y)] = 1;
+    this.tactics.dirty = true;
     this.entities.push(e);
     return e;
   }
@@ -526,6 +532,7 @@ export class World {
     }
   }
   orderMove(units: Entity[], x: number, y: number) {
+    for (const u of units) this.tactics.cancel(u);
     if (!units.length) return;
     if (units.length === 1) {
       const u = units[0];
@@ -565,12 +572,14 @@ export class World {
     });
   }
   orderAMove(units: Entity[], x: number, y: number) {
+    for (const u of units) this.tactics.cancel(u);
     for (const u of units) {
       if (u.def.damage <= 0) continue;
       u.order = { t: 'amove', x, y }; u.needPath = true; u.auto = null; u.path = [];
     }
   }
   orderAttack(units: Entity[], target: Entity) {
+    for (const u of units) this.tactics.cancel(u);
     for (const u of units) {
       if (u.def.damage <= 0 || u.building || !this.canHit(u, target)) continue;
       u.order = { t: 'attack', target }; u.path = []; u.repath = 0; u.auto = null;
@@ -687,11 +696,13 @@ export class World {
     if (solar) {
       // Pulso Solar: feixe orbital que castiga a área por ~3 s
       for (let i = 0; i < 6; i++) this.strikes.push({ t: i * 0.5, x, y, dmg: 90, r: SP_RADIUS * TILE, team, big: true });
+      this.tactics.incoming(team, x, y, SP_RADIUS * TILE);
     } else {
       // Barragem de Artilharia: 14 obuses espalhados
       for (let i = 0; i < 14; i++) {
         const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * SP_RADIUS * TILE;
         this.strikes.push({ t: 0.6 + i * 0.3, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, dmg: 110, r: 2.6 * TILE, team, big: false });
+        this.tactics.incoming(team, x + Math.cos(a) * d, y + Math.sin(a) * d, 2.6 * TILE);
       }
     }
     this.msg(solar ? '☀ Pulso Solar lançado!' : '💥 Barragem de Artilharia iniciada!', team);
@@ -710,7 +721,7 @@ export class World {
       for (const e of this.entities.slice()) {
         if (!e.alive || !this.isEnemy(k.team, e.team)) continue;
         const d = Math.hypot(e.x - k.x, e.y - k.y);
-        if (d < k.r + (e.building ? 20 : 0)) this.damage(e, k.dmg * (1 - 0.5 * d / (k.r + 20)) * (e.building ? 0.55 : 1), k.team, null);
+        if (d < k.r + (e.building ? 20 : 0)) this.damage(e, k.dmg * (1 - 0.5 * d / (k.r + 20)) * (e.building ? 0.55 : 1), k.team, null, true);
       }
     }
   }
@@ -745,8 +756,8 @@ export class World {
     return out;
   }
 
-  private follow(e: Entity, dt: number) {
-    if (!e.path.length) return;
+  follow(e: Entity, dt: number) {
+    if (!e.path.length || e.proneT > 0) return;
     const w = e.path[0];
     const dx = w.x - e.x, dy = w.y - e.y;
     const d = Math.hypot(dx, dy);
@@ -786,7 +797,7 @@ export class World {
   nearestEnemy(e: Entity, maxDist: number): Entity | null {
     let best: Entity | null = null, bd = maxDist;
     const consider = (o: Entity) => {
-      if (!o.alive || !this.isEnemy(e.team, o.team) || !this.canHit(e, o)) return;
+      if (!o.alive || o.wounded || !this.isEnemy(e.team, o.team) || !this.canHit(e, o)) return;
       const d = this.distTo(e, o);
       if (d < bd) { bd = d; best = o; }
     };
@@ -809,17 +820,23 @@ export class World {
       team: e.team, angle: a, owner: e, splash: d.splash,
     });
     this.fx.push({ t: 'muzzle', x: e.x + Math.cos(a) * e.radius, y: e.y + Math.sin(a) * e.radius, a, k: e.kind === 'flamer' ? 'flame' : d.projectile });
+    if (d.splash > 0 && (d.projectile === 'rocket' || d.projectile === 'shell')) this.tactics.incoming(e.team, t.x, t.y, d.splash);
   }
 
-  damage(t: Entity, amount: number, from: Team, owner: Entity | null) {
+  damage(t: Entity, amount: number, from: Team, owner: Entity | null, splash = false) {
     if (!t.alive) return;
+    amount = this.tactics.mitigate(t, amount, splash);
     t.hp -= amount;
+    if (t.def.category === 'infantry' && amount > 2 && Math.random() < 0.6) this.fx.push({ t: 'blood', x: t.x, y: t.y, s: Math.min(1.2, amount / 30) });
     if (from !== t.team) this.lastAlert[t.team] = { x: t.x, y: t.y };
     if (from !== t.team && this.time - this.lastWarn[t.team] > 12) {
       this.lastWarn[t.team] = this.time; this.msg('⚠ Base sob ataque!', t.team); this.sound('alert', t.team);
     }
+    if (t.hp <= 0 && !t.wounded && this.tactics.tryWound(t, from, owner)) return;
     if (t.hp <= 0) this.destroy(t, from, owner);
   }
+  /** mata na hora (ex.: ferido que sangrou até o fim) */
+  kill(t: Entity, from: Team, owner: Entity | null) { if (t.alive) { t.hp = 0; this.destroy(t, from, owner); } }
 
   private destroy(t: Entity, from: Team, owner: Entity | null) {
     t.alive = false;
@@ -836,6 +853,7 @@ export class World {
     }
     if (t.building) {
       for (let y = t.ty; y < t.ty + t.def.h; y++) for (let x = t.tx; x < t.tx + t.def.w; x++) this.occ[this.idx(x, y)] = 0;
+      this.tactics.dirty = true;
       this.fx.push({ t: 'boom', x: t.x, y: t.y, s: 2.4 });
       for (let i = 0; i < 3; i++) this.fx.push({ t: 'boom', x: t.x + (Math.random() - 0.5) * t.def.w * TILE, y: t.y + (Math.random() - 0.5) * t.def.h * TILE, s: 1.2 });
       this.updatePower();
@@ -848,6 +866,8 @@ export class World {
   private unitThink(e: Entity, dt: number) {
     e.cooldown -= dt; e.scan -= dt; e.repath -= dt;
     if (e.kind === 'harvester') { this.harvesterThink(e, dt); return; }
+    if (e.wounded) return;
+    if (e.rescue) { this.tactics.rescueThink(e, dt); return; }
     if (e.order.t === 'capture' || e.order.t === 'board') { this.serviceOrder(e, dt); return; }
     if (e.def.damage <= 0) { const o0 = e.order; if (o0.t === 'move') { if (e.needPath) { e.needPath = false; const p = this.pathTo(e, o0.x, o0.y, true); if (!p) { e.order = { t: 'idle' }; return; } e.path = p; } this.follow(e, dt); if (e.path.length === 0) e.order = { t: 'idle' }; } return; }
     const range = e.range * TILE;
@@ -857,7 +877,7 @@ export class World {
       if (!o.target.alive) { e.order = { t: 'idle' }; e.path = []; } else tgt = o.target;
     }
     if (o.t !== 'attack') {
-      if (e.auto && (!e.auto.alive || this.distTo(e, e.auto) > range + (o.t === 'move' ? 0 : 2.5 * TILE))) e.auto = null;
+      if (e.auto && (!e.auto.alive || e.auto.wounded || this.distTo(e, e.auto) > range + (o.t === 'move' ? 0 : 2.5 * TILE))) e.auto = null;
       if (!e.auto && e.scan <= 0) {
         e.scan = 0.25 + Math.random() * 0.15;
         const r = o.t === 'idle' ? range + 1.5 * TILE : o.t === 'amove' || o.t === 'patrol' ? range + 2.5 * TILE : range;
@@ -867,6 +887,13 @@ export class World {
     }
     if (tgt) {
       const dist = this.distTo(e, tgt);
+      if (dist <= range && e.seekCover) {
+        // correndo para o abrigo: atira em movimento e para quando chega (ou desiste)
+        e.coverRun -= dt; this.follow(e, dt);
+        if (e.cooldown <= 0) this.fire(e, tgt);
+        if (!e.path.length || e.coverRun <= 0) { e.seekCover = false; e.path = []; }
+        return;
+      }
       if (dist <= range) {
         if (o.t === 'move') { if (e.cooldown <= 0) this.fire(e, tgt); }
         else {
@@ -1011,7 +1038,7 @@ export class World {
   }
 
   private separate() {
-    const us = this.entities.filter(u => !u.building && u.alive && u.def.armor !== 'air');
+    const us = this.entities.filter(u => !u.building && u.alive && u.def.armor !== 'air' && !u.wounded && !u.dragging);
     // grade de 64 px: só compara unidades da mesma célula e vizinhas (antes: todas contra todas, O(n²))
     const C = 64, gw = Math.ceil(WORLD_W / C) + 2, cells = new Map<number, number[]>();
     for (let i = 0; i < us.length; i++) {
@@ -1048,7 +1075,7 @@ export class World {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       const t = p.target;
-      if (!t || !t.alive) { this.projectiles.splice(i, 1); this.fx.push({ t: 'hit', x: p.x, y: p.y }); continue; }
+      if (!t || !t.alive || (t.wounded && !p.splash && p.owner?.order.t !== 'attack')) { this.projectiles.splice(i, 1); this.fx.push({ t: 'hit', x: p.x, y: p.y }); continue; } // quem caiu ferido sai da linha de tiro
       const dx = t.x - p.x, dy = t.y - p.y;
       const d = Math.hypot(dx, dy);
       const step = p.speed * dt;
@@ -1056,13 +1083,13 @@ export class World {
       p.angle = Math.atan2(dy, dx);
       if (d <= step + reach) {
         this.projectiles.splice(i, 1);
-        this.damage(t, p.raw * p.vs[t.def.armor], p.team, p.owner);
+        this.damage(t, p.raw * p.vs[t.def.armor], p.team, p.owner, p.splash > 0);
         if (p.splash > 0) {
           for (const o of this.entities.slice()) {
             if (!o.alive || o === t || !this.isEnemy(p.team, o.team)) continue;
             if ((o.def.armor === 'air') !== (t.def.armor === 'air')) continue;
             const dd = this.distTo({ x: t.x, y: t.y } as Entity, o);
-            if (dd < p.splash) this.damage(o, p.raw * p.vs[o.def.armor] * 0.6 * (1 - dd / p.splash), p.team, p.owner);
+            if (dd < p.splash) this.damage(o, p.raw * p.vs[o.def.armor] * 0.6 * (1 - dd / p.splash), p.team, p.owner, true);
           }
         }
         this.fx.push(p.kind === 'rocket' || p.kind === 'shell' ? { t: 'boom', x: t.x, y: t.y, s: p.splash > 30 ? 1 : 0.65 } : { t: 'hit', x: t.x, y: t.y });
@@ -1113,6 +1140,7 @@ export class World {
     for (const t of this.teams) if (t.sp > 0) t.sp = Math.max(0, t.sp - dt);
     this.updateStrikes(dt);
     this.rebuildGrid();
+    this.tactics.tick(dt);
     for (const ai of this.ais) ai.update(dt);
     for (const e of this.entities.slice()) {
       if (!e.alive) continue;
@@ -1168,7 +1196,7 @@ export class World {
       t: this.teams.map(t => ({ c: Math.floor(t.credits), p: t.power, u: t.usage, l: t.low, k: t.kills, sp: Math.round(t.sp), o: t.out ? true : undefined, q: q(t) })),
       e: this.entities.filter(e => e.alive).map(e => [
         e.id, KINDS.indexOf(e.kind), e.team, Math.round(e.x), Math.round(e.y), Math.round(e.angle * 100) / 100,
-        Math.round(e.hp), e.tech, e.vet, e.kills, e.tx, e.ty, Math.round(e.cargo)]),
+        Math.round(e.hp), e.tech, e.vet, e.kills, e.tx, e.ty, Math.round(e.cargo), e.posture | (e.wounded ? 4 : 0) | (e.dragBy ? 8 : 0)]),
       p: this.projectiles.map(p => [Math.round(p.x), Math.round(p.y), Math.round(p.angle * 100) / 100, ['bullet', 'rocket', 'shell', 'laser'].indexOf(p.kind)]),
       fx: [], m: [], s: [],
     };
@@ -1196,7 +1224,7 @@ export class World {
     const byId = new Map<number, Entity>(this.entities.map(e => [e.id, e]));
     const seen = new Set<number>();
     for (const r of s.e) {
-      const [id, ki, team, x, y, ang, hp, tech, vet, kills, tx, ty, cargo] = r;
+      const [id, ki, team, x, y, ang, hp, tech, vet, kills, tx, ty, cargo] = r, fl = r[13] ?? 0;
       seen.add(id);
       let e = byId.get(id);
       if (!e) {
@@ -1206,6 +1234,7 @@ export class World {
       }
       if (e.tech !== tech || e.vet !== vet) { e.tech = tech; e.vet = vet; e.recalc(false); }
       e.kills = kills; e.hp = hp; e.cargo = cargo;
+      e.posture = fl & 3; e.wounded = !!(fl & 4); e.dragBy = fl & 8 ? 1 : 0;
       e.nx = x; e.ny = y; e.na = ang;
       if (e.building) { e.x = x; e.y = y; e.angle = ang; }
     }

@@ -18,7 +18,7 @@ export class AI {
   private count(k: Kind) { return this.w.entities.filter(e => e.team === this.team && e.kind === k && e.alive).length; }
   private get ts() { return this.w.teams[this.team]; }
   private army(): Entity[] {
-    return this.w.units(this.team).filter(u => u.def.damage > 0);
+    return this.w.units(this.team).filter(u => u.def.damage > 0 && !u.wounded && !u.rescue);
   }
 
   update(dt: number) {

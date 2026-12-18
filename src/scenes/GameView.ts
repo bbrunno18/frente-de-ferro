@@ -29,9 +29,15 @@ import { SP_RADIUS } from '../systems/World';
 import { MissionRunner, nextMission } from '../campaign/missions';
 import type { NetMsg } from '../systems/Net';
 
-interface Rec { tsx?: number; tsz?: number; e?: Entity; fx?: number; fz?: number; hd?: number; bank?: number; ph?: number; tm: number; fc: string; g: THREE.Group; t0: number; lx: number; ly: number; dust: number; h: number; head?: THREE.Object3D; spin?: THREE.Object3D; spinSpeed: number; spinObj?: THREE.Object3D; axis: 'x' | 'y' | 'z'; legs?: THREE.Object3D[]; barrel?: THREE.Object3D; barrelX: number; kick: number; phase: number; moving: number }
+interface Rec { tsx?: number; tsz?: number; e?: Entity; fx?: number; fz?: number; hd?: number; bank?: number; ph?: number; tm: number; fc: string; g: THREE.Group; t0: number; lx: number; ly: number; dust: number; h: number; head?: THREE.Object3D; spin?: THREE.Object3D; spinSpeed: number; spinObj?: THREE.Object3D; axis: 'x' | 'y' | 'z'; legs?: THREE.Object3D[]; barrel?: THREE.Object3D; barrelX: number; kick: number; phase: number; moving: number; pool?: Pool; side?: number; trail?: number }
+interface Pool { m: THREE.Mesh; t: number; size: number; max: number }
 interface Part { g: number; s: THREE.Sprite; life: number; max: number; vx: number; vy: number; vz: number; s0: number; s1: number; a0: number; add: boolean; spin: number; active: boolean }
 
+/** sangue e corpos persistentes (estilo simulação militar realista) */
+const BLOOD = true;
+const BODY_LIFE = 90; // segundos que um corpo fica no campo
+const BODY_MAX = 70; // corpos ao mesmo tempo (qualidade média/alta)
+const POOL_MAX = 140; // poças de sangue ao mesmo tempo
 const PITCH = 0.92; // câmera alta, com leitura clara de bases e rotas
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -1174,7 +1180,7 @@ export class GameView {
     this.updateProjectiles();
     this.updateParts(dt);
     this.juice(dt);
-    this.updateHusks(dt); this.updateScorches(dt); this.updateTracks(dt);
+    this.updateHusks(dt); this.updateScorches(dt); this.updatePools(dt); this.updateTracks(dt);
     if (this.crystalRev !== w.crystalRev) { this.crystalRev = w.crystalRev; this.rebuildCrystals(); }
     (this.crystalGlow.material as THREE.PointsMaterial).opacity = 0.18 + 0.08 * Math.sin(this.clock * 2.4);
     this.fogT += dt;
@@ -1288,8 +1294,12 @@ export class GameView {
   /** soldado abatido: cai de lado, fica alguns segundos e afunda no chão */
   private makeBody(g: THREE.Group) {
     g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = false; });
-    this.husks.push({ g, t: 0, life: this.q === 'low' ? 4 : 9, big: false, x: g.position.x, z: g.position.z, inf: Math.random() < 0.5 ? 1 : -1 });
-    if (this.husks.length > (this.q === 'low' ? 10 : 40)) { const o = this.husks.shift()!; this.scene.remove(o.g); dispose(o.g); }
+    // corpos ficam no campo de batalha (estilo simulação militar) e afundam devagar no fim
+    const down = Math.abs(g.rotation.x) > 1; // já estava deitado (ferido ou mergulho): não levanta para cair de novo
+    this.husks.push({ g, t: down ? 0.35 : 0, life: this.q === 'low' ? 14 : BODY_LIFE, big: false, x: g.position.x, z: g.position.z, inf: down ? Math.sign(g.rotation.x) : Math.random() < 0.5 ? 1 : -1 });
+    if (BLOOD) this.pool(g.position.x + rnd(-4, 4), g.position.z + rnd(-4, 4), 10, 24 + rnd(0, 8));
+    const cap = this.q === 'low' ? 14 : BODY_MAX;
+    while (this.husks.filter(h => h.inf).length > cap) { const i = this.husks.findIndex(h => h.inf); const o = this.husks.splice(i, 1)[0]; this.scene.remove(o.g); dispose(o.g); }
   }
   private charMat = new THREE.MeshStandardMaterial({ color: '#4a433b', roughness: 0.92, metalness: 0.35, emissive: '#3a1404', emissiveIntensity: 0.25 });
   /** o que foi destruído não some: vira carcaça queimada (veículo) ou escombros (prédio), com fogo e fumaça */
@@ -1318,6 +1328,45 @@ export class GameView {
       if (near && fire && Math.random() < dt * (h.big ? 9 : 5)) this.emit('fire', h.x + rnd(-10, 10), 6 + rnd(0, 6), h.z + rnd(-10, 10), { vy: rnd(10, 22), s0: 9, s1: 3, life: 0.45, a: 0.9, color: Math.random() < 0.5 ? 0xff8a2a : 0xffc060 });
       if (h.t > h.life - 4) h.g.position.y -= dt * (h.big ? 5 : 3);
       if (h.t > h.life) { this.scene.remove(h.g); dispose(h.g); this.husks.splice(i, 1); }
+    }
+  }
+
+  // ---- sangue: névoa e gotas nos acertos, poças no chão (feridos, mortos, rastro de quem é arrastado) ----
+  private pools: Pool[] = [];
+  private poolTex: THREE.CanvasTexture | null = null;
+  private bloodFx(x: number, z: number, s: number) {
+    if (!BLOOD) { this.hitSparks(x, z); return; }
+    this.emit('smoke', x, 10, z, { vy: rnd(4, 10), s0: 4 + s * 4, s1: 10 + s * 10, life: 0.45, a: 0.55, color: 0x7a0c0c });
+    const n = 3 + Math.round(s * 4);
+    for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), v = rnd(20, 55) * (0.6 + s); this.emit('star', x, 10, z, { vx: Math.cos(a) * v, vy: rnd(15, 45), vz: Math.sin(a) * v, s0: 2.2, s1: 1.2, life: rnd(0.3, 0.5), a: 1, color: 0x8a0a0a, g: 220 }); }
+    if (Math.random() < 0.35 + s * 0.3) this.pool(x + rnd(-8, 8), z + rnd(-8, 8), 4 + s * 4, 6 + s * 8);
+  }
+  private pool(x: number, z: number, size: number, max: number): Pool {
+    if (!this.poolTex) {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
+      for (let i = 0; i < 9; i++) { // manchas irregulares sobrepostas
+        const px = 64 + rnd(-22, 22), py = 64 + rnd(-22, 22), r = rnd(14, 34);
+        const gr = g.createRadialGradient(px, py, 2, px, py, r); gr.addColorStop(0, 'rgba(70,4,4,0.95)'); gr.addColorStop(0.7, 'rgba(95,8,8,0.75)'); gr.addColorStop(1, 'rgba(95,8,8,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(px, py, r, 0, 6.28); g.fill();
+      }
+      for (let i = 0; i < 18; i++) { g.fillStyle = 'rgba(80,6,6,0.8)'; g.beginPath(); g.arc(64 + rnd(-56, 56), 64 + rnd(-56, 56), rnd(1.5, 4), 0, 6.28); g.fill(); }
+      this.poolTex = new THREE.CanvasTexture(c);
+    }
+    const max0 = this.q === 'low' ? 30 : POOL_MAX;
+    let o = this.pools.length < max0 ? null : this.pools.shift()!;
+    if (!o) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.poolTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false }));
+      m.renderOrder = 2; this.scene.add(m); o = { m, t: 0, size, max };
+    }
+    o.t = 0; o.size = size; o.max = max; o.m.position.set(x, 0.5, z); o.m.rotation.y = rnd(0, 6.28); o.m.scale.set(size, 1, size);
+    (o.m.material as THREE.MeshBasicMaterial).opacity = 0.9; this.pools.push(o);
+    return o;
+  }
+  private updatePools(dt: number) {
+    for (const o of this.pools) {
+      o.t += dt;
+      if (o.size < o.max) { o.size = Math.min(o.max, o.size + dt * 2.2); o.m.scale.set(o.size, 1, o.size); }
+      (o.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0.4, 0.9 - o.t / 240);
     }
   }
 
@@ -1358,6 +1407,23 @@ export class GameView {
       pole.position.set(bb.max.x - 3, bb.max.y + 7, bb.min.z + 3); flag.position.set(bb.max.x + 1.5, bb.max.y + 11, bb.min.z + 3);
       g.add(pole, flag);
     }
+  }
+
+  /** postura da infantaria: agachado no abrigo, deitado (mergulho ou ferido), arrastado pelo colega */
+  private posture(e: Entity, r: Rec, dt: number) {
+    if (r.side === undefined) r.side = e.id % 2 ? 1 : -1;
+    const lying = e.posture === 2 || e.wounded;
+    const wantX = lying ? r.side * 1.45 : 0, wantS = e.posture === 1 && !lying ? 0.7 : 1;
+    r.g.rotation.x += (wantX - r.g.rotation.x) * Math.min(1, dt * 14);
+    r.g.scale.y += (wantS - r.g.scale.y) * Math.min(1, dt * 10);
+    if (lying) {
+      r.g.position.y = 1.2;
+      if (r.legs) { const k = e.wounded ? Math.sin(this.clock * 3 + e.id) * 0.35 : 0; r.legs[0].rotation.z = k; r.legs[1].rotation.z = -k; }
+    }
+    if (e.wounded && BLOOD) {
+      if (!r.pool) r.pool = this.pool(e.x, e.y, 6, 26);
+      if (e.dragBy) { r.trail = (r.trail ?? 0) - dt; if (r.trail <= 0) { r.trail = 0.35; this.pool(e.x, e.y, 3, 6 + rnd(0, 3)); } }
+    } else r.pool = undefined;
   }
 
   private syncEntities(dt: number) {
@@ -1413,6 +1479,7 @@ export class GameView {
         r.g.rotation.z = r.kick * 0.28 + (r.moving < 0.3 && e.cooldown > 0 ? 0.05 : 0);
         if (r.moving < 0.3) r.g.position.y = -r.kick * 0.8;
       }
+      if (r.legs) this.posture(e, r, dt);
       r.lx = e.x; r.ly = e.y;
     }
     for (const [id, r] of this.ents) if (!seen.has(id)) {
@@ -1538,6 +1605,8 @@ export class GameView {
       if (!near) continue;
       if (f.t === 'boom') { sfx.boom(f.s, this.spat(f.x, f.y)); this.explosion(f.x, f.y, f.s); this.combat = Math.min(1, this.combat + 0.18 + f.s * 0.08); }
       else if (f.t === 'muzzle') { this.kickNear(f.x, f.y); sfx.shoot(f.k, this.spat(f.x, f.y)); this.muzzle(f.x, f.y, f.a, f.k); this.combat = Math.min(1, this.combat + 0.012); }
+      else if (f.t === 'blood') this.bloodFx(f.x, f.y, f.s);
+      else if (f.t === 'heal') { for (let i = 0; i < 6; i++) this.emit('star', f.x + rnd(-6, 6), 14, f.y + rnd(-6, 6), { vy: rnd(14, 30), s0: 4, s1: 1, life: 0.9, a: 0.95, color: 0x6dff8a }); }
       else { sfx.hit(this.spat(f.x, f.y)); this.hitSparks(f.x, f.y); this.combat = Math.min(1, this.combat + 0.03); }
     }
   }

@@ -43,6 +43,27 @@ export class Entity {
   hs: HState = 'idle';
   hTile = -1;
   bad = new Map<number, number>();
+  // ---- tática da infantaria (systems/Tactics.ts) ----
+  /** 0 em pé · 1 agachado no abrigo · 2 deitado */
+  posture = 0;
+  /** segundos restantes deitado depois de mergulhar contra uma explosão */
+  proneTime = 0;
+  get proneT() { return this.proneTime; }
+  set proneT(v: number) { this.proneTime = v; }
+  /** ferido no chão, sangrando: não age até ser socorrido */
+  wounded = false;
+  bleed = 0;
+  /** id de quem está arrastando este ferido (0 = ninguém) */
+  dragBy = 0;
+  /** id do ferido que este soldado está socorrendo (0 = nenhum) */
+  rescue = 0;
+  dragging = false;
+  dragT = 0;
+  /** correndo para um abrigo durante o combate */
+  seekCover = false;
+  coverRun = 0;
+  lastFrom: Team = 0;
+  lastOwner: Entity | null = null;
   // alvo de interpolação (cliente online)
   nx = 0; ny = 0; na = 0;
 
