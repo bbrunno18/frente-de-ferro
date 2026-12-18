@@ -8,7 +8,7 @@ export class Hud {
   private info: HTMLElement;
   private infoKey = '';
 
-  constructor(parent: HTMLElement, private onConfirm: () => void, private onCancel: () => void, private onUpgrade: () => void = () => {}, private onSell: () => void = () => {}) {
+  constructor(parent: HTMLElement, private onConfirm: () => void, private onCancel: () => void, private onUpgrade: () => void = () => {}, private onSell: () => void = () => {}, private onRepair: () => void = () => {}, private onClose: () => void = () => {}) {
     this.root = document.createElement('div');
     this.root.className = 'hud';
     this.toasts = document.createElement('div'); this.toasts.className = 'toasts';
@@ -21,7 +21,8 @@ export class Hud {
     this.info.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest('button');
       if (!b || (b as HTMLButtonElement).disabled) return;
-      if (b.classList.contains('up')) this.onUpgrade(); else if (b.classList.contains('sl')) this.onSell();
+      e.stopPropagation();
+      if (b.classList.contains('up')) this.onUpgrade(); else if (b.classList.contains('sl')) this.onSell(); else if (b.classList.contains('rp')) this.onRepair(); else if (b.classList.contains('x')) this.onClose();
     });
     this.root.append(this.toasts, this.placebar, this.info, this.overlay);
     parent.append(this.root);
@@ -62,10 +63,10 @@ export class Hud {
     const f = Math.max(0, Math.min(1, d.hp / d.maxHp));
     const stars = '★'.repeat(d.stars) + '<u>' + '★'.repeat(d.maxStars - d.stars) + '</u>';
     this.info.className = 'info' + (d.enemy ? ' enemy' : '');
-    this.info.innerHTML = `<div class="ih"><b>${d.title}</b><span class="stars">${stars}</span></div>
+    this.info.innerHTML = `<div class="ih"><b>${d.title}</b><span class="stars">${stars}</span><button class="x" title="Desmarcar">✖</button></div>
       <div class="hpbar"><i style="width:${f * 100}%;background:${f > 0.5 ? '#4cd964' : f > 0.25 ? '#ffcc00' : '#ff3b30'}"></i></div>
       <div class="meta">${d.rank ? d.rank + ' · ' : ''}${Math.ceil(d.hp)}/${d.maxHp} PV${d.sub ? ' · ' + d.sub : ''}</div>
-      ${d.enemy ? '' : `<div class="ib"><button class="up" ${d.canUp ? '' : 'disabled'}>${d.upLabel}</button>${d.canSell ? '<button class="sl">$ Vender</button>' : ''}</div>${d.upNote ? `<div class="note">${d.upNote}</div>` : ''}`}`;
+      ${d.enemy ? '' : `<div class="ib"><button class="up" ${d.canUp ? '' : 'disabled'}>${d.upLabel}</button>${d.canSell ? `<button class="rp" title="Reparar (12% do valor)" ${d.hp >= d.maxHp ? 'disabled' : ''}>🔧</button><button class="sl" title="Vender (50%)">$</button>` : ''}</div>${d.upNote ? `<div class="note">${d.upNote}</div>` : ''}`}`;
   }
 
   hidePanel() { this.overlay.classList.add('hidden'); }

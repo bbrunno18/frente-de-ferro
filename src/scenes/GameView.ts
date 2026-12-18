@@ -629,7 +629,7 @@ export class GameView {
       onMenu: () => this.pause(),
     });
     if (this.world.noSuper) sbRoot.querySelector('#sb-sp')?.remove();
-    this.hud = new Hud(this.host, () => this.confirmPlacement(), () => this.cancelPlacement(), () => this.upgradeSelected(), () => this.sellSelected());
+    this.hud = new Hud(this.host, () => this.confirmPlacement(), () => this.cancelPlacement(), () => this.upgradeSelected(), () => this.sellSelected(), () => this.repairSelected(), () => this.clearSelection());
     if (o.mission) {
       this.mEl = document.createElement('div'); this.mEl.className = 'mission'; this.host.append(this.mEl);
       setTimeout(() => { this.banner(`MISSÃO ${o.mission!.n}`, 'gold big'); this.banner(o.mission!.title.toUpperCase(), 'gold'); sfx.slam(); }, 350);
@@ -1086,7 +1086,8 @@ export class GameView {
     const w = this.world;
     const sel = this.selection.filter(e => e.alive);
     const n = sel.length + (this.inspect && !sel.length ? 1 : 0);
-    if (n !== this.deselN) { this.deselN = n; this.deselBtn.classList.toggle('hidden', n === 0); this.deselBtn.textContent = `✖ Desmarcar${sel.length > 1 ? ` (${sel.length})` : ''}`; }
+    if (n !== this.deselN) { this.deselN = n; this.deselBtn.classList.add('hidden'); // desmarcar fica no ✖ do cartão da seleção
+ this.deselBtn.textContent = `✖ Desmarcar${sel.length > 1 ? ` (${sel.length})` : ''}`; }
     if (this.inspect && !this.inspect.alive) this.inspect = null;
     { const mine = sel.filter(e => e.team === this.me), ck = mine.map(e => e.kind).join();
       if (ck !== this.ctxKey) { this.ctxKey = ck; this.sidebar.setContext({ units: mine.filter(e => !e.building).length, buildings: mine.filter(e => e.building).length, producer: mine.some(e => e.kind === 'barracks' || e.kind === 'factory' || e.kind === 'helipad' || e.kind === 'conyard'), transport: mine.some(e => e.kind === 'apc') }); } }

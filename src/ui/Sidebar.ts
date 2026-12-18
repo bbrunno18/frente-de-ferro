@@ -78,7 +78,6 @@ export class Sidebar {
     root.style.setProperty('--fac2', P.accent);
     root.innerHTML = `
       <div class="sb-top">
-        <div class="emblem" title="${P.name}"><span></span></div>
         <div class="credits"><span class="coin">◆</span><span id="sb-cr">0</span></div>
         <button id="sb-menu" class="mini" title="Pausa">☰</button>
       </div>
@@ -195,7 +194,7 @@ export class Sidebar {
   setContext(c: { units: number; buildings: number; producer: boolean; transport: boolean }) {
     const show = (id: string, on: boolean) => this.fab.querySelector('#sb-' + id)?.classList.toggle('gone', !on);
     show('all', c.units === 0); show('amove', c.units > 0); show('stop', c.units > 0); show('patrol', c.units > 0); show('hold', c.units > 0);
-    show('sell', c.buildings > 0); show('rep', c.buildings > 0); show('rally', c.producer); show('unload', c.transport);
+    show('sell', false); show('rep', false); /* vender e reparar ficam no cartão da seleção */ show('rally', c.producer); show('unload', c.transport);
   }
 
   update(cam: { x: number; y: number; w: number; h: number }) {
@@ -214,7 +213,7 @@ export class Sidebar {
       const txt = !hasRadar ? 'Radar' : t.sp > 0 ? `${Math.ceil(t.sp)}s` : 'PRONTO';
       if (i.textContent !== txt) i.textContent = txt;
       spb.classList.toggle('ready', hasRadar && t.sp <= 0);
-      spb.classList.toggle('off', !hasRadar || t.sp > 0);
+      spb.classList.toggle('off', !hasRadar || t.sp > 0); spb.classList.toggle('gone', !hasRadar); // só aparece com Central de Radar
     }
     const air = w.airSlots(this.me);
     for (const it of this.items) {

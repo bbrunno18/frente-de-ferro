@@ -560,3 +560,21 @@ html[data-dev='tablet'] #game > .actions.fab button.sp { height: 48px; min-heigh
 /* Camada discreta de leitura sobre o terreno, sem bloquear comandos ou HUD. */
 #app.playing #game::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: .16; background: linear-gradient(180deg, rgba(255,255,255,.05), transparent 18%, transparent 82%, rgba(0,0,0,.12)), repeating-linear-gradient(0deg, transparent 0 3px, rgba(255,255,255,.018) 3px 4px); mix-blend-mode: screen; }
 button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #ffbd65; outline-offset: 2px; }
+
+/* ===== Tela limpa: só o essencial =====
+   - resumo da seleção no painel sai (o cartão sobre o mapa já mostra a seleção)
+   - cartão da seleção mais compacto, com ✖ para desmarcar e 🔧/$ para reparar/vender */
+#sidebar .selection-summary { display: none !important; }
+.info { width: min(230px, 40%); padding: 7px 9px 8px; border-radius: 10px; background: rgba(10,13,10,.86); border-color: rgba(201,161,74,.45); }
+.info .ih { align-items: center; }
+.info .ih b { font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.info .stars { font-size: 12px; }
+.info .ih .x { flex: none; width: 26px; height: 26px; margin: -3px -4px -3px 2px; padding: 0; border: 0; border-radius: 6px; background: rgba(255,255,255,.08); color: #e6dcc0; font-size: 13px; }
+.info .hpbar { height: 4px; margin: 4px 0 2px; }
+.info .meta { font-size: 10px; }
+.info .ib { margin-top: 6px; gap: 5px; }
+.info .ib button { padding: 7px 6px; font-size: 12px; border-radius: 7px; }
+.info .ib button.rp, .info .ib button.sl { flex: 0 0 38px; padding: 7px 0; font-size: 14px; background: linear-gradient(180deg, #3d4136, #2a2d25); color: #f1ede0; }
+.info .ib button:disabled { opacity: .45; }
+.info .note { font-size: 10px; }
+.desel { display: none !important; }
