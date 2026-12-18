@@ -1789,7 +1789,7 @@ export class GameView {
       if (f.t === 'rank') { this.rankFx(f.x, f.y, f.v); if (near) sfx.rank(); continue; }
       if (!near) continue;
       if (f.t === 'boom') { sfx.boom(f.s, this.spat(f.x, f.y)); this.explosion(f.x, f.y, f.s); this.combat = Math.min(1, this.combat + 0.18 + f.s * 0.08); }
-      else if (f.t === 'muzzle') { this.kickNear(f.x, f.y); sfx.shoot(f.k, this.spat(f.x, f.y)); this.muzzle(f.x, f.y, f.a, f.k); this.combat = Math.min(1, this.combat + 0.012); }
+      else if (f.t === 'muzzle') { this.kickNear(f.x, f.y); sfx.shoot(f.k, this.spat(f.x, f.y), f.u); this.muzzle(f.x, f.y, f.a, f.k); this.combat = Math.min(1, this.combat + 0.012); }
       else if (f.t === 'blood') this.bloodFx(f.x, f.y, f.s);
       else if (f.t === 'heal') { for (let i = 0; i < 6; i++) this.emit('star', f.x + rnd(-6, 6), 14, f.y + rnd(-6, 6), { vy: rnd(14, 30), s0: 4, s1: 1, life: 0.9, a: 0.95, color: 0x6dff8a }); }
       else { sfx.hit(this.spat(f.x, f.y)); this.hitSparks(f.x, f.y); this.combat = Math.min(1, this.combat + 0.03); }

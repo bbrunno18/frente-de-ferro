@@ -34,7 +34,7 @@ export interface Projectile {
 }
 export type Fx =
   | { t: 'boom'; x: number; y: number; s: number }
-  | { t: 'muzzle'; x: number; y: number; a: number; k: ProjectileKind | 'flame' }
+  | { t: 'muzzle'; x: number; y: number; a: number; k: ProjectileKind | 'flame'; u?: Kind }
   | { t: 'hit'; x: number; y: number }
   | { t: 'rank'; x: number; y: number; v: number }
   | { t: 'blood'; x: number; y: number; s: number }
@@ -872,7 +872,7 @@ export class World {
       target: t, raw: d.damage * e.dmgMul, vs: d.vs, speed: PROJ_SPEED[d.projectile], kind: d.projectile,
       team: e.team, angle: a, owner: e, splash: d.splash,
     });
-    this.fx.push({ t: 'muzzle', x: e.x + Math.cos(a) * e.radius, y: e.y + Math.sin(a) * e.radius, a, k: e.kind === 'flamer' ? 'flame' : d.projectile });
+    this.fx.push({ t: 'muzzle', x: e.x + Math.cos(a) * e.radius, y: e.y + Math.sin(a) * e.radius, a, k: e.kind === 'flamer' ? 'flame' : d.projectile, u: e.kind });
     if (d.splash > 0 && (d.projectile === 'rocket' || d.projectile === 'shell')) this.tactics.incoming(e.team, t.x, t.y, d.splash);
   }
 

@@ -1,6 +1,10 @@
 # Créditos dos efeitos sonoros
 
-Todas as gravações abaixo são **CC0 1.0 (domínio público)** — uso comercial livre, sem obrigação de crédito.
+**Tiros de fuzil, metralhadora e fuzil de precisão** (`bullet*`, `mg*`, `sniper*`): *The Free Firearm Sound Library*, de Ben Jaszczak
+(Kickstarter, 2014) — AK-47, SKS, AR-15, Carl Gustav M45, PPSh-41, Mosin-Nagant e Savage 10 .300 Blackout gravados
+ao vivo — **CC0 1.0**, espelho em [buddingmonkey/FreeFirearmsSFXLibrary](https://github.com/buddingmonkey/FreeFirearmsSFXLibrary).
+
+As demais gravações abaixo são **CC0 1.0 (domínio público)** — uso comercial livre, sem obrigação de crédito.
 Origem: [Freesound](https://freesound.org), via conjunto FSD50K (Fonseca et al.), seleção CC0 do projeto
 [owoevan-dev/sfx-skill](https://github.com/owoevan-dev/sfx-skill). Os arquivos foram cortados, mixados e convertidos para MP3.
 
@@ -8,11 +12,6 @@ Cliques de interface (`click1`, `click2`): [wyzowl/sfx-kit](https://github.com/w
 
 | Gravação | Autor | Página |
 |---|---|---|
-| carbine single.wav | cognito perceptu | https://freesound.org/s/46655/ |
-| Gun shot | schots | https://freesound.org/s/382735/ |
-| Sauer 404 close shot 3.wav | moosegravy | https://freesound.org/s/431831/ |
-| FN SCAR-H 7.62x51mm NATO Rifle | AugustSandberg | https://freesound.org/s/231245/ |
-| beefy-gunshot | newagesoup | https://freesound.org/s/337166/ |
 | howitzer_gun_shot_1.flac | qubodup | https://freesound.org/s/67505/ |
 | Far_Off_Boom_Without_Amplify.wav | CaCtUs2003 | https://freesound.org/s/147583/ |
 | Gun_big_reverb 1.wav | Adam_N | https://freesound.org/s/164666/ |

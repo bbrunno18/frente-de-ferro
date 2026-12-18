@@ -163,7 +163,7 @@ export class Menu {
             <select id="m-qual">${(['auto', 'low', 'med', 'high'] as const).map(q => `<option value="${q}" ${s.quality === q ? 'selected' : ''}>${{ auto: 'Automático', low: 'Baixo (economiza bateria)', med: 'Médio', high: 'Alto (bloom e sombras)' }[q]}</option>`).join('')}</select></label>
           <label class="vol"><input id="m-mute" type="checkbox" ${s.muted ? 'checked' : ''}> Silenciar tudo</label>
           <div class="btns"><button id="m-test">Testar som</button><button id="m-close">Fechar</button></div>
-          <p class="credits" style="font-size:10px;opacity:.55;margin:8px 0 0;line-height:1.35">Sons: gravações CC0 do Freesound (FSD50K). Partículas: Kenney (CC0). Vozes: Piper TTS, voz "edresson" — TTS-Portuguese-Corpus de Edresson Casanova (CC BY 4.0).</p>
+          <p class="credits" style="font-size:10px;opacity:.55;margin:8px 0 0;line-height:1.35">Tiros: The Free Firearm Sound Library, de Ben Jaszczak (CC0). Outros sons: gravações CC0 do Freesound (FSD50K). Partículas: Kenney (CC0). Vozes: Piper TTS, voz "edresson" — TTS-Portuguese-Corpus de Edresson Casanova (CC BY 4.0).</p>
         </div>
       </div>`;
     const q = <T extends HTMLElement>(sel: string) => this.el.querySelector(sel) as T;

@@ -9,7 +9,9 @@ export interface AudioBus { ctx: AudioContext; out: GainNode; rev: GainNode }
 /** MIXAGEM — ajuste aqui o volume relativo de cada categoria (1 = normal). O volume geral fica no menu (sfx.setVolume). */
 export const MIX = { war: 1, ui: 1, alarm: 1, engine: 1, fanfare: 1 };
 /** nível de cada grupo de gravações reais (normalizadas no pico) em relação aos sons sintéticos que substituem */
-const EXT_GAIN: Record<string, number> = { bullet: 0.5, shell: 0.85, rocket: 0.75, flame: 0.7, boom0: 0.85, boom1: 0.95, boom2: 1, boom3: 1, hit: 0.55, die: 0.5, tank: 0.8, heli: 0.75, jet: 0.7, laser: 0.6, war: 0.9 };
+/** quem atira de metralhadora (rajada longa) */
+const MG_UNITS = new Set(['buggy', 'heli', 'apc', 'raider']);
+const EXT_GAIN: Record<string, number> = { mg: 0.5, sniper: 0.75, bullet: 0.55, shell: 0.85, rocket: 0.75, flame: 0.7, boom0: 0.85, boom1: 0.95, boom2: 1, boom3: 1, hit: 0.55, die: 0.5, tank: 0.8, heli: 0.75, jet: 0.7, laser: 0.6, war: 0.9 };
 
 const TAU = Math.PI * 2;
 const rnd = Math.random;
@@ -240,7 +242,7 @@ class SfxEngine {
 
   /** Toca um buffer com variação de tom, volume, panorama e quantidade de eco. */
   private play(b: AudioBuffer | undefined, vol: number, o: Spatial = {}, rate = 1, wet = 0.2) {
-    if (!b || !this.ctx || !this.master || this.active > 26) return;
+    if (!b || !this.ctx || !this.master || this.active > 40) return;
     const c = this.ctx, src = c.createBufferSource(); src.buffer = b; src.playbackRate.value = rate * (0.94 + rnd() * 0.12);
     const g = c.createGain(); g.gain.value = vol * (o.gain ?? 1);
     let tail: AudioNode = g;
@@ -413,10 +415,12 @@ class SfxEngine {
   }
 
   // ---------- combate ----------
-  shoot(kind: 'bullet' | 'rocket' | 'shell' | 'laser' | 'flame', o?: Spatial) {
-    if (!this.ok('shoot' + kind, kind === 'bullet' ? 45 : 70)) return;
+  /** Disparo. Para balas, o som depende de quem atira: fuzil (infantaria), metralhadora (veículos e helicóptero) ou fuzil de precisão. */
+  shoot(kind: 'bullet' | 'rocket' | 'shell' | 'laser' | 'flame', o?: Spatial, unit?: string) {
+    const gun = kind !== 'bullet' ? kind : unit === 'sniper' ? 'sniper' : unit && MG_UNITS.has(unit) ? 'mg' : 'bullet';
+    if (!this.ok('shoot' + gun, gun === 'bullet' ? 55 : gun === 'mg' ? 120 : 70)) return;
     switch (kind) {
-      case 'bullet': this.play(this.pick('bullet'), 1.1 * MIX.war, o, 1, 0.25); break;
+      case 'bullet': this.play(this.pick(this.ext[gun]?.length ? gun : 'bullet'), 1.1 * MIX.war, o, 1, gun === 'sniper' ? 0.45 : 0.3); break;
       case 'shell': this.play(this.pick('shell'), 0.9 * MIX.war, o, 1, 0.5); break;
       case 'rocket': this.play(this.pick('rocket'), 0.7 * MIX.war, o, 1, 0.4); break;
       case 'laser': this.play(this.pick('laser'), 1.0 * MIX.war, o, 1, 0.3); break;
