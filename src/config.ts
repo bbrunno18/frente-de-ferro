@@ -1,6 +1,6 @@
 export const TILE = 32;
 /** Tamanho do mapa em tiles. São "live bindings": `setMapSize` (chamado pelo World ao nascer) altera todos os importadores. */
-export const MAP_SIZES = [64, 96] as const;
+export const MAP_SIZES = [64, 96, 128] as const;
 export type MapSize = typeof MAP_SIZES[number];
 export let MAP_W = 64;
 export let MAP_H = 64;
@@ -214,7 +214,7 @@ export interface MatchOpts {
   role: Role;
   /** 4 slots (ativos ou não). Ausente = partida clássica de 2 jogadores. */
   slots?: Slot[];
-  /** 64 (padrão) ou 96; com 3–4 jogadores o mapa é sempre 96. */
+  /** 64 (padrão), 96 ou 128 (Enorme); com 3–4 jogadores o mínimo é 96. */
   mapSize?: MapSize;
   /** time controlado por este aparelho (online: o do convidado) */
   myTeam?: Team;

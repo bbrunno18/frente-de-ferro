@@ -222,6 +222,7 @@ const D: Record<string, string> = {
   'Lagos e pontes naturais: o controle do centro decide.': 'Lakes and natural bridges: controlling the center decides.', 'Deserto aberto com poucos abrigos: movimento rápido vence.': 'Open desert with little cover: fast movement wins.',
   'Labirinto de rochas: defesa vale ouro.': 'Rock maze: defense is gold.',
   // mapas de neve, outono e vilarejo; hora do dia
+  'Enorme 128×128': 'Huge 128×128',
   'Frente Gelada': 'Frozen Front',
   'Bosque de Outono': 'Autumn Woods',
   'Vilarejo do Deserto': 'Desert Village',

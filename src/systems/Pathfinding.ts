@@ -2,8 +2,8 @@ import { MAP_W, MAP_H } from '../config';
 
 export interface Pt { x: number; y: number }
 
-// Buffers pré-alocados para o maior mapa (96×96): nenhuma alocação por chamada de findPath (zero pressão no GC).
-const MAX_N = 96 * 96;
+// Buffers pré-alocados para o maior mapa (128×128): nenhuma alocação por chamada de findPath (zero pressão no GC).
+const MAX_N = 128 * 128;
 const gScore = new Float32Array(MAX_N);
 const parentArr = new Int32Array(MAX_N);
 const closedArr = new Uint8Array(MAX_N);

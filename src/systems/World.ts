@@ -149,7 +149,7 @@ export class World {
     this.active = TEAMS.filter(t => this.slots[t].active && this.slots[t].type !== 'empty');
     if (this.active.length < 2 && !opts.bare) this.active = [0, 1];
     // 3+ jogadores => mapa grande obrigatório; senão respeita a escolha
-    this.mapSize = this.active.length >= 3 ? 96 : (opts.mapSize ?? 64);
+    this.mapSize = this.active.length >= 3 ? Math.max(96, opts.mapSize ?? 96) as MapSize : (opts.mapSize ?? 64);
     setMapSize(this.mapSize);
     this.N = this.mapSize * this.mapSize;
     this.occ = new Uint8Array(this.N); this.vocc = new Uint8Array(this.N); this.bocc = new Uint8Array(this.N); this.explored = new Uint8Array(this.N); this.visible = new Uint8Array(this.N);

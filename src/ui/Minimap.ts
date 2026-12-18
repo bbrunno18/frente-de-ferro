@@ -15,7 +15,7 @@ export class Minimap {
 
   constructor(private world: World, private me: Team, private onNav: (wx: number, wy: number) => void) {
     this.canvas = document.createElement('canvas');
-    this.S = MAP_W > 64 ? 2 : S_BASE; // mantém o minimapa com o mesmo tamanho na tela
+    this.S = MAP_W > 64 ? (S_BASE * 64) / MAP_W : S_BASE; // mantém o minimapa com o mesmo tamanho na tela (192 px)
     this.canvas.width = MAP_W * this.S; this.canvas.height = MAP_H * this.S;
     this.canvas.className = 'minimap';
     this.ctx = this.canvas.getContext('2d')!;

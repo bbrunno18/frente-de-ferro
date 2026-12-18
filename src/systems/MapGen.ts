@@ -10,12 +10,15 @@ export interface MapData {
 export const BASE_CENTERS: Record<number, [number, number][]> = {
   64: [[11, 52], [52, 11]],
   96: [[12, 83], [83, 12], [12, 12], [83, 83]],
+  128: [[13, 114], [114, 13], [13, 13], [114, 114]],
 };
 export const BASE_CENTER = BASE_CENTERS[64];
 /** [x, y, raio] — 64×64: 5 campos (2 nas bases). 96×96: 8 campos (4 nas bases + 4 disputados em anel no centro). */
 const FIELDS_BY_SIZE: Record<number, [number, number, number][]> = {
   64: [[17, 53, 3.2], [46, 10, 3.2], [32, 32, 3.6], [13, 27, 3], [50, 36, 3]],
   96: [[18, 84, 3.2], [77, 11, 3.2], [18, 11, 3.2], [77, 84, 3.2], [34, 48, 3.2], [62, 48, 3.2], [48, 34, 3.2], [48, 62, 3.2]],
+  // 128×128: 4 campos nas bases, 4 no anel do centro e 4 no meio das bordas (frentes de batalha longas)
+  128: [[20, 115, 3.4], [107, 12, 3.4], [20, 12, 3.4], [107, 115, 3.4], [44, 64, 3.4], [84, 64, 3.4], [64, 44, 3.4], [64, 84, 3.4], [64, 18, 3], [64, 110, 3], [18, 64, 3], [110, 64, 3]],
 };
 export const fieldsFor = (size: number) => FIELDS_BY_SIZE[size] ?? FIELDS_BY_SIZE[64];
 

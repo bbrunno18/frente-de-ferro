@@ -24,12 +24,12 @@ function drawPreview(cv: HTMLCanvasElement, id: string) {
   if (!src) {
     const m = MAPS.find(x => x.id === id); if (!m) return;
     const md = generateMap(m.seed, m.rocks, m.water ?? 0.4, size, teams);
-    const centers = size === 96 ? BASE_CENTERS[96] : BASE_CENTERS[64];
+    const centers = BASE_CENTERS[size] ?? BASE_CENTERS[64];
     const bases = teams.map(t => ({ t, x: (centers[t][0] + 0.5) * TILE, y: (centers[t][1] + 0.5) * TILE }));
     src = document.createElement('canvas'); src.width = 320; src.height = 320;
     const c = src.getContext('2d')!;
     c.drawImage(drawTerrain(md.terrain, md.crystalMax, m.biome, bases), 0, 0, 320, 320);
-    const k = 320 / (size * TILE), r = size === 96 ? 1.8 : 2.6;
+    const k = 320 / (size * TILE), r = size >= 128 ? 1.3 : size === 96 ? 1.8 : 2.6;
     for (let i = 0; i < md.terrain.length; i++) {
       const x = ((i % size) + 0.5) * TILE * k, y = (Math.floor(i / size) + 0.5) * TILE * k;
       if (md.terrain[i] === 1) { c.fillStyle = 'rgba(40,40,44,.85)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
@@ -41,7 +41,7 @@ function drawPreview(cv: HTMLCanvasElement, id: string) {
     prevCache.set(key, src);
   }
   const x = cv.getContext('2d')!;
-  if (size === 96) { // mapa grande: quadrado inteiro, centralizado
+  if (size > 64) { // mapa grande: quadrado inteiro, centralizado
     x.clearRect(0, 0, cv.width, cv.height);
     const h = cv.height, w = h; x.drawImage(src, 0, 0, 320, 320, (cv.width - w) / 2, 0, w, h);
   } else x.drawImage(src, 0, 40, 320, 240, 0, 0, cv.width, cv.height); // diagonal entre as bases
@@ -100,7 +100,7 @@ export class Menu {
       return `<div class="slot-row" style="--c:${TEAM_COLORS[i].main}"><i></i>${who}<span class="als">${ALLIANCE_NAMES.map((a, k) => `<button data-al="${i}:${k}" class="chip tiny ${al(i) === k ? 'on' : ''}">${a}</button>`).join('')}</span></div>`;
     }).join('');
     const alSet = new Set(Array.from({ length: np }, (_, i) => al(i)));
-    const bigMap = np >= 3 || s.mapSize === 96;
+    const msz: MapSize = np >= 3 ? Math.max(96, s.mapSize ?? 96) as MapSize : (s.mapSize ?? 64);
     const playersBlock = `<h4>Jogadores</h4>
       <div class="chips">${[2, 3, 4].map(n => `<button data-np="${n}" class="chip ${np === n ? 'on' : ''}">${n} Jogadores</button>`).join('')}</div>
       <div class="slots">${slotRows}</div>
@@ -108,7 +108,7 @@ export class Menu {
       <small class="hint">Mesma letra = aliados. Letras diferentes = inimigos.</small>
       ${alSet.size < 2 ? '<p class="hint warn">⚠ Escolha ao menos duas alianças diferentes.</p>' : ''}
       <h4>Tamanho do mapa</h4>
-      <div class="chips"><button data-msz="64" class="chip ${!bigMap ? 'on' : ''}" ${np >= 3 ? 'disabled' : ''}>Normal 64×64</button><button data-msz="96" class="chip ${bigMap ? 'on' : ''}">Grande 96×96</button></div>`;
+      <div class="chips"><button data-msz="64" class="chip ${msz === 64 ? 'on' : ''}" ${np >= 3 ? 'disabled' : ''}>Normal 64×64</button><button data-msz="96" class="chip ${msz === 96 ? 'on' : ''}">Grande 96×96</button><button data-msz="128" class="chip ${msz === 128 ? 'on' : ''}">Enorme 128×128</button></div>`;
     const MOODTXT: Record<string, string> = { planicie: 'Fim de manhã · céu aberto', crateras: 'Nublado · luz rasante', rio: 'Úmido · neblina baixa', dunas: 'Tarde dourada · calor', canions: 'Pôr do sol · sombras longas' };
     this.el.innerHTML = `
       <div class="bf-bg"><div class="bf-glow"></div><div class="bf-city"></div><div class="bf-smoke"></div>${Array.from({ length: 16 }, (_, i) => `<span class="ember" style="--i:${i}"></span>`).join('')}<div class="bf-grain"></div></div>
@@ -166,7 +166,7 @@ export class Menu {
       </div>`;
     const q = <T extends HTMLElement>(sel: string) => this.el.querySelector(sel) as T;
     // ilustrações 3D (renderizadas dos próprios modelos do jogo) e prévias reais dos mapas
-    prevSize = bigMap ? 96 : 64; prevTeams = TEAMS.slice(0, np);
+    prevSize = msz; prevTeams = TEAMS.slice(0, np);
     requestAnimationFrame(() => {
       this.el.querySelectorAll<HTMLElement>('[data-ico]').forEach(el => {
         const f = el.dataset.ico as Faction;
@@ -180,8 +180,8 @@ export class Menu {
     pick('[data-cr]', b => { s.startCredits = Number(b.dataset.cr); });
     pick('[data-spd]', b => { s.gameSpeed = Number(b.dataset.spd); });
     pick('[data-sup]', b => { s.supers = b.dataset.sup === '1'; });
-    pick('[data-np]', b => { s.players = Number(b.dataset.np); if (s.players >= 3) s.mapSize = 96; });
-    pick('[data-msz]', b => { s.mapSize = Number(b.dataset.msz) as 64 | 96; });
+    pick('[data-np]', b => { s.players = Number(b.dataset.np); if (s.players >= 3 && s.mapSize === 64) s.mapSize = 96; });
+    pick('[data-msz]', b => { s.mapSize = Number(b.dataset.msz) as MapSize; });
     pick('[data-al]', b => { const [i, k] = b.dataset.al!.split(':').map(Number); s.alliances = [...(s.alliances ?? [0, 1, 2, 3])]; s.alliances[i] = k; });
     pick('[data-preset]', b => { s.alliances = b.dataset.preset === '2v2' ? [0, 1, 0, 1] : [0, 1, 2, 3]; });
     this.el.querySelectorAll<HTMLSelectElement>('[data-sfac]').forEach(sel => sel.addEventListener('change', () => {
@@ -206,7 +206,7 @@ export class Menu {
             faction: t === 1 ? enemyFaction : ((s.slotFac?.[t - 2] ?? 'auto') === 'auto' ? rnd(Object.keys(FACTIONS) as Faction[]) : s.slotFac[t - 2] as Faction) });
       if (new Set(slots.filter(x => x.active).map(x => x.alliance)).size < 2) return;
       this.onPlay({ difficulty: s.difficulty, faction: s.faction, enemyFaction, mapId: s.mapId, role: 'solo', credits: s.startCredits || 2000, noSuper: s.supers === false, noFog: s.fogOn === false,
-        slots, mapSize: (np >= 3 ? 96 : s.mapSize === 96 ? 96 : 64) as MapSize });
+        slots, mapSize: (np >= 3 ? Math.max(96, s.mapSize ?? 96) : s.mapSize ?? 64) as MapSize });
     });
     q('#m-camp').addEventListener('click', () => { sfx.unlock(); sfx.click(); this.openCampaign(); });
     q('#m-ach').addEventListener('click', () => { sfx.unlock(); sfx.click(); this.openAch(); });
@@ -389,12 +389,14 @@ export class Menu {
 
     const actives = () => slots.filter(x => x.active);
     const valid = () => actives().length >= 2 && new Set(actives().map(x => x.alliance)).size >= 2;
+    /** tamanho efetivo: com 3–4 jogadores o mínimo é 96 */
+    const lsz = (): MapSize => (actives().length >= 3 ? Math.max(96, mapSize) : mapSize) as MapSize;
 
     const broadcast = () => {
       const net = this.net; if (!net || !isHost) return;
       for (const pid of net.peerIds()) {
         const t = slots.findIndex(x => x.peerId === pid) as Team;
-        if (t >= 0) net.sendTo(pid, { t: 'lobby', slots, you: t, mapId, mapSize: actives().length >= 3 ? 96 : mapSize });
+        if (t >= 0) net.sendTo(pid, { t: 'lobby', slots, you: t, mapId, mapSize: lsz() });
       }
     };
 
@@ -423,7 +425,7 @@ export class Menu {
 
     const drawRoom = () => {
       const net = this.net!;
-      const big = actives().length >= 3 || mapSize === 96;
+      const sz = lsz(), szName = sz === 128 ? 'Enorme 128×128' : sz === 96 ? 'Grande 96×96' : 'Normal 64×64';
       const mapName = (MAPS.find(m => m.id === mapId) ?? MAPS[0]).name;
       const link = isHost ? net.inviteLink() : '';
       body.innerHTML = `
@@ -432,8 +434,8 @@ export class Menu {
         <div class="slots">${rows()}</div>
         <small class="hint">Mesma letra = aliados. Letras diferentes = inimigos.</small>
         ${isHost ? `<h4>Mapa</h4><div class="chips">${MAPS.map(m => `<button data-lmap="${m.id}" class="chip ${m.id === mapId ? 'on' : ''}" ${Storage.data.wins < m.unlockWins ? 'disabled' : ''}>${m.name}</button>`).join('')}</div>
-          <div class="chips"><button data-lsz="64" class="chip ${!big ? 'on' : ''}" ${actives().length >= 3 ? 'disabled' : ''}>Normal 64×64</button><button data-lsz="96" class="chip ${big ? 'on' : ''}">Grande 96×96</button></div>`
-        : `<p class="hint">Mapa: <b>${mapName}</b> · ${big ? 'Grande 96×96' : 'Normal 64×64'}</p>`}
+          <div class="chips"><button data-lsz="64" class="chip ${sz === 64 ? 'on' : ''}" ${actives().length >= 3 ? 'disabled' : ''}>Normal 64×64</button><button data-lsz="96" class="chip ${sz === 96 ? 'on' : ''}">Grande 96×96</button><button data-lsz="128" class="chip ${sz === 128 ? 'on' : ''}">Enorme 128×128</button></div>`
+        : `<p class="hint">Mapa: <b>${mapName}</b> · ${szName}</p>`}
         <p class="hint" id="lb-st">${stNote || (isHost ? (valid() ? '✔ Pronto para iniciar.' : '⏳ Aguardando amigos (ou adicione IAs) e pelo menos duas alianças diferentes.') : '⏳ Aguardando o anfitrião iniciar…')}</p>
         ${isHost ? `<div class="menu-actions"><button id="lb-start" class="big go" ${valid() ? '' : 'disabled'}>▶ Iniciar Partida</button></div>` : ''}`;
       if (isHost) {
@@ -453,7 +455,7 @@ export class Menu {
 
     const startMatch = () => {
       const net = this.net; if (!net || !isHost || !valid()) return;
-      const size: MapSize = actives().length >= 3 ? 96 : mapSize;
+      const size: MapSize = lsz();
       for (const pid of net.peerIds()) {
         const t = slots.findIndex(x => x.peerId === pid) as Team;
         if (t >= 0) net.sendTo(pid, { t: 'start', mapId, mapSize: size, slots, you: t });

@@ -365,7 +365,7 @@ export function drawTerrainBump(terrain: Uint8Array, crystalMax: Uint16Array, bi
 
 export function drawTerrain(terrain: Uint8Array, crystalMax: Uint16Array, biome0: Biome = 'desert', bases: Pt2[] = []): HTMLCanvasElement {
   const biome: 'grass' | 'desert' = biome0 === 'desert' ? 'desert' : 'grass';
-  const cv = mk(MAP_W * TILE, MAP_H * TILE, 1), c = cv.getContext('2d')!;
+  const cv = mk(MAP_W * TILE, MAP_H * TILE, MAP_W > 96 ? 0.75 : 1), c = cv.getContext('2d')!; // 128×128: textura de 3072 px (limite seguro de celular)
   const hash = (x: number, y: number, s = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
   const at = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? 1 : terrain[y * MAP_W + x]);
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {

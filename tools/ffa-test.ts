@@ -9,7 +9,7 @@ const facs: Faction[] = ['solar', 'ferro', 'boreal', 'viboras'];
 const n = mode === '3' ? 3 : 4;
 const al = mode === '2v2' ? [0, 1, 0, 1] : [0, 1, 2, 3];
 const slots: Slot[] = TEAMS.map(t => t < n ? { active: true, type: 'ai', faction: facs[t], alliance: al[t], difficulty: 'normal' } : { active: false, type: 'empty', faction: 'solar', alliance: t });
-const w = new World({ mapId: 'planicie', difficulty: 'normal', faction: 'solar', slots, mapSize: 96, startCredits: 3000 });
+const w = new World({ mapId: 'planicie', difficulty: 'normal', faction: 'solar', slots, mapSize: (Number(process.argv[4]) || 96) as any, startCredits: 3000 });
 w.ais.push(new AI(w, 0)); // slot 0 também é IA neste teste (sem humano)
 console.log(`mapa ${w.mapSize} (MAP_W=${MAP_W}) times ativos=${w.active.join(',')} ais=${w.ais.length}`);
 for (const t of w.active) console.log(`base T${t}:`, w.buildings(t).map(b => `${b.kind}@${b.tx},${b.ty}`).join(' '), '| units', w.units(t).length);
