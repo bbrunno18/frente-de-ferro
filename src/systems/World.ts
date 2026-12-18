@@ -894,11 +894,13 @@ export class World {
     }
     if (t.building) {
       this.stamp(t, false);
+      if (!t.def.line) this.tactics.rubble(t.tx, t.ty, t.def.w, t.def.h, TACTICS.rubbleTime);
       this.fx.push({ t: 'boom', x: t.x, y: t.y, s: 2.4 });
       for (let i = 0; i < 3; i++) this.fx.push({ t: 'boom', x: t.x + (Math.random() - 0.5) * t.def.w * TILE, y: t.y + (Math.random() - 0.5) * t.def.h * TILE, s: 1.2 });
       this.updatePower();
     } else {
       this.fx.push({ t: 'boom', x: t.x, y: t.y, s: t.def.category === 'vehicle' || t.def.category === 'air' ? 1.5 : 0.7 });
+      if (t.def.category === 'vehicle') this.tactics.rubble(clampTile(t.x / TILE, MAP_W), clampTile(t.y / TILE, MAP_H), 1, 1, TACTICS.wreckTime);
     }
   }
 

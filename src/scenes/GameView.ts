@@ -26,6 +26,7 @@ import { haptic } from '../native';
 import { DEMO } from '../demo';
 import { Purchases } from '../systems/Purchases';
 import { SP_RADIUS } from '../systems/World';
+import { TACTICS } from '../systems/Tactics';
 import { MissionRunner, nextMission } from '../campaign/missions';
 import type { NetMsg } from '../systems/Net';
 import { tr } from '../i18n';
@@ -41,6 +42,8 @@ const BLOOD = true;
 const BODY_LIFE = 90; // segundos que um corpo fica no campo
 const BODY_MAX = 70; // corpos ao mesmo tempo (qualidade média/alta)
 const POOL_MAX = 140; // poças de sangue ao mesmo tempo
+const CRATER_MAX = 45; // crateras com borda 3D ao mesmo tempo
+const CHUNK_MAX = 160; // destroços físicos no chão ao mesmo tempo
 const PITCH = 0.92; // câmera alta, com leitura clara de bases e rotas
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -89,7 +92,7 @@ export class GameView {
   private octx!: CanvasRenderingContext2D;
   private input!: Input3D;
   private hintDesel = false;
-  private partMax = 420;
+  private partMax = 640; // mais partículas: fumaça persistente e poeira das explosões
   private ctxLost = false;
   private perf = { t: 0, n: 0, sum: 0, step: 0 };
   /** Qualidade automática: no modo "Automático", mede o FPS real do aparelho e alivia a carga em etapas
@@ -1186,7 +1189,7 @@ export class GameView {
     this.updateProjectiles();
     this.updateParts(dt);
     this.juice(dt);
-    this.updateHusks(dt); this.updateScorches(dt); this.updatePools(dt); this.updateTracks(dt);
+    this.updateHusks(dt); this.updateScorches(dt); this.updatePools(dt); this.updateChunks(dt); this.updateTracks(dt);
     if (this.crystalRev !== w.crystalRev) { this.crystalRev = w.crystalRev; this.rebuildCrystals(); }
     (this.crystalGlow.material as THREE.PointsMaterial).opacity = 0.18 + 0.08 * Math.sin(this.clock * 2.4);
     this.fogT += dt;
@@ -1296,7 +1299,7 @@ export class GameView {
     if (this.trackDirty && this.trackT > 0.4) { this.trackT = 0; this.trackDirty = false; this.trackTex.needsUpdate = true; }
   }
 
-  private husks: { g: THREE.Group; t: number; life: number; big: boolean; x: number; z: number; inf?: number }[] = [];
+  private husks: { g: THREE.Group; t: number; life: number; big: boolean; x: number; z: number; inf?: number; c?: number; sy?: number }[] = [];
   /** soldado abatido: cai de lado, fica alguns segundos e afunda no chão */
   private makeBody(g: THREE.Group) {
     g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = false; });
@@ -1315,10 +1318,14 @@ export class GameView {
       if ((o as THREE.LineSegments).isLineSegments) { o.visible = false; return; }
       if (m.isMesh) { const mt = m.material as THREE.MeshStandardMaterial; if (mt.transparent || (mt.emissiveIntensity ?? 0) > 0.3) m.visible = false; else m.material = this.charMat; m.castShadow = false; }
     });
-    if (building) { g.scale.y = 0.32; g.rotation.z = rnd(-0.05, 0.05); }
-    else { g.rotation.z = rnd(-0.08, 0.08); g.rotation.x = rnd(-0.06, 0.06); g.position.y = 0; }
-    const life = this.q === 'low' ? 14 : building ? 45 : 30;
-    this.husks.push({ g, t: 0, life, big: building, x: g.position.x, z: g.position.z });
+    if (!building) { g.rotation.z = rnd(-0.08, 0.08); g.rotation.x = rnd(-0.06, 0.06); g.position.y = 0; }
+    // ruínas e carcaças ficam o mesmo tempo que servem de abrigo para a infantaria (Tactics)
+    const life = this.q === 'low' ? 20 : building ? TACTICS.rubbleTime : TACTICS.wreckTime;
+    const x = g.position.x, z = g.position.z, bb = new THREE.Box3().setFromObject(g), sz = bb.getSize(new THREE.Vector3());
+    this.husks.push({ g, t: 0, life, big: building, x, z, c: building ? 0 : 1, sy: g.scale.y });
+    // destroços físicos voando
+    this.debris(x, z, building ? 14 : 7, building ? 0x6d655a : 0x3a3530, Math.max(sz.x, sz.z) * 0.5);
+    if (building) for (let i = 0; i < 10; i++) this.emit('smoke', x + rnd(-sz.x / 2, sz.x / 2), 4, z + rnd(-sz.z / 2, sz.z / 2), { vx: rnd(-30, 30), vy: rnd(4, 14), vz: rnd(-30, 30), s0: 20, s1: 70, life: rnd(2.5, 4), a: 0.55, color: 0x8f8574 });
     if (this.husks.length > (this.q === 'low' ? 10 : 28)) { const o = this.husks.shift()!; this.scene.remove(o.g); dispose(o.g); }
   }
   private updateHusks(dt: number) {
@@ -1329,8 +1336,13 @@ export class GameView {
         if (h.t > h.life) { this.scene.remove(h.g); dispose(h.g); this.husks.splice(i, 1); }
         continue;
       }
+      if (h.c !== undefined && h.c < 1) { // prédio desmoronando: afunda, inclina e solta poeira
+        h.c = Math.min(1, h.c + dt / 1.4); const k = h.c * h.c * (3 - 2 * h.c);
+        h.g.scale.y = (h.sy ?? 1) * (1 - 0.7 * k); h.g.rotation.z = 0.06 * k * (h.x % 2 ? 1 : -1); h.g.rotation.x = 0.04 * k;
+        if (Math.random() < dt * 14) this.emit('smoke', h.x + rnd(-24, 24), 6, h.z + rnd(-24, 24), { vx: rnd(-12, 12), vy: rnd(6, 18), vz: rnd(-12, 12), s0: 16, s1: 52, life: 2.4, a: 0.45, color: 0x9a8f7c });
+      }
       const fire = h.t < h.life * 0.45, near = this.nearCam(h.x, h.z);
-      if (near && Math.random() < dt * (fire ? 6 : 2.5)) this.emit('smoke', h.x + rnd(-8, 8), 12, h.z + rnd(-8, 8), { vx: rnd(-4, 4), vy: rnd(14, 26), vz: rnd(-4, 4), s0: 10, s1: h.big ? 46 : 30, life: 2.4, a: 0.42, color: 0x2a2622 });
+      if (near && Math.random() < dt * (fire ? 6 : 2.5)) this.emit('smoke', h.x + rnd(-8, 8), 12, h.z + rnd(-8, 8), { vx: rnd(-4, 4) + 5, vy: rnd(16, 30), vz: rnd(-4, 4), s0: 10, s1: h.big ? 70 : 44, life: fire ? 4.5 : 3.2, a: fire ? 0.5 : 0.36, color: fire ? 0x1c1a18 : 0x3a3631 }); // coluna de fumaça escura que sobe e deriva com o vento
       if (near && fire && Math.random() < dt * (h.big ? 9 : 5)) this.emit('fire', h.x + rnd(-10, 10), 6 + rnd(0, 6), h.z + rnd(-10, 10), { vy: rnd(10, 22), s0: 9, s1: 3, life: 0.45, a: 0.9, color: Math.random() < 0.5 ? 0xff8a2a : 0xffc060 });
       if (h.t > h.life - 4) h.g.position.y -= dt * (h.big ? 5 : 3);
       if (h.t > h.life) { this.scene.remove(h.g); dispose(h.g); this.husks.splice(i, 1); }
@@ -1373,6 +1385,47 @@ export class GameView {
       o.t += dt;
       if (o.size < o.max) { o.size = Math.min(o.max, o.size + dt * 2.2); o.m.scale.set(o.size, 1, o.size); }
       (o.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0.4, 0.9 - o.t / 240);
+    }
+  }
+
+  // ---- crateras com borda de terra em 3D ----
+  private craters: THREE.Mesh[] = [];
+  private craterMat = new THREE.MeshStandardMaterial({ color: 0x3b2f22, roughness: 1, metalness: 0 });
+  private crater(x: number, z: number, s: number) {
+    const max = this.q === 'low' ? 10 : CRATER_MAX;
+    let m = this.craters.length < max ? null : this.craters.shift()!;
+    if (!m) { m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.32, 5, 16).rotateX(Math.PI / 2), this.craterMat); m.receiveShadow = true; this.scene.add(m); }
+    const r = 8 + s * 7; m.scale.set(r, r * 0.55, r); m.position.set(x, 0.3, z); m.rotation.y = rnd(0, 6.28);
+    this.craters.push(m);
+  }
+  // ---- destroços físicos: voam, quicam uma vez e ficam no chão ----
+  private chunks: { m: THREE.Mesh; vx: number; vy: number; vz: number; t: number; rest: boolean; spin: THREE.Vector3 }[] = [];
+  private chunkGeo = new THREE.BoxGeometry(1, 1, 1);
+  private debris(x: number, z: number, n: number, color: number, spread: number) {
+    if (this.q === 'low') n = Math.ceil(n / 3);
+    const mt = mat(color, { metal: 0.3, rough: 0.9 });
+    for (let i = 0; i < n; i++) {
+      let o = this.chunks.length < CHUNK_MAX ? null : this.chunks.shift()!;
+      if (!o) { const m = new THREE.Mesh(this.chunkGeo, mt); m.castShadow = true; this.scene.add(m); o = { m, vx: 0, vy: 0, vz: 0, t: 0, rest: false, spin: new THREE.Vector3() }; }
+      o.m.material = mt;
+      const a = rnd(0, 6.28), v = rnd(25, 90), sz = rnd(2, 6);
+      o.m.scale.set(sz, sz * rnd(0.4, 1), sz * rnd(0.5, 1.2));
+      o.m.position.set(x + Math.cos(a) * rnd(0, spread * 0.5), rnd(8, 20), z + Math.sin(a) * rnd(0, spread * 0.5));
+      o.vx = Math.cos(a) * v; o.vz = Math.sin(a) * v; o.vy = rnd(50, 130); o.t = 0; o.rest = false; o.spin.set(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9));
+      this.chunks.push(o);
+    }
+  }
+  private updateChunks(dt: number) {
+    for (const o of this.chunks) {
+      if (o.rest) continue;
+      o.t += dt; o.vy -= 380 * dt;
+      o.m.position.x += o.vx * dt; o.m.position.y += o.vy * dt; o.m.position.z += o.vz * dt;
+      o.m.rotation.x += o.spin.x * dt; o.m.rotation.y += o.spin.y * dt; o.m.rotation.z += o.spin.z * dt;
+      if (o.m.position.y <= o.m.scale.y * 0.5) {
+        o.m.position.y = o.m.scale.y * 0.5;
+        if (Math.abs(o.vy) > 50) { o.vy = -o.vy * 0.3; o.vx *= 0.45; o.vz *= 0.45; o.spin.multiplyScalar(0.4); }
+        else { o.rest = true; o.m.rotation.x = Math.round(o.m.rotation.x / 1.57) * 1.57; o.m.rotation.z = Math.round(o.m.rotation.z / 1.57) * 1.57; }
+      }
     }
   }
 
@@ -1693,6 +1746,14 @@ export class GameView {
     for (let i = 0; i < 10 + s * 5; i++) { const a = rnd(0, 6.28), v = rnd(50, 150) * Math.min(1.8, s); this.emit('fire', x, 10, y, { vx: Math.cos(a) * v, vy: rnd(50, 140), vz: Math.sin(a) * v, s0: 4, s1: 1.2, life: rnd(0.4, 0.9), a: 1, color: 0xffc766, g: 260 }); }
     // destroços
     if (s >= 0.9) for (let i = 0; i < 5 + s * 4; i++) { const a = rnd(0, 6.28), v = rnd(40, 110) * Math.min(1.6, s); this.emit('star', x, 12, y, { vx: Math.cos(a) * v, vy: rnd(70, 170), vz: Math.sin(a) * v, s0: rnd(4, 8), s1: rnd(3, 6), life: rnd(0.9, 1.6), a: 1, tex: this.texChip, g: 300, spin: rnd(-8, 8) }); }
+    // jorro de terra e poeira (explosão no chão), anel de poeira rente ao solo e fumaça que fica pairando
+    if (s >= 0.6) {
+      for (let i = 0; i < 6 + s * 4; i++) this.emit('smoke', x + rnd(-6, 6) * s, 6, y + rnd(-6, 6) * s, { vx: rnd(-14, 14) * s, vy: rnd(60, 130) * s, vz: rnd(-14, 14) * s, s0: 8 * s, s1: 26 * s, life: rnd(0.9, 1.4), a: 0.8, color: i % 2 ? 0x4e3d2a : 0x6b5a44, g: 120 });
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.28 + rnd(-0.2, 0.2), v = rnd(70, 110) * Math.min(1.6, s); this.emit('smoke', x, 4, y, { vx: Math.cos(a) * v, vy: rnd(2, 8), vz: Math.sin(a) * v, s0: 10 * s, s1: 34 * s, life: rnd(1.1, 1.6), a: 0.5, color: 0x8a7d68 }); }
+      const n = this.q === 'low' ? 0 : Math.ceil(1 + s);
+      for (let i = 0; i < n; i++) this.emit('smoke', x + rnd(-14, 14) * s, 18 + rnd(0, 14) * s, y + rnd(-14, 14) * s, { vx: rnd(3, 8), vy: rnd(1.5, 5), vz: rnd(-3, 3), s0: 30 * s, s1: 110 * s, life: rnd(9, 15), a: 0.28, color: 0x4b4640 });
+      if (s >= 1) this.crater(x, y, s);
+    }
     this.emit('ring', x, 2, y, { s0: 10 * s, s1: 90 * s, life: 0.45, a: 0.8, color: 0xffd9a0 });
     if (s >= 1.4) this.emit('ring', x, 2, y, { s0: 6 * s, s1: 130 * s, life: 0.7, a: 0.5, color: 0xff9a50 });
     // tremor e luz proporcionais à distância da câmera

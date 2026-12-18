@@ -16,6 +16,12 @@ export const TACTICS = {
   coverTrench: 0.35,
   /** dano recebido entre as vigas de um ouriço antitanque */
   coverTrap: 0.75,
+  /** dano recebido atrás de ruínas de construção ou carcaça de veículo */
+  coverRubble: 0.55,
+  /** segundos que ruínas de prédio servem de abrigo */
+  rubbleTime: 90,
+  /** segundos que a carcaça de um veículo serve de abrigo */
+  wreckTime: 60,
   /** a partir deste valor o soldado considera que já está bem abrigado */
   goodCover: 0.7,
   /** raio (tiles) em que o soldado procura abrigo durante o combate */
@@ -56,6 +62,8 @@ export class Tactics {
   /** cobertura vinda de outras fontes (trincheiras, carcaças, árvores): tile → multiplicador */
   extra = new Map<number, number>();
   dirty = true;
+  /** cobertura temporária: tile → multiplicador e até quando vale (tempo de jogo) */
+  temp = new Map<number, { m: number; until: number }>();
   private coverT = 0;
   private seekT = 0;
   private rescueT = 0;
@@ -82,7 +90,18 @@ export class Tactics {
       this.cover[i] = m;
     }
     for (const [i, m] of this.extra) if (i >= 0 && i < N) this.cover[i] = Math.min(this.cover[i], m);
+    for (const [i, t] of this.temp) { if (t.until < w.time) { this.temp.delete(i); continue; } if (w.terrain[i] === 0 && w.occ[i] === 0) this.cover[i] = Math.min(this.cover[i], t.m); }
     this.dirty = false;
+  }
+  /** ruínas/carcaça em (tx,ty) com raio r tiles viram abrigo por `secs` segundos */
+  rubble(tx: number, ty: number, w: number, h: number, secs: number) {
+    const until = this.w.time + secs;
+    for (let y = ty - 1; y <= ty + h; y++) for (let x = tx - 1; x <= tx + w; x++) {
+      if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) continue;
+      const inside = x >= tx && x < tx + w && y >= ty && y < ty + h;
+      this.temp.set(y * MAP_W + x, { m: inside ? TACTICS.coverRubble : Math.min(0.75, TACTICS.coverRubble + 0.15), until });
+    }
+    this.dirty = true;
   }
   coverAt(x: number, y: number): number {
     if (!this.cover.length) return 1;
