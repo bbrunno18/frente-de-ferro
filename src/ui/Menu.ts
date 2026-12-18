@@ -87,7 +87,7 @@ export class Menu {
       const locked = wins < m.unlockWins;
       return `<button data-map="${m.id}" class="wmap ${s.mapId === m.id ? 'on' : ''} ${locked ? 'locked' : ''}" ${locked ? 'disabled' : ''}>
         <canvas data-prev="${m.id}" width="160" height="100"></canvas>
-        <b>${m.name}</b><small>${locked ? `🔒 ${m.unlockWins} vitória${m.unlockWins > 1 ? 's' : ''}` : m.biome === 'grass' ? 'Campo' : 'Deserto'}</small></button>`;
+        <b>${m.name}</b><small>${locked ? `🔒 ${m.unlockWins} vitória${m.unlockWins > 1 ? 's' : ''}` : m.town ? 'Vilarejo' : ({ grass: 'Campo', desert: 'Deserto', snow: 'Neve', autumn: 'Outono' } as const)[m.biome]}</small></button>`;
     }).join('');
     const map = maps.find(m => m.id === s.mapId) ?? maps[0];
     // ---- jogadores / alianças / tamanho do mapa

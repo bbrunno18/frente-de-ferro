@@ -221,6 +221,18 @@ const D: Record<string, string> = {
   'Campos verdes com estrada central, ideal para começar.': 'Green fields with a central road, ideal to start.', 'Obstáculos densos e rotas estreitas.': 'Dense obstacles and narrow routes.',
   'Lagos e pontes naturais: o controle do centro decide.': 'Lakes and natural bridges: controlling the center decides.', 'Deserto aberto com poucos abrigos: movimento rápido vence.': 'Open desert with little cover: fast movement wins.',
   'Labirinto de rochas: defesa vale ouro.': 'Rock maze: defense is gold.',
+  // mapas de neve, outono e vilarejo; hora do dia
+  'Frente Gelada': 'Frozen Front',
+  'Bosque de Outono': 'Autumn Woods',
+  'Vilarejo do Deserto': 'Desert Village',
+  'Inverno no norte: pinheiros dão abrigo e o campo aberto mata.': 'Northern winter: pines give cover and open ground kills.',
+  'Mata densa de folhas secas: emboscadas a cada clareira.': 'Dense woods of dry leaves: ambushes at every clearing.',
+  'Casas de barro e becos estreitos: luta de rua, casa por casa.': 'Mud-brick houses and narrow alleys: street fighting, house by house.',
+  'Neve': 'Snow',
+  'Outono': 'Autumn',
+  'Vilarejo': 'Village',
+  'Entardecer': 'Dusk',
+  'Dia': 'Day',
   // defesas de campo (estilo guerra de trincheiras)
   'Trincheira': 'Trench',
   'Arame Farpado': 'Barbed Wire',
@@ -323,6 +335,7 @@ const D: Record<string, string> = {
 
 /** Regras para textos dinâmicos. */
 const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^🌅 Hora do dia: (Dia|Entardecer)$/, m => `🌅 Time of day: ${m[1] === 'Dia' ? 'Day' : 'Dusk'}`],
   [/^Créditos acabaram: (\d+) trecho\(s\) construído\(s\)$/, m => `Out of credits: ${m[1]} segment(s) built`],
   [/^🔒 (\d+) vitórias?$/, m => `🔒 ${m[1]} win${+m[1] > 1 ? 's' : ''}`],
   [/^⚠ Erro de conexão: (.*)$/, m => `⚠ Connection error: ${m[1]}`],

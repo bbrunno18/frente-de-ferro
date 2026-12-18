@@ -1,3 +1,4 @@
+import type { Biome } from '../config';
 import { modelIcon } from './models';
 import { DEFS, FACTIONS, Faction, Kind, MAP_W, MAP_H, TILE } from '../config';
 
@@ -341,7 +342,8 @@ function ruts(c: CanvasRenderingContext2D, bases: Pt2[], crystalMax: Uint16Array
 }
 
 /** mapa de relevo (altura em tons de cinza): ruído suave, pedras altas, água baixa, sulcos de esteira */
-export function drawTerrainBump(terrain: Uint8Array, crystalMax: Uint16Array, biome: 'grass' | 'desert' = 'desert', bases: Pt2[] = []): HTMLCanvasElement {
+export function drawTerrainBump(terrain: Uint8Array, crystalMax: Uint16Array, biome0: Biome = 'desert', bases: Pt2[] = []): HTMLCanvasElement {
+  const biome: 'grass' | 'desert' = biome0 === 'desert' ? 'desert' : 'grass';
   const cv = mk(MAP_W * TILE, MAP_H * TILE, 0.5), c = cv.getContext('2d')!;
   const hash = (x: number, y: number, s = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
   c.fillStyle = '#808080'; c.fillRect(0, 0, MAP_W * TILE, MAP_H * TILE);
@@ -361,7 +363,8 @@ export function drawTerrainBump(terrain: Uint8Array, crystalMax: Uint16Array, bi
   return cv;
 }
 
-export function drawTerrain(terrain: Uint8Array, crystalMax: Uint16Array, biome: 'grass' | 'desert' = 'desert', bases: Pt2[] = []): HTMLCanvasElement {
+export function drawTerrain(terrain: Uint8Array, crystalMax: Uint16Array, biome0: Biome = 'desert', bases: Pt2[] = []): HTMLCanvasElement {
+  const biome: 'grass' | 'desert' = biome0 === 'desert' ? 'desert' : 'grass';
   const cv = mk(MAP_W * TILE, MAP_H * TILE, 1), c = cv.getContext('2d')!;
   const hash = (x: number, y: number, s = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
   const at = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? 1 : terrain[y * MAP_W + x]);
@@ -476,6 +479,35 @@ export function drawTerrain(terrain: Uint8Array, crystalMax: Uint16Array, biome:
     else { c.strokeStyle = 'rgba(40,32,22,0.28)'; c.lineWidth = 1; for (let j = 0; j < 4; j++) { c.beginPath(); let cx = x, cy = y; c.moveTo(cx, cy); for (let n = 0; n < 4; n++) { cx += (hash(k, j * 9 + n, 72) - 0.5) * 22; cy += (hash(k, j * 9 + n + 4, 72) - 0.5) * 22; c.lineTo(cx, cy); } c.stroke(); } }
   }
   c.restore();
+  tintBiome(c, biome0, terrain, hash);
   return cv;
+}
+/** neve e outono: pinta por cima do campo de grama (mantém estradas, sulcos e marcas) */
+function tintBiome(c: CanvasRenderingContext2D, b: Biome, terrain: Uint8Array, hash: (x: number, y: number, s?: number) => number) {
+  if (b !== 'snow' && b !== 'autumn') return;
+  const W = MAP_W * TILE, H = MAP_H * TILE;
+  c.save();
+  if (b === 'snow') {
+    c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgba(222,232,244,0.90)'; c.fillRect(0, 0, W, H);
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+      const px = x * TILE, py = y * TILE;
+      if (terrain[y * MAP_W + x] === 2) continue;
+      // neve irregular: montes mais claros, terra aparecendo e pegadas cinzentas
+      if (hash(x, y, 201) > 0.82) { c.fillStyle = 'rgba(120,112,100,0.22)'; c.beginPath(); c.ellipse(px + 16, py + 16, 6 + hash(x, y, 202) * 12, 4 + hash(x, y, 203) * 6, hash(x, y, 204) * 3, 0, 7); c.fill(); }
+      for (let k = 0; k < 5; k++) { c.fillStyle = hash(x, y, k + 210) > 0.5 ? 'rgba(255,255,255,0.35)' : 'rgba(150,160,172,0.18)'; c.fillRect(px + hash(x, y, k + 220) * 30, py + hash(x, y, k + 230) * 30, 3 + hash(x, y, k) * 5, 2); }
+    }
+  } else {
+    c.globalCompositeOperation = 'multiply'; c.fillStyle = '#d8a66c'; c.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = 'source-over';
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+      const px = x * TILE, py = y * TILE;
+      for (let k = 0; k < 6; k++) { // folhas caídas
+        const v = hash(x, y, k + 300); if (v < 0.35) continue;
+        c.fillStyle = ['rgba(190,92,34,0.55)', 'rgba(214,150,52,0.5)', 'rgba(150,50,30,0.5)', 'rgba(110,80,40,0.45)'][Math.floor(hash(x, y, k + 310) * 4)];
+        c.fillRect(px + hash(x, y, k + 320) * 30, py + hash(x, y, k + 330) * 30, 2.5, 1.8);
+      }
+    }
+  }
+  c.restore();
 }
 

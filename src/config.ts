@@ -190,13 +190,18 @@ export const DIFFS: Record<Difficulty, DiffDef> = {
   hard: { label: 'Difícil', need: 6, growth: 2, frac: 1, speed: 1.25, income: 1.25, think: 0.7 },
 };
 
-export interface MapDef { id: string; name: string; seed: number; rocks: number; unlockWins: number; desc: string; biome: 'grass' | 'desert'; water?: number }
+/** grama, deserto, neve (pinheiros) e outono (bosque); `town` troca os obstáculos por casas de barro */
+export type Biome = 'grass' | 'desert' | 'snow' | 'autumn';
+export interface MapDef { id: string; name: string; seed: number; rocks: number; unlockWins: number; desc: string; biome: Biome; water?: number; town?: boolean }
 export const MAPS: MapDef[] = [
   { id: 'planicie', name: 'Vale Verde', seed: 11, rocks: 40, unlockWins: 0, biome: 'grass', desc: 'Campos verdes com estrada central, ideal para começar.' },
   { id: 'crateras', name: 'Crateras de Ferro', seed: 23, rocks: 75, unlockWins: 1, biome: 'desert', desc: 'Obstáculos densos e rotas estreitas.' },
   { id: 'rio', name: 'Rio das Garças', seed: 51, rocks: 95, unlockWins: 2, biome: 'grass', water: 0.85, desc: 'Lagos e pontes naturais: o controle do centro decide.' },
   { id: 'dunas', name: 'Mar de Dunas', seed: 64, rocks: 60, unlockWins: 4, biome: 'desert', water: 0, desc: 'Deserto aberto com poucos abrigos: movimento rápido vence.' },
   { id: 'canions', name: 'Cânions do Sul', seed: 37, rocks: 110, unlockWins: 3, biome: 'desert', desc: 'Labirinto de rochas: defesa vale ouro.' },
+  { id: 'neve', name: 'Frente Gelada', seed: 77, rocks: 90, unlockWins: 0, biome: 'snow', water: 0.5, desc: 'Inverno no norte: pinheiros dão abrigo e o campo aberto mata.' },
+  { id: 'outono', name: 'Bosque de Outono', seed: 88, rocks: 105, unlockWins: 0, biome: 'autumn', desc: 'Mata densa de folhas secas: emboscadas a cada clareira.' },
+  { id: 'vilarejo', name: 'Vilarejo do Deserto', seed: 99, rocks: 95, unlockWins: 0, biome: 'desert', water: 0, town: true, desc: 'Casas de barro e becos estreitos: luta de rua, casa por casa.' },
 ];
 
 export type Role = 'solo' | 'host' | 'guest';

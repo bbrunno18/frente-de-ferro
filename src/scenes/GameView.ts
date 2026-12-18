@@ -173,6 +173,11 @@ export class GameView {
   private smokeT = 0;
   private wrecks: { x: number; z: number }[] = [];
   private dust: THREE.Points | null = null;
+  private weather: 'dust' | 'snow' | 'leaf' = 'dust';
+  private hemi!: THREE.HemisphereLight;
+  private mood!: { haze: string; sun: number; sunI: number; hemi: number };
+  /** posição do sol em relação à câmera: entardecer = sol baixo e sombras longas */
+  private sunOff = new THREE.Vector3(-680, 430, 380);
   private paused = false;
   private over = false;
   private centered = false;
@@ -215,6 +220,7 @@ export class GameView {
     music.play('battle'); sfx.ambience(true, (MAPS.find(m => m.id === this.opts.mapId)?.biome ?? 'grass') === 'desert');
     this.initRenderer();
     this.initScene();
+    if (Storage.data.dusk) this.applyDusk();
     const w = this.world, me = this.me;
     const base = w.entities.find(e => e.team === me && e.kind === 'conyard');
     if (base) { { const cn = w.corner(me); this.target.set(base.x + (cn.fx ? -90 : 90), 0, base.y + (cn.fy ? 50 : -50)); } this.centered = true; }
@@ -241,6 +247,19 @@ export class GameView {
   }
 
   // ---------- inicialização ----------
+  /** hora do dia: entardecer deixa o sol baixo e alaranjado, com sombras longas e céu mais escuro */
+  private applyDusk() {
+    const dusk = !!Storage.data.dusk, m = this.mood, sc = this.scene;
+    if (!m) return;
+    this.sunOff.set(dusk ? -1150 : -680, dusk ? 150 : 430, dusk ? 640 : 380);
+    this.sun.color.setHex(dusk ? 0xff6224 : m.sun); this.sun.intensity = m.sunI * (dusk ? 0.85 : 1);
+    this.hemi.intensity = m.hemi * 1.2 * (dusk ? 0.38 : 1);
+    this.hemi.color.setHex(dusk ? 0x6a5a80 : 0xd6c2a4); // céu de crepúsculo arroxeado
+    this.renderer.toneMappingExposure = (this.composer ? 0.98 : 1.06) * (dusk ? 0.82 : 1);
+    const haze = new THREE.Color(m.haze); if (dusk) haze.lerp(new THREE.Color('#5e3c38'), 0.62);
+    sc.background = haze; if (sc.fog) (sc.fog as THREE.FogExp2).color.copy(haze);
+    this.applyCam();
+  }
   private initRenderer() {
     const r = new THREE.WebGLRenderer({ antialias: this.q !== 'low', powerPreference: this.q === 'low' ? 'low-power' : 'high-performance' });
     r.setPixelRatio(this.dpr);
@@ -302,8 +321,9 @@ export class GameView {
 
   private initScene() {
     const sc = this.scene, w = this.world;
-    const biome = MAPS.find(m => m.id === this.opts.mapId)?.biome ?? 'grass';
-    const grass = biome === 'grass';
+    const mapDef = MAPS.find(m => m.id === this.opts.mapId), biome = mapDef?.biome ?? 'grass';
+    const grass = biome !== 'desert', snow = biome === 'snow', autumn = biome === 'autumn', town = !!mapDef?.town;
+    this.weather = snow ? 'snow' : autumn ? 'leaf' : 'dust';
     // clima/hora do dia por mapa
     const MOOD: Record<string, { haze: string; sun: number; sunI: number; hemi: number }> = {
       planicie: { haze: '#9fa3a0', sun: 0xffc890, sunI: 4.0, hemi: 0.55 },   // fim de tarde, sol baixo e quente
@@ -311,13 +331,17 @@ export class GameView {
       rio: { haze: '#8e9aa0', sun: 0xffd2a0, sunI: 3.5, hemi: 0.62 },        // úmido, sombras azuladas
       dunas: { haze: '#b8a07e', sun: 0xffbf78, sunI: 4.1, hemi: 0.52 },      // tarde dourada
       canions: { haze: '#a9806a', sun: 0xff9250, sunI: 3.8, hemi: 0.48 },    // pôr do sol alaranjado
+      neve: { haze: '#b4bec8', sun: 0xe4ecff, sunI: 3.1, hemi: 0.72 },        // inverno: luz fria e difusa
+      outono: { haze: '#a38c6c', sun: 0xffb478, sunI: 3.5, hemi: 0.55 },      // tarde de outono, ar com poeira de folhas
+      vilarejo: { haze: '#c0a27c', sun: 0xffc47c, sunI: 4.1, hemi: 0.5 },     // sol forte sobre casas de barro
     };
     const mood = MOOD[this.opts.mapId] ?? MOOD.planicie, haze = mood.haze;
     const bases0 = w.entities.filter(e => e.kind === 'conyard').sort((a, b) => a.team - b.team).map(e => ({ x: e.x, y: e.y }));
     const road = roadPoints(bases0);
     sc.background = new THREE.Color(haze);
     sc.fog = new THREE.FogExp2(haze, 0.00032); // névoa sutil que engole o horizonte
-    sc.add(new THREE.HemisphereLight(0xd6c2a4, grass ? 0x3c3b2c : 0x4a3e2e, mood.hemi * 1.2)); // céu frio x chão quente
+    this.hemi = new THREE.HemisphereLight(snow ? 0xdde6f0 : 0xd6c2a4, snow ? 0x8f969e : autumn ? 0x4a3a26 : grass ? 0x3c3b2c : 0x4a3e2e, mood.hemi * 1.2); // céu frio x chão quente
+    sc.add(this.hemi); this.mood = mood;
     if (this.q !== 'low') {
       try {
         const pm = new THREE.PMREMGenerator(this.renderer);
@@ -337,20 +361,37 @@ export class GameView {
     tt.colorSpace = THREE.SRGBColorSpace; tt.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
     let bump: THREE.CanvasTexture | null = null;
     if (this.q !== 'low') { bump = new THREE.CanvasTexture(drawTerrainBump(w.terrain, w.crystalMax, biome, bases0)); bump.anisotropy = 4; }
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W, WORLD_H), new THREE.MeshStandardMaterial({ map: tt, roughness: 0.96, metalness: 0, bumpMap: bump, bumpScale: 2.2 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W, WORLD_H), new THREE.MeshStandardMaterial({ map: tt, roughness: 0.96, metalness: 0, bumpMap: bump, bumpScale: 2.2, color: snow ? 0xa9b1ba : 0xffffff }));
+    if (snow) { if (this.bloom) this.bloom.threshold = 0.98; this.renderer.toneMappingExposure *= 0.88; } // neve clara não pode estourar o brilho
     ground.rotation.x = -Math.PI / 2; ground.position.set(WORLD_W / 2, 0, WORLD_H / 2); ground.receiveShadow = true;
     sc.add(ground);
     this.initTracks();
-    const skirt = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W * 6, WORLD_H * 6), new THREE.MeshStandardMaterial({ color: grass ? '#4a4f36' : '#7a6a4e', roughness: 1 }));
+    const skirt = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W * 6, WORLD_H * 6), new THREE.MeshStandardMaterial({ color: snow ? '#c3cad1' : autumn ? '#6e5636' : grass ? '#4a4f36' : '#7a6a4e', roughness: 1 }));
     skirt.rotation.x = -Math.PI / 2; skirt.position.set(WORLD_W / 2, -1.2, WORLD_H / 2); sc.add(skirt);
 
     // rochas e água
     const rocks: THREE.Matrix4[] = [], rockCol: THREE.Color[] = [], waters: THREE.Matrix4[] = [];
     const fort: THREE.Matrix4[][] = [[], [], [], [], []];
+    const trees: THREE.Matrix4[] = [], treeCol: THREE.Color[] = [], houses: THREE.Matrix4[] = [], houseCol: THREE.Color[] = [];
     const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
     for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
       const t = w.terrain[y * MAP_W + x], cx = (x + 0.5) * TILE, cz = (y + 0.5) * TILE;
-      if (t === 1 && hash(x * 1.7, y * 2.3) > 0.55) {
+      if (t === 1 && (snow || autumn || town)) {
+        // obstáculos do bioma: pinheiros com neve, árvores de outono ou casas de barro (bloqueiam e dão abrigo)
+        if (town) {
+          const hgt = 0.75 + hash(x * 2.1, y * 1.3) * 0.7;
+          houses.push(new THREE.Matrix4().compose(new THREE.Vector3(cx, 0, cz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.floor(hash(x, y) * 4) * Math.PI / 2, 0)), new THREE.Vector3(1, hgt, 1)));
+          houseCol.push(new THREE.Color().setHSL(0.08 + hash(y, x) * 0.03, 0.32 + hash(x * 3, y) * 0.12, 0.42 + hash(x, y * 3) * 0.12));
+        } else {
+          const n = 2 + Math.floor(hash(x, y) * 2);
+          for (let k = 0; k < n; k++) {
+            const sc2 = rnd(0.8, 1.25), m = new THREE.Matrix4().compose(new THREE.Vector3(cx + rnd(-10, 10), 0, cz + rnd(-10, 10)), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(-0.05, 0.05), rnd(0, 6.28), rnd(-0.05, 0.05))), new THREE.Vector3(sc2, sc2 * rnd(0.9, 1.2), sc2));
+            trees.push(m);
+            treeCol.push(snow ? new THREE.Color().setHSL(0.37 + rnd(-0.03, 0.03), 0.38, 0.26 + rnd(0, 0.08)) : new THREE.Color(['#b5521f', '#d48a2a', '#8e2f1d', '#c26a24', '#7d6a2c'][Math.floor(hash(x * 5 + k, y) * 5)]));
+          }
+          if (hash(x * 0.7, y * 1.9) > 0.7) { const s2 = rnd(5, 9); rocks.push(new THREE.Matrix4().compose(new THREE.Vector3(cx + rnd(-10, 10), s2 * 0.3, cz + rnd(-10, 10)), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd(0, 6), 0)), new THREE.Vector3(s2, s2 * 0.6, s2))); const l = snow ? rnd(0.8, 0.95) : rnd(0.55, 0.75); rockCol.push(new THREE.Color(l, l, l * 0.98)); }
+        }
+      } else if (t === 1 && hash(x * 1.7, y * 2.3) > 0.55) {
         // obstáculo de guerra no lugar das pedras: ouriços antitanque, sacos de areia, arame, tambores ou barreiras
         const kind = Math.floor(hash(y * 3.1, x * 0.7) * 5), rot = hash(x, y * 5) * 6.28;
         fort[kind].push(new THREE.Matrix4().compose(new THREE.Vector3(cx + rnd(-3, 3), 0, cz + rnd(-3, 3)), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), new THREE.Vector3(1, 1, 1).multiplyScalar(rnd(0.85, 1.15))));
@@ -406,6 +447,32 @@ export class GameView {
         im.castShadow = this.q !== 'low'; im.receiveShadow = true; sc.add(im);
       });
     }
+    {
+      const flat = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts.map(g => (g.index ? g.toNonIndexed() : g)).map(g => { if (g.getAttribute('uv')) g.deleteAttribute('uv'); return g; }), false)!;
+      const instC = (geo: THREE.BufferGeometry, m: THREE.Material, list: THREE.Matrix4[], cols?: THREE.Color[]) => {
+        if (!list.length) return; const im = new THREE.InstancedMesh(geo, m, list.length);
+        list.forEach((mm, k) => { im.setMatrixAt(k, mm); if (cols) im.setColorAt(k, cols[k]); }); im.castShadow = this.q !== 'low'; im.receiveShadow = true; sc.add(im);
+      };
+      if (trees.length && snow) {
+        // pinheiro: tronco + três cones; a neve é um segundo mesh com cones menores no alto de cada camada
+        const pine = flat([new THREE.CylinderGeometry(1.2, 1.7, 7, 6).translate(0, 3.5, 0), new THREE.ConeGeometry(10, 14, 8).translate(0, 12, 0), new THREE.ConeGeometry(7.6, 12, 8).translate(0, 18.5, 0), new THREE.ConeGeometry(5.2, 10, 8).translate(0, 24.5, 0)]);
+        const cap = flat([new THREE.ConeGeometry(8.6, 7, 8).translate(0, 15.6, 0), new THREE.ConeGeometry(6.6, 6.4, 8).translate(0, 21.6, 0), new THREE.ConeGeometry(4.6, 6, 8).translate(0, 27.2, 0)]);
+        instC(pine, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, flatShading: true }), trees, treeCol);
+        instC(cap, new THREE.MeshStandardMaterial({ color: '#eef3f8', roughness: 0.8, flatShading: true }), trees);
+      } else if (trees.length) {
+        const leaf = flat([new THREE.CylinderGeometry(1.3, 1.9, 10, 6).translate(0, 5, 0), new THREE.IcosahedronGeometry(8.5, 0).scale(1, 0.95, 1).translate(0, 15, 0), new THREE.IcosahedronGeometry(6, 0).translate(4, 20, 1.5), new THREE.IcosahedronGeometry(5.5, 0).translate(-4.5, 18, -2)]);
+        instC(leaf, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, flatShading: true }), trees, treeCol);
+      }
+      if (houses.length) {
+        // casa de barro: corpo, mureta no telhado; vigas de madeira saindo da parede, porta e janelas escuras
+        const Bx = (w2: number, h2: number, d2: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w2, h2, d2).translate(x, y, z);
+        const body = flat([Bx(28, 18, 28, 0, 9, 0), Bx(29, 2.4, 2, 0, 19.2, 13.5), Bx(29, 2.4, 2, 0, 19.2, -13.5), Bx(2, 2.4, 29, 13.5, 19.2, 0), Bx(2, 2.4, 29, -13.5, 19.2, 0), Bx(9, 6, 9, -7, 21, -7)]);
+        const dark = flat([Bx(6, 10, 0.8, -5, 5, 14.2), Bx(4.5, 4.5, 0.8, 7, 11, 14.2), Bx(0.8, 4.5, 4.5, 14.2, 11, -4), Bx(0.8, 4.5, 4.5, 14.2, 11, 6),
+          ...[-9, -3, 3, 9].map(z => new THREE.CylinderGeometry(0.8, 0.8, 6, 5).rotateZ(Math.PI / 2).translate(15.5, 16, z)), ...[-8, 0, 8].map(x => new THREE.CylinderGeometry(0.8, 0.8, 6, 5).rotateX(Math.PI / 2).translate(x, 16, -15.5))]);
+        instC(body, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true }), houses, houseCol);
+        instC(dark, new THREE.MeshStandardMaterial({ color: '#2e2218', roughness: 0.9 }), houses);
+      }
+    }
     if (rocks.length) {
       const rg = new THREE.DodecahedronGeometry(1, 0); { const pa = rg.getAttribute('position'); for (let i = 0; i < pa.count; i++) { const v = Math.sin(pa.getX(i) * 12.9 + pa.getZ(i) * 7.3) * 0.18; pa.setY(i, pa.getY(i) * (1 + v)); pa.setX(i, pa.getX(i) * (1 - v * 0.6)); } rg.computeVertexNormals(); }
       const im = new THREE.InstancedMesh(rg, new THREE.MeshStandardMaterial({ color: '#4f4a42', roughness: 1, metalness: 0, envMapIntensity: 0.15, flatShading: true }), rocks.length);
@@ -452,12 +519,12 @@ export class GameView {
         new THREE.CylinderGeometry(1.1, 1.3, 5, 6).rotateZ(Math.PI / 2).translate(3, 5.5, 0), new THREE.CylinderGeometry(1, 1.1, 4.5, 6).translate(5, 7.8, 0),
       ].map(g => g.index ? g.toNonIndexed() : g), false)!;
       if (grass) {
-        const tm = new THREE.MeshStandardMaterial({ color: '#7d8f58', roughness: 0.95, flatShading: true });
+        const tm = new THREE.MeshStandardMaterial({ color: snow ? '#9aa69a' : autumn ? '#c8863c' : '#7d8f58', roughness: 0.95, flatShading: true });
         const im = new THREE.InstancedMesh(treeG, tm, cacti.length || 1);
-        const cols = ['#5e7244', '#6b7c48', '#52663c', '#78814e', '#86704a'];
+        const cols = snow ? ['#2f4434', '#3a4d3a', '#e8edf2', '#33483a', '#dfe6ec'] : autumn ? ['#b5521f', '#d48a2a', '#8e2f1d', '#c26a24', '#7d6a2c'] : ['#5e7244', '#6b7c48', '#52663c', '#78814e', '#86704a'];
         cacti.forEach((m2, k) => { im.setMatrixAt(k, m2); im.setColorAt(k, new THREE.Color(cols[Math.floor(hash(k * 1.3, 7) * (k % 17 === 0 ? 5 : 4))])); });
         im.count = cacti.length; im.castShadow = true; im.receiveShadow = true; sc.add(im);
-        inst(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: '#41502f', roughness: 1, flatShading: true }), shrubs);
+        inst(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: snow ? '#dfe5ea' : autumn ? '#7a4a22' : '#41502f', roughness: 1, flatShading: true }), shrubs);
       } else {
         inst(cg, new THREE.MeshStandardMaterial({ color: '#4c5e3a', roughness: 0.9, flatShading: true }), cacti);
         inst(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: '#6e6244', roughness: 1, flatShading: true }), shrubs);
@@ -494,11 +561,14 @@ export class GameView {
       }
       for (const sp of spots) if (sp.list.length) { const im = new THREE.InstancedMesh(sp.g, sp.m, sp.list.length); sp.list.forEach((m2, k) => im.setMatrixAt(k, m2)); im.castShadow = true; im.receiveShadow = true; sc.add(im); }
       // poeira e partículas flutuando no ar
-      const N2 = this.q === 'low' ? 0 : 140, pos = new Float32Array(N2 * 3);
+      const N2 = this.q === 'low' ? 0 : this.weather === 'snow' ? 520 : this.weather === 'leaf' ? 220 : 140, pos = new Float32Array(N2 * 3);
       for (let i = 0; i < N2; i++) { pos[i * 3] = Math.random() * WORLD_W; pos[i * 3 + 1] = 8 + Math.random() * 50; pos[i * 3 + 2] = Math.random() * WORLD_H; }
       if (N2) {
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        this.dust = new THREE.Points(g, new THREE.PointsMaterial({ map: this.texGlow, color: grass ? 0xfff6d0 : 0xffe0a0, size: 7, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+        const wx = this.weather;
+        this.dust = new THREE.Points(g, new THREE.PointsMaterial(wx === 'snow' ? { map: this.texGlow, color: 0xffffff, size: 9, transparent: true, opacity: 0.85, depthWrite: false }
+          : wx === 'leaf' ? { map: this.texGlow, color: 0xc0662a, size: 6, transparent: true, opacity: 0.8, depthWrite: false }
+          : { map: this.texGlow, color: grass ? 0xfff6d0 : 0xffe0a0, size: 7, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
         this.dust.frustumCulled = false; sc.add(this.dust);
       }
     }
@@ -594,7 +664,7 @@ export class GameView {
     const sh = this.sun.shadow.camera;
     if (Math.abs(sh.right - s) > 8) { sh.left = -s; sh.right = s; sh.top = s; sh.bottom = -s; sh.near = 10; sh.far = 2400; sh.updateProjectionMatrix(); }
     this.sun.target.position.set(this.target.x, 0, this.target.z);
-    this.sun.position.set(this.target.x - 680, 430, this.target.z + 380);
+    this.sun.position.set(this.target.x + this.sunOff.x, this.sunOff.y, this.target.z + this.sunOff.z);
   }
   setDist(d: number) { this.camDist = Math.max(240, Math.min(1250, d)); }
   /** Mantém o ponto sob o cursor/dedo no mesmo lugar durante o zoom, como nos RTS de PC. */
@@ -1110,6 +1180,7 @@ export class GameView {
       { label: `🧩 Modelos detalhados (teste): ${s.detailModels === false ? 'Desligados' : 'Ligados'} (vale para novas unidades)`, fn: () => { s.detailModels = s.detailModels === false; save(); } },
       { label: `🎙 Locutor e vozes: ${s.voice === false ? 'Desligado' : 'Ligado'}`, fn: () => { s.voice = s.voice === false; save(); } },
       { label: `💥 Tremor de tela: ${s.shake === false ? 'Desligado' : 'Ligado'}`, fn: () => { s.shake = s.shake === false; save(); } },
+      { label: `🌅 Hora do dia: ${s.dusk ? 'Entardecer' : 'Dia'}`, fn: () => { s.dusk = !s.dusk; this.applyDusk(); save(); } },
       { label: `🔊 Som: ${s.muted ? 'Mudo' : 'Ligado'}`, fn: () => { s.muted = !s.muted; sfx.setMuted(s.muted); music.setVolume(s.muted ? 0 : s.musicVolume); save(); } },
       { label: `🖥 Gráficos: ${{ auto: 'Automático', low: 'Baixo', med: 'Médio', high: 'Alto' }[s.quality]} (vale na próxima partida)`, fn: () => { const Q = ['auto', 'low', 'med', 'high'] as const; s.quality = Q[(Q.indexOf(s.quality) + 1) % Q.length]; save(); } },
       { label: '◀ Voltar', fn: () => this.pause() },
@@ -1567,7 +1638,12 @@ export class GameView {
     if (this.dust) {
       const a = this.dust.geometry.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < a.count; i++) {
-        a.setX(i, a.getX(i) + dt * 9); a.setY(i, a.getY(i) + Math.sin(this.clock * 0.6 + i) * dt * 2);
+        if (this.weather === 'dust') { a.setX(i, a.getX(i) + dt * 9); a.setY(i, a.getY(i) + Math.sin(this.clock * 0.6 + i) * dt * 2); }
+        else { // neve ou folhas caindo, balançando com o vento
+          const fall = this.weather === 'snow' ? 22 : 14;
+          a.setX(i, a.getX(i) + dt * (10 + Math.sin(this.clock * 0.8 + i) * 8)); a.setY(i, a.getY(i) - dt * fall * (0.7 + (i % 5) * 0.12));
+          if (a.getY(i) < 0) { a.setY(i, 55 + Math.random() * 15); a.setZ(i, Math.random() * WORLD_H); }
+        }
         if (a.getX(i) > WORLD_W) a.setX(i, 0);
       }
       a.needsUpdate = true;
