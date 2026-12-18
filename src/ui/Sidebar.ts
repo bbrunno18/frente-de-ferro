@@ -226,7 +226,7 @@ export class Sidebar {
       const ready = d.building && active && head.progress >= 1;
       it.el.classList.toggle('locked', !avail);
       it.el.classList.toggle('poor', avail && t.credits < d.cost);
-      it.el.classList.toggle('busy', d.building && it.kind !== 'wall' && !!head && !active);
+      it.el.classList.toggle('busy', d.building && !d.line && !!head && !active);
       it.el.classList.toggle('ready', !!ready);
       it.shade.style.height = active && !ready ? `${(1 - head.progress) * 100}%` : '0%';
       it.tag.textContent = ready ? 'PRONTO' : active ? `${Math.floor(head.progress * 100)}%` : !avail ? '🔒' : '';

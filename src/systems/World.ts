@@ -5,7 +5,7 @@ import { Entity } from '../entities/Entity';
 import { findPath, Pt } from './Pathfinding';
 import { BASE_CENTERS, generateMap, MapData } from './MapGen';
 import { AI } from './AI';
-import { Tactics } from './Tactics';
+import { Tactics, TACTICS } from './Tactics';
 
 export interface QueueItem { kind: Kind; progress: number; notified?: boolean }
 export interface TeamState {
@@ -55,7 +55,7 @@ export type Cmd =
   | { c: 'patrol'; ids: number[]; x: number; y: number }
   | { c: 'hold' | 'unload'; ids: number[] }
   | { c: 'capture' | 'board'; ids: number[]; t: number }
-  | { c: 'wall'; pts: [number, number][] };
+  | { c: 'wall'; pts: [number, number][]; k?: Kind };
 
 export interface Snapshot {
   tm: number;
@@ -88,6 +88,8 @@ export interface WorldOpts {
 }
 
 const clampTile = (v: number, max: number) => Math.max(0, Math.min(max - 1, Math.floor(v)));
+/** parâmetros de arame farpado e minas */
+export const MINE_WIRE = { wireSlow: 0.35, mineDamage: 300, mineRadius: 44 };
 const angDiff = (a: number, b: number) => {
   let d = b - a;
   while (d > Math.PI) d -= Math.PI * 2;
@@ -150,7 +152,7 @@ export class World {
     this.mapSize = this.active.length >= 3 ? 96 : (opts.mapSize ?? 64);
     setMapSize(this.mapSize);
     this.N = this.mapSize * this.mapSize;
-    this.occ = new Uint8Array(this.N); this.explored = new Uint8Array(this.N); this.visible = new Uint8Array(this.N);
+    this.occ = new Uint8Array(this.N); this.vocc = new Uint8Array(this.N); this.bocc = new Uint8Array(this.N); this.explored = new Uint8Array(this.N); this.visible = new Uint8Array(this.N);
     const rocks = Math.round(map.rocks * (this.mapSize / 64) ** 2);
     const md: MapData = generateMap(opts.seed ?? map.seed, rocks, map.water ?? 0.4, this.mapSize, this.active);
     this.customWin = !!opts.customWin; this.noFog = !!opts.noFog; this.noSuper = !!opts.noSuper;
@@ -191,6 +193,25 @@ export class World {
     return this.terrain[i] !== 0 || this.occ[i] !== 0;
   };
   strikes: Strike[] = [];
+  /** bloqueio só para veículos (ouriços) e presença de qualquer construção (para não sobrepor) */
+  vocc!: Uint8Array;
+  bocc!: Uint8Array;
+  /** defesas de campo por tile (trincheira, arame, mina, ouriço) */
+  fieldAt = new Map<number, Entity>();
+  /** bloqueio visto por veículos: inclui ouriços antitanque */
+  blockedV = (tx: number, ty: number): boolean => this.blocked(tx, ty) || this.vocc[ty * MAP_W + tx] !== 0;
+  /** marca (on) ou libera as grades de uma construção */
+  stamp(e: Entity, on: boolean) {
+    const d = e.def, v = on ? 1 : 0;
+    for (let y = e.ty; y < e.ty + d.h; y++) for (let x = e.tx; x < e.tx + d.w; x++) {
+      const i = this.idx(x, y);
+      this.bocc[i] = v;
+      if (d.vblock) this.vocc[i] = v; else if (!d.walk) this.occ[i] = v;
+      if (d.walk || d.vblock) { if (on) this.fieldAt.set(i, e); else if (this.fieldAt.get(i) === e) this.fieldAt.delete(i); }
+      if (e.kind === 'trench' || e.kind === 'tanktrap') { if (on) this.tactics.extra.set(i, e.kind === 'trench' ? TACTICS.coverTrench : TACTICS.coverTrap); else this.tactics.extra.delete(i); }
+    }
+    this.tactics.dirty = true;
+  }
   /** comportamento tático da infantaria: cobertura, mergulho, feridos e resgate */
   tactics = new Tactics(this);
   repairLock = new Map<number, number>();
@@ -281,8 +302,7 @@ export class World {
     const def = DEFS[kind];
     const e = this.born(new Entity(kind, team, (tx + def.w / 2) * TILE, (ty + def.h / 2) * TILE, this.teams[team].faction));
     e.tx = tx; e.ty = ty;
-    for (let y = ty; y < ty + def.h; y++) for (let x = tx; x < tx + def.w; x++) this.occ[this.idx(x, y)] = 1;
-    this.tactics.dirty = true;
+    this.stamp(e, true);
     this.entities.push(e);
     return e;
   }
@@ -441,12 +461,12 @@ export class World {
         if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) { if (inside) return false; continue; }
         const i = this.idx(x, y);
         if (inside) {
-          if (this.terrain[i] !== 0 || this.occ[i] !== 0 || this.crystalMax[i] > 0) return false;
+          if (this.terrain[i] !== 0 || this.occ[i] !== 0 || this.bocc[i] !== 0 || this.crystalMax[i] > 0) return false;
         } else if (this.occ[i] !== 0) return false;
       }
     }
     for (const u of this.entities) {
-      if (u.building || !u.alive || u.def.armor === 'air') continue;
+      if (d.walk || u.building || !u.alive || u.def.armor === 'air') continue;
       const ux = Math.floor(u.x / TILE), uy = Math.floor(u.y / TILE);
       if (ux >= tx && ux < tx + d.w && uy >= ty && uy < ty + d.h) return false;
     }
@@ -473,30 +493,33 @@ export class World {
   }
 
   /** casa livre para um trecho de muro (sem checar distância da base) — usado na prévia */
-  wallTileFree(tx: number, ty: number): boolean {
+  wallTileFree(tx: number, ty: number, kind: Kind = 'wall'): boolean {
     if (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H) return false;
     const i = this.idx(tx, ty);
-    if (this.terrain[i] !== 0 || this.occ[i] !== 0 || this.crystalMax[i] > 0) return false;
+    if (this.terrain[i] !== 0 || this.occ[i] !== 0 || this.bocc[i] !== 0 || this.crystalMax[i] > 0) return false;
+    if (DEFS[kind].walk) return true;
     for (const u of this.entities) if (!u.building && u.alive && u.def.armor !== 'air' && Math.floor(u.x / TILE) === tx && Math.floor(u.y / TILE) === ty) return false;
     return true;
   }
 
   /** Muro desenhado de uma vez: cada trecho é cobrado e erguido na hora, em ordem, para que um trecho novo
    *  sirva de apoio ao seguinte (a linha pode se afastar da base). Para quando o dinheiro acaba. */
-  buildWallLine(team: Team, pts: [number, number][]): string | undefined {
-    if (!this.canBuild(team, 'wall')) return 'Requisito não atendido';
-    const t = this.teams[team], cost = DEFS.wall.cost;
+  buildWallLine(team: Team, pts: [number, number][], kind: Kind = 'wall'): string | undefined {
+    if (!DEFS[kind]?.line) return 'Inválido';
+    if (!this.canBuild(team, kind)) return 'Requisito não atendido';
+    const t = this.teams[team], cost = DEFS[kind].cost;
     let ok = 0, poor = false;
     for (const [tx, ty] of pts.slice(0, 40)) {
       if (t.credits < cost) { poor = true; break; }
-      if (!this.canPlace(team, 'wall', tx, ty, 0)) continue;
-      t.credits -= cost; this.addBuilding(team, 'wall', tx, ty); t.built++; ok++;
+      if (!this.canPlace(team, kind, tx, ty, 0)) continue;
+      t.credits -= cost; this.addBuilding(team, kind, tx, ty); t.built++; ok++;
     }
     if (ok) this.updatePower();
     if (!ok) return poor ? 'Créditos insuficientes' : 'Local inválido: perto da base e em terreno livre';
-    if (poor) return `Créditos acabaram: ${ok} trecho(s) de muro construído(s)`;
+    if (poor) return `Créditos acabaram: ${ok} trecho(s) construído(s)`;
     return undefined;
   }
+
 
   findPlacement(team: Team, kind: Kind, margin = 1): Pt | null {
     const cy = this.entities.find(e => e.team === team && e.kind === 'conyard' && e.alive) ?? this.buildings(team)[0];
@@ -517,7 +540,7 @@ export class World {
     const base = e.def.cost;
     this.teams[team].credits += Math.floor(base * 0.5 * (1 + 0.5 * (e.tech - 1)));
     e.alive = false;
-    for (let y = e.ty; y < e.ty + e.def.h; y++) for (let x = e.tx; x < e.tx + e.def.w; x++) this.occ[this.idx(x, y)] = 0;
+    this.stamp(e, false);
     this.fx.push({ t: 'boom', x: e.x, y: e.y, s: 0.8 });
     this.updatePower();
     return true;
@@ -592,7 +615,7 @@ export class World {
       case 'prod': { const r = this.startProduction(team, c.k); return r.ok ? undefined : r.msg; }
       case 'cancel': this.cancelProduction(team, c.k); return;
       case 'place': return this.placeBuilding(team, c.k, c.x, c.y) ? undefined : 'Local inválido';
-      case 'wall': return this.buildWallLine(team, c.pts);
+      case 'wall': return this.buildWallLine(team, c.pts, c.k ?? 'wall');
       case 'move': this.orderMove(this.byIds(team, c.ids).filter(e => !e.building), c.x, c.y); return;
       case 'amove': this.orderAMove(this.byIds(team, c.ids).filter(e => !e.building), c.x, c.y); return;
       case 'atk': {
@@ -601,7 +624,7 @@ export class World {
         if (t) {
           this.orderAttack(us, t);
           const eng = us.filter(u => u.kind === 'engineer');
-          if (t.building && t.kind !== 'wall' && eng.length) { for (const u of eng) { u.order = { t: 'capture', target: t }; u.path = []; u.repath = 0; u.auto = null; } }
+          if (t.building && t.kind !== 'wall' && !t.def.walk && !t.def.vblock && eng.length) { for (const u of eng) { u.order = { t: 'capture', target: t }; u.path = []; u.repath = 0; u.auto = null; } }
           this.orderMove(us.filter(u => u.def.damage <= 0 && u.kind !== 'engineer'), t.x, t.y);
         }
         return;
@@ -609,7 +632,7 @@ export class World {
       case 'patrol': for (const u of this.byIds(team, c.ids).filter(e => !e.building && e.def.damage > 0)) { u.order = { t: 'patrol', x: c.x, y: c.y, ox: u.x, oy: u.y }; u.needPath = true; u.auto = null; u.path = []; } return;
       case 'hold': for (const u of this.byIds(team, c.ids).filter(e => !e.building && e.def.damage > 0)) { u.order = { t: 'hold' }; u.path = []; u.auto = null; u.needPath = false; } return;
       case 'capture': {
-        const t = this.entities.find(e => e.id === c.t && e.alive && this.isEnemy(team, e.team) && e.building && e.kind !== 'wall');
+        const t = this.entities.find(e => e.id === c.t && e.alive && this.isEnemy(team, e.team) && e.building && e.kind !== 'wall' && !e.def.walk && !e.def.vblock);
         if (!t) return 'Só é possível capturar construções inimigas';
         for (const u of this.byIds(team, c.ids).filter(e => e.kind === 'engineer')) { u.order = { t: 'capture', target: t }; u.path = []; u.repath = 0; u.auto = null; }
         return;
@@ -746,7 +769,7 @@ export class World {
     if (e.def.armor === 'air') return [{ x: Math.max(16, Math.min(MAP_W * TILE - 16, gx)), y: Math.max(16, Math.min(MAP_H * TILE - 16, gy)) }];
     const sx = clampTile(e.x / TILE, MAP_W), sy = clampTile(e.y / TILE, MAP_H);
     const tx = clampTile(gx / TILE, MAP_W), ty = clampTile(gy / TILE, MAP_H);
-    const p = findPath(sx, sy, tx, ty, this.blocked);
+    const p = findPath(sx, sy, tx, ty, e.def.category === 'vehicle' ? this.blockedV : this.blocked);
     if (!p) return null;
     const out = p.map(t => ({ x: (t.x + 0.5) * TILE, y: (t.y + 0.5) * TILE }));
     if (exact && out.length) {
@@ -767,11 +790,29 @@ export class World {
     const step = turn * dt;
     e.angle += Math.abs(diff) <= step ? diff : Math.sign(diff) * step;
     const slow = Math.abs(diff) > 1.4 && e.def.category !== 'infantry' && e.def.armor !== 'air';
-    const sp = e.speed * dt * (slow ? 0.35 : 1);
+    const sp = e.speed * dt * (slow ? 0.35 : 1) * (e.def.armor === 'air' ? 1 : this.fieldEffect(e));
     if (d <= sp) { e.x = w.x; e.y = w.y; e.path.shift(); }
     else { e.x += (dx / d) * sp; e.y += (dy / d) * sp; }
   }
 
+  /** efeito das defesas de campo inimigas sob a unidade: arame atrasa a infantaria (blindado arranca), mina explode */
+  private fieldEffect(e: Entity): number {
+    const f = this.fieldAt.get(clampTile(e.y / TILE, MAP_H) * MAP_W + clampTile(e.x / TILE, MAP_W));
+    if (!f || !f.alive || !this.isEnemy(e.team, f.team)) return 1;
+    if (f.kind === 'mine') { this.detonate(f, e); return 1; }
+    if (f.kind === 'wire') { if (e.def.category === 'vehicle') { this.kill(f, e.team, null); return 0.8; } return MINE_WIRE.wireSlow; }
+    return 1;
+  }
+  private detonate(m: Entity, by: Entity) {
+    m.alive = false; this.stamp(m, false);
+    this.fx.push({ t: 'boom', x: m.x, y: m.y, s: 1.3 });
+    this.tactics.incoming(m.team, m.x, m.y, MINE_WIRE.mineRadius);
+    for (const o of this.entities.slice()) {
+      if (!o.alive || o.building || o.def.armor === 'air' || !this.isEnemy(m.team, o.team)) continue;
+      const d = Math.hypot(o.x - m.x, o.y - m.y);
+      if (d < MINE_WIRE.mineRadius) this.damage(o, MINE_WIRE.mineDamage * (o === by ? 1 : 0.5) * (o.def.category === 'vehicle' ? 1 : 0.8), m.team, null, true);
+    }
+  }
   private faceTo(e: Entity, t: Entity, dt: number) {
     const want = Math.atan2(t.y - e.y, t.x - e.x);
     const diff = angDiff(e.angle, want);
@@ -797,7 +838,7 @@ export class World {
   nearestEnemy(e: Entity, maxDist: number): Entity | null {
     let best: Entity | null = null, bd = maxDist;
     const consider = (o: Entity) => {
-      if (!o.alive || o.wounded || !this.isEnemy(e.team, o.team) || !this.canHit(e, o)) return;
+      if (!o.alive || o.wounded || o.def.walk || o.def.vblock || !this.isEnemy(e.team, o.team) || !this.canHit(e, o)) return;
       const d = this.distTo(e, o);
       if (d < bd) { bd = d; best = o; }
     };
@@ -852,8 +893,7 @@ export class World {
       }
     }
     if (t.building) {
-      for (let y = t.ty; y < t.ty + t.def.h; y++) for (let x = t.tx; x < t.tx + t.def.w; x++) this.occ[this.idx(x, y)] = 0;
-      this.tactics.dirty = true;
+      this.stamp(t, false);
       this.fx.push({ t: 'boom', x: t.x, y: t.y, s: 2.4 });
       for (let i = 0; i < 3; i++) this.fx.push({ t: 'boom', x: t.x + (Math.random() - 0.5) * t.def.w * TILE, y: t.y + (Math.random() - 0.5) * t.def.h * TILE, s: 1.2 });
       this.updatePower();
@@ -1068,7 +1108,8 @@ export class World {
   }
   private nudge(u: Entity, dx: number, dy: number) {
     const nx = u.x + dx, ny = u.y + dy;
-    if (!this.blocked(Math.floor(nx / TILE), Math.floor(ny / TILE))) { u.x = nx; u.y = ny; }
+    const tx = Math.floor(nx / TILE), ty = Math.floor(ny / TILE);
+    if (!(u.def.category === 'vehicle' ? this.blockedV(tx, ty) : this.blocked(tx, ty))) { u.x = nx; u.y = ny; }
   }
 
   private updateProjectiles(dt: number) {
@@ -1118,6 +1159,7 @@ export class World {
 
   isVisible(e: Entity): boolean {
     if (this.isAlly(e.team, this.viewTeam)) return true;
+    if (e.kind === 'mine') return this.entities.some(o => o.alive && !o.building && this.isAlly(o.team, this.viewTeam) && Math.abs(o.x - e.x) < 40 && Math.abs(o.y - e.y) < 40); // só quem está em cima vê
     const i = clampTile(e.y / TILE, MAP_H) * MAP_W + clampTile(e.x / TILE, MAP_W);
     return e.building ? this.explored[i] === 1 : this.visible[i] === 1;
   }
@@ -1163,7 +1205,7 @@ export class World {
   surrender(team: Team) {
     for (const b of this.buildings(team)) {
       b.alive = false; this.fx.push({ t: 'boom', x: b.x, y: b.y, s: 1.6 });
-      for (let y = b.ty; y < b.ty + b.def.h; y++) for (let x = b.tx; x < b.tx + b.def.w; x++) this.occ[this.idx(x, y)] = 0;
+      this.stamp(b, false);
     }
     this.updatePower();
     this.checkT = 1; // força a checagem já no próximo update
@@ -1173,7 +1215,7 @@ export class World {
   private checkElimination() {
     for (const t of this.active) {
       const ts = this.teams[t];
-      if (ts.out || this.buildings(t).length > 0) continue;
+      if (ts.out || this.buildings(t).some(b => !b.def.walk && !b.def.vblock)) continue;
       ts.out = true;
       for (const u of this.units(t)) { u.alive = false; this.fx.push({ t: 'boom', x: u.x, y: u.y, s: 1.2 }); }
       this.msg(`${FACTIONS[ts.faction].name} foi eliminado!`, t);
@@ -1240,8 +1282,8 @@ export class World {
     }
     for (const e of this.entities) if (!seen.has(e.id)) e.alive = false;
     this.entities = this.entities.filter(e => seen.has(e.id));
-    this.occ.fill(0);
-    for (const e of this.entities) if (e.building) for (let y = e.ty; y < e.ty + e.def.h; y++) for (let x = e.tx; x < e.tx + e.def.w; x++) this.occ[this.idx(x, y)] = 1;
+    this.occ.fill(0); this.vocc.fill(0); this.bocc.fill(0); this.fieldAt.clear(); this.tactics.extra.clear();
+    for (const e of this.entities) if (e.building) this.stamp(e, true);
     const pk: ProjectileKind[] = ['bullet', 'rocket', 'shell', 'laser'];
     this.projectiles = s.p.map(([x, y, a, k]) => ({ x, y, angle: a, kind: pk[k], target: null, raw: 0, vs: DEFS.rifle.vs, speed: 0, team: 0 as Team, owner: null, splash: 0 }));
     for (const f of s.fx) this.fx.push(f);

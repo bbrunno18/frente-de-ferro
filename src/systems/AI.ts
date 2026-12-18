@@ -11,6 +11,8 @@ export class AI {
   private retreated = new Set<number>();
   private raidT = 0;
   private engT = 0;
+  private fortT = 0;
+  private fortStep = -1;
   private lastAttackAt = 0; // instante (tempo de jogo) do último ataque lançado
 
   constructor(private w: World, private team: Team) {}
@@ -50,6 +52,7 @@ export class AI {
       this.retreatAndDefend();
       this.raid();
       this.engineers();
+      this.fortify();
     }
   }
 
@@ -87,6 +90,33 @@ export class AI {
     }
   }
 
+  /** fortificação de campo: linha de trincheiras virada para o inimigo, arame farpado à frente e minas no caminho */
+  private fortify() {
+    if (++this.fortT < 12) return;
+    this.fortT = 0;
+    const w = this.w, ts = this.ts, h = this.home();
+    if (!h || ts.credits < 420 || !w.canBuild(this.team, 'trench')) return;
+    const foe = w.entities.filter(e => e.alive && e.building && w.isEnemy(this.team, e.team) && !e.def.walk && !e.def.vblock)
+      .sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
+    if (!foe) return;
+    const a = Math.atan2(foe.y - h.y, foe.x - h.x), px = -Math.sin(a), py = Math.cos(a);
+    const line = (dist: number, offs: number[]) => {
+      const out: [number, number][] = [], seen = new Set<string>();
+      for (const o of offs) {
+        const tx = Math.floor((h.x + Math.cos(a) * dist * TILE + px * o * TILE) / TILE), ty = Math.floor((h.y + Math.sin(a) * dist * TILE + py * o * TILE) / TILE);
+        const k = tx + ',' + ty; if (!seen.has(k)) { seen.add(k); out.push([tx, ty]); }
+      }
+      return out;
+    };
+    const span = [-3, -2, -1, 0, 1, 2, 3];
+    // cada etapa tenta uma vez; se o terreno não deixar, segue para a próxima
+    this.fortStep = (this.fortStep + 1) % 4;
+    if (this.fortStep === 0 && this.count('trench') < 12) w.buildWallLine(this.team, line(6, span), 'trench');
+    else if (this.fortStep === 1 && this.count('wire') < 8) w.buildWallLine(this.team, line(7.5, span), 'wire');
+    else if (this.fortStep === 2 && this.count('mine') < 5 && w.canBuild(this.team, 'mine')) w.buildWallLine(this.team, line(9, [-2, 0, 2]), 'mine');
+    else if (this.fortStep === 3 && this.count('trench') < 12) w.buildWallLine(this.team, line(4.5, [-4, -3, 3, 4]), 'trench');
+  }
+
   private raid() {
     this.raidT += 1;
     if (this.raidT < 22) return;
@@ -109,7 +139,7 @@ export class AI {
     if (this.engT > 12 && ts.credits > 700 && w.canBuild(this.team, 'apc') && this.count('apc') < 1 && this.count('engineer') > 0) {
       w.startProduction(this.team, 'apc');
     }
-    const foeB = w.entities.filter(e => e.alive && w.isEnemy(this.team, e.team) && e.building && e.kind !== 'wall' && e.kind !== 'conyard');
+    const foeB = w.entities.filter(e => e.alive && w.isEnemy(this.team, e.team) && e.building && e.kind !== 'wall' && !e.def.walk && !e.def.vblock && e.kind !== 'conyard');
     if (!foeB.length) return;
 
     const engs = w.entities.filter(e => e.alive && e.team === this.team && e.kind === 'engineer' && e.order.t === 'idle');

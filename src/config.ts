@@ -42,13 +42,15 @@ export type Kind =
   | 'conyard' | 'power' | 'refinery' | 'barracks' | 'factory' | 'turret' | 'aa' | 'radar' | 'lab' | 'helipad' | 'wall'
   | 'rifle' | 'rocket' | 'sniper' | 'buggy' | 'tank' | 'artillery' | 'prism' | 'heli' | 'harvester'
   | 'engineer' | 'apc' | 'cryo' | 'raider'
-  | 'bunker' | 'cannon' | 'flamer' | 'commando' | 'flak' | 'mlrs' | 'jet' | 'bomber';
+  | 'bunker' | 'cannon' | 'flamer' | 'commando' | 'flak' | 'mlrs' | 'jet' | 'bomber'
+  | 'trench' | 'wire' | 'tanktrap' | 'mine';
 
 export const KINDS: Kind[] = [
   'conyard', 'power', 'refinery', 'barracks', 'factory', 'turret', 'aa', 'radar', 'lab', 'helipad', 'wall',
   'rifle', 'rocket', 'sniper', 'buggy', 'tank', 'artillery', 'prism', 'heli', 'harvester',
   'engineer', 'apc', 'cryo', 'raider',
   'bunker', 'cannon', 'flamer', 'commando', 'flak', 'mlrs', 'jet', 'bomber',
+  'trench', 'wire', 'tanktrap', 'mine', // sempre no fim: o índice vai na rede
 ];
 export const CATEGORIES: Category[] = ['structure', 'infantry', 'vehicle', 'air'];
 
@@ -77,6 +79,12 @@ export interface Def {
   targets: Targets;
   splash: number;
   radius: number;
+  /** defesa de campo andável (trincheira, arame, mina): não bloqueia a passagem */
+  walk?: boolean;
+  /** bloqueia só veículos (ouriço antitanque) */
+  vblock?: boolean;
+  /** construída em linha, arrastando o dedo (como o muro) */
+  line?: boolean;
 }
 
 const V = (inf: number, veh: number, bld: number, air = 0): Record<Armor, number> => ({ inf, veh, bld, air });
@@ -98,8 +106,12 @@ export const DEFS: Record<Kind, Def> = {
   radar: def({ kind: 'radar', name: 'Central de Radar', desc: 'Amplia muito a visão do mapa e libera tecnologia avançada.', building: true, category: 'structure', armor: 'bld', hp: 500, w: 2, h: 2, cost: 500, buildTime: 12, power: -40, req: ['barracks'], sight: 14 }),
   lab: def({ kind: 'lab', name: 'Laboratório Tecnológico', desc: 'Libera unidades de elite e a evolução para o Nível 3.', building: true, category: 'structure', armor: 'bld', hp: 700, w: 2, h: 2, cost: 900, buildTime: 18, power: -50, req: ['factory', 'radar'], sight: 5 }),
   helipad: def({ kind: 'helipad', name: 'Heliporto', desc: 'Produz aeronaves de ataque.', building: true, category: 'structure', armor: 'bld', hp: 600, w: 2, h: 2, cost: 700, buildTime: 14, power: -30, req: ['factory', 'radar'], sight: 5 }),
-  wall: def({ kind: 'wall', name: 'Muro Reforçado', desc: 'Bloqueia a passagem inimiga. Barato e resistente.', building: true, category: 'structure', armor: 'bld', hp: 450, cost: 60, buildTime: 2, req: ['barracks'], sight: 2 }),
+  wall: def({ kind: 'wall', name: 'Muro Reforçado', desc: 'Bloqueia a passagem inimiga. Barato e resistente.', building: true, category: 'structure', armor: 'bld', hp: 450, cost: 60, buildTime: 2, req: ['barracks'], sight: 2, line: true }),
 
+  trench: def({ kind: 'trench', name: 'Trincheira', desc: 'Vala com sacos de areia: a infantaria dentro dela recebe muito menos dano. Passável. Arraste para cavar em linha.', building: true, category: 'structure', armor: 'bld', hp: 320, cost: 40, buildTime: 1, req: ['barracks'], sight: 2, walk: true, line: true }),
+  wire: def({ kind: 'wire', name: 'Arame Farpado', desc: 'Atrasa muito a infantaria inimiga. Blindados passam por cima e o arrancam.', building: true, category: 'structure', armor: 'bld', hp: 90, cost: 25, buildTime: 1, req: ['barracks'], sight: 1, walk: true, line: true }),
+  tanktrap: def({ kind: 'tanktrap', name: 'Ouriço Antitanque', desc: 'Vigas de aço cruzadas: bloqueiam veículos, mas a infantaria passa e se abriga entre elas.', building: true, category: 'structure', armor: 'bld', hp: 600, cost: 50, buildTime: 1, req: ['factory'], sight: 1, vblock: true, line: true }),
+  mine: def({ kind: 'mine', name: 'Mina Terrestre', desc: 'Invisível para o inimigo: explode quando um blindado ou soldado inimigo passa por cima.', building: true, category: 'structure', armor: 'bld', hp: 40, cost: 75, buildTime: 1, req: ['factory'], sight: 1, walk: true, line: true }),
   rifle: def({ kind: 'rifle', name: 'Infantaria', desc: 'Soldado básico, barato e eficaz contra outra infantaria.', building: false, category: 'infantry', armor: 'inf', hp: 60, cost: 100, buildTime: 5, producer: 'barracks', req: ['barracks'], speed: 76, sight: 6, range: 4, damage: 6, cooldown: 0.5, radius: 8, targets: 'both', vs: V(1, 0.35, 0.4, 0.6) }),
   rocket: def({ kind: 'rocket', name: 'Lança-Foguetes', desc: 'Anti-blindado e antiaéreo. Frágil contra infantaria.', building: false, category: 'infantry', armor: 'inf', hp: 50, cost: 200, buildTime: 8, producer: 'barracks', req: ['barracks'], speed: 66, sight: 6.5, range: 6, damage: 32, cooldown: 1.6, radius: 8, projectile: 'rocket', targets: 'both', splash: 22, vs: V(0.4, 2, 0.8, 1.5) }),
   sniper: def({ kind: 'sniper', name: 'Atirador de Elite', desc: 'Alcance enorme e dano alto contra infantaria. Muito frágil.', building: false, category: 'infantry', armor: 'inf', hp: 60, cost: 300, buildTime: 9, producer: 'barracks', req: ['barracks', 'radar'], speed: 62, sight: 8, range: 8.5, damage: 48, cooldown: 1.7, radius: 8, vs: V(1.6, 0.3, 0.3, 0) }),
@@ -123,7 +135,9 @@ export const DEFS: Record<Kind, Def> = {
   harvester: def({ kind: 'harvester', name: 'Extrator', desc: 'Coleta Cristal de Cobalto sozinho e leva à Refinaria.', building: false, category: 'vehicle', armor: 'veh', hp: 300, cost: 700, buildTime: 15, producer: 'factory', req: ['factory'], speed: 50, sight: 5, radius: 15 }),
 };
 
-export const STRUCTURES: Kind[] = ['power', 'refinery', 'barracks', 'factory', 'radar', 'turret', 'bunker', 'aa', 'cannon', 'wall', 'lab', 'helipad'];
+export const STRUCTURES: Kind[] = ['power', 'refinery', 'barracks', 'factory', 'radar', 'turret', 'bunker', 'aa', 'cannon', 'wall', 'trench', 'wire', 'tanktrap', 'mine', 'lab', 'helipad'];
+/** defesas de campo (não contam para manter um jogador vivo nem viram alvo automático) */
+export const FIELD: Kind[] = ['trench', 'wire', 'tanktrap', 'mine'];
 export const INFANTRY: Kind[] = ['rifle', 'rocket', 'flamer', 'sniper', 'engineer', 'commando'];
 export const VEHICLES: Kind[] = ['harvester', 'buggy', 'apc', 'flak', 'tank', 'mlrs', 'artillery', 'prism', 'cryo', 'raider'];
 export const AIRCRAFT: Kind[] = ['heli', 'jet', 'bomber'];

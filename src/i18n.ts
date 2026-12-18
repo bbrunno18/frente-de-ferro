@@ -221,6 +221,19 @@ const D: Record<string, string> = {
   'Campos verdes com estrada central, ideal para começar.': 'Green fields with a central road, ideal to start.', 'Obstáculos densos e rotas estreitas.': 'Dense obstacles and narrow routes.',
   'Lagos e pontes naturais: o controle do centro decide.': 'Lakes and natural bridges: controlling the center decides.', 'Deserto aberto com poucos abrigos: movimento rápido vence.': 'Open desert with little cover: fast movement wins.',
   'Labirinto de rochas: defesa vale ouro.': 'Rock maze: defense is gold.',
+  // defesas de campo (estilo guerra de trincheiras)
+  'Trincheira': 'Trench',
+  'Arame Farpado': 'Barbed Wire',
+  'Ouriço Antitanque': 'Tank Trap',
+  'Mina Terrestre': 'Land Mine',
+  'Vala com sacos de areia: a infantaria dentro dela recebe muito menos dano. Passável. Arraste para cavar em linha.': 'Sandbagged ditch: infantry inside takes much less damage. Passable. Drag to dig in a line.',
+  'Atrasa muito a infantaria inimiga. Blindados passam por cima e o arrancam.': 'Greatly slows enemy infantry. Armor drives over it and tears it out.',
+  'Vigas de aço cruzadas: bloqueiam veículos, mas a infantaria passa e se abriga entre elas.': 'Crossed steel beams: block vehicles, but infantry passes through and takes cover among them.',
+  'Invisível para o inimigo: explode quando um blindado ou soldado inimigo passa por cima.': 'Invisible to the enemy: explodes when an enemy vehicle or soldier steps on it.',
+  'Construção em linha: arraste o dedo para desenhar': 'Line building: drag your finger to draw',
+  'Sair': 'Exit',
+  'trecho': 'segment',
+  'Arraste para desenhar; toque para um trecho só.': 'Drag to draw; tap for a single segment.',
   // campanhas extras (Guarda Boreal e Cartel Víbora), dicas de botão e avisos
   'Operação Resgate': 'Operation Rescue',
   'Capture a Central de Radar com um Engenheiro': 'Capture the Radar Station with an Engineer',
@@ -310,6 +323,7 @@ const D: Record<string, string> = {
 
 /** Regras para textos dinâmicos. */
 const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Créditos acabaram: (\d+) trecho\(s\) construído\(s\)$/, m => `Out of credits: ${m[1]} segment(s) built`],
   [/^🔒 (\d+) vitórias?$/, m => `🔒 ${m[1]} win${+m[1] > 1 ? 's' : ''}`],
   [/^⚠ Erro de conexão: (.*)$/, m => `⚠ Connection error: ${m[1]}`],
   [/^(?:(\d+) missões contra: (.+?)\.|DEMO: 2 missões para você testar\.) Termine rápido para ganhar até 3 estrelas\.(.*)$/, m =>

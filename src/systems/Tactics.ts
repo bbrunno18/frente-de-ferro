@@ -12,6 +12,10 @@ export const TACTICS = {
   coverRock: 0.6,
   /** dano recebido colado a uma construção */
   coverBuilding: 0.65,
+  /** dano recebido dentro de uma trincheira */
+  coverTrench: 0.35,
+  /** dano recebido entre as vigas de um ouriço antitanque */
+  coverTrap: 0.75,
   /** a partir deste valor o soldado considera que já está bem abrigado */
   goodCover: 0.7,
   /** raio (tiles) em que o soldado procura abrigo durante o combate */

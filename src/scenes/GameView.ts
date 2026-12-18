@@ -28,6 +28,9 @@ import { Purchases } from '../systems/Purchases';
 import { SP_RADIUS } from '../systems/World';
 import { MissionRunner, nextMission } from '../campaign/missions';
 import type { NetMsg } from '../systems/Net';
+import { tr } from '../i18n';
+
+const LINE_ICON: Partial<Record<Kind, string>> = { wall: '🧱', trench: '⛏', wire: '〰', tanktrap: '✳', mine: '💣' };
 
 interface Rec { tsx?: number; tsz?: number; e?: Entity; fx?: number; fz?: number; hd?: number; bank?: number; ph?: number; tm: number; fc: string; g: THREE.Group; t0: number; lx: number; ly: number; dust: number; h: number; head?: THREE.Object3D; spin?: THREE.Object3D; spinSpeed: number; spinObj?: THREE.Object3D; axis: 'x' | 'y' | 'z'; legs?: THREE.Object3D[]; barrel?: THREE.Object3D; barrelX: number; kick: number; phase: number; moving: number; pool?: Pool; side?: number; trail?: number }
 interface Pool { m: THREE.Mesh; t: number; size: number; max: number }
@@ -106,6 +109,8 @@ export class GameView {
   }
   private spPrev = 0;
   wallMode = false;
+  /** o que o modo de construção em linha está erguendo (muro, trincheira, arame, ouriço, mina) */
+  private lineKind: Kind = 'wall';
   private wallPts: [number, number][] = [];
   private wallBar!: HTMLButtonElement;
   private deselBtn!: HTMLButtonElement;
@@ -673,12 +678,13 @@ export class GameView {
   private onItem(kind: Kind) {
     const w = this.world, d = DEFS[kind];
     sfx.unlock();
-    if (kind === 'wall') {
-      if (this.wallMode) { this.endWallMode(); return; }
-      if (!w.canBuild(this.me, 'wall')) { this.hud.toast('Requisito não atendido', 1800); sfx.error(); return; }
+    if (d.line) {
+      if (this.wallMode && this.lineKind === kind) { this.endWallMode(); return; }
+      if (!w.canBuild(this.me, kind)) { this.hud.toast('Requisito não atendido', 1800); sfx.error(); return; }
       this.cancelPlacement(); this.tgt = null; this.amove = false; this.sidebar.setAMove(false); this.sidebar.setMode(false, false);
-      this.wallMode = true; this.wallBar.classList.remove('hidden'); sfx.click();
-      this.hud.toast(`Arraste para desenhar o muro (◆ ${DEFS.wall.cost} por trecho). Toque para um trecho só.`, 3200);
+      this.lineKind = kind; this.wallMode = true; this.wallBar.classList.remove('hidden'); sfx.click();
+      this.wallBar.innerHTML = `${LINE_ICON[kind] ?? '🧱'} ${tr('Construção em linha: arraste o dedo para desenhar')} · <b>✖ ${tr('Sair')}</b>`;
+      this.hud.toast(`${tr(d.name)}: ◆ ${d.cost} / ${tr('trecho')}. ${tr('Arraste para desenhar; toque para um trecho só.')}`, 3200);
       return;
     }
     if (d.building) {
@@ -756,7 +762,7 @@ export class GameView {
     tooltip.hide();
     const g = this.ground(sx, sy);
     if (!g) return;
-    if (this.wallMode) { this.cmd({ c: 'wall', pts: [[Math.floor(g.x / TILE), Math.floor(g.y / TILE)]] }); sfx.click(); return; }
+    if (this.wallMode) { this.cmd({ c: 'wall', pts: [[Math.floor(g.x / TILE), Math.floor(g.y / TILE)]], k: this.lineKind }); sfx.click(); return; }
     if (this.placing) {
       const d = DEFS[this.placing];
       const inside = g.x >= this.ghostT.x * TILE && g.x <= (this.ghostT.x + d.w) * TILE && g.y >= this.ghostT.y * TILE && g.y <= (this.ghostT.y + d.h) * TILE;
@@ -870,7 +876,7 @@ export class GameView {
   onWallDrag(sx0: number, sy0: number, sx1: number, sy1: number) { this.wallPts = this.wallLine(sx0, sy0, sx1, sy1); }
   onWallEnd() {
     const pts = this.wallPts; this.wallPts = [];
-    if (pts.length) { this.cmd({ c: 'wall', pts }); sfx.click(); this.runner?.note('build'); if (this.world.entities.filter(e => e.team === this.me && e.alive && e.kind === 'wall').length >= 30) Achievements.unlock('wall'); }
+    if (pts.length) { this.cmd({ c: 'wall', pts, k: this.lineKind }); sfx.click(); this.runner?.note('build'); if (this.lineKind === 'wall' && this.world.entities.filter(e => e.team === this.me && e.alive && e.kind === 'wall').length >= 30) Achievements.unlock('wall'); }
   }
   /** prévia: verde = será erguido, vermelho = bloqueado ou sem dinheiro */
   private wallPreview(): boolean[] {
@@ -879,8 +885,8 @@ export class GameView {
     for (const [tx, ty] of this.wallPts) {
       const explored = tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H && w.explored[ty * MAP_W + tx];
       const close = own.some(b => Math.max(b.tx - (tx + 1), tx - (b.tx + b.def.w), 0) <= 6 && Math.max(b.ty - (ty + 1), ty - (b.ty + b.def.h), 0) <= 6) || near.some(([x, y]) => Math.max(Math.abs(x - tx), Math.abs(y - ty)) <= 7);
-      const v = !!explored && close && w.wallTileFree(tx, ty) && money >= DEFS.wall.cost;
-      if (v) { money -= DEFS.wall.cost; near.push([tx, ty]); }
+      const k = this.lineKind, v = !!explored && close && w.wallTileFree(tx, ty, k) && money >= DEFS[k].cost && w.canBuild(me, k);
+      if (v) { money -= DEFS[k].cost; near.push([tx, ty]); }
       ok.push(v);
     }
     return ok;
@@ -1416,7 +1422,9 @@ export class GameView {
     const wantX = lying ? r.side * 1.45 : 0, wantS = e.posture === 1 && !lying ? 0.7 : 1;
     r.g.rotation.x += (wantX - r.g.rotation.x) * Math.min(1, dt * 14);
     r.g.scale.y += (wantS - r.g.scale.y) * Math.min(1, dt * 10);
-    if (lying) {
+    const inTrench = this.world.fieldAt.get(Math.floor(e.y / TILE) * MAP_W + Math.floor(e.x / TILE))?.kind === 'trench';
+    if (inTrench && !e.path.length) r.g.position.y = lying ? -1.5 : -4; // dentro da vala: só a parte de cima aparece
+    if (lying && !inTrench) {
       r.g.position.y = 1.2;
       if (r.legs) { const k = e.wounded ? Math.sin(this.clock * 3 + e.id) * 0.35 : 0; r.legs[0].rotation.z = k; r.legs[1].rotation.z = -k; }
     }
@@ -1426,8 +1434,22 @@ export class GameView {
     } else r.pool = undefined;
   }
 
+  /** trincheiras vizinhas viram uma vala contínua: esconde o barranco do lado que encosta em outra trincheira */
+  private trenchT = 0;
+  private trenchDirty = false;
+  private joinTrenches() {
+    const w = this.world;
+    for (const r of this.ents.values()) {
+      const e = r.e, sides = r.g.userData.sides as Record<'n' | 's' | 'e' | 'w', THREE.Object3D> | undefined;
+      if (!e || e.kind !== 'trench' || !sides) continue;
+      const at = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && w.fieldAt.get(y * MAP_W + x)?.kind === 'trench';
+      sides.n.visible = !at(e.tx, e.ty - 1); sides.s.visible = !at(e.tx, e.ty + 1);
+      sides.e.visible = !at(e.tx + 1, e.ty); sides.w.visible = !at(e.tx - 1, e.ty);
+    }
+  }
   private syncEntities(dt: number) {
     const w = this.world, seen = new Set<number>();
+    if (this.trenchDirty || this.clock - this.trenchT > 1) { this.trenchT = this.clock; this.trenchDirty = false; this.joinTrenches(); }
     this.engAcc = [0, 0, 0];
     for (const e of w.entities) {
       if (!e.alive) continue;
@@ -1437,9 +1459,10 @@ export class GameView {
       if (!r) {
         const g = buildModel(e.kind, e.faction, this.q !== 'low');
         g.userData.eid = e.id;
-        if (this.teamMarks) this.addTeamMark(g, e);
+        if (this.teamMarks && !e.def.line) this.addTeamMark(g, e);
         r = { g, t0: this.clock, lx: e.x, ly: e.y, dust: 0, h: g.userData.h ?? 20, head: g.userData.head, spin: g.userData.spin, spinSpeed: g.userData.spinSpeed ?? 0, spinObj: g.userData.spinObj, axis: g.userData.spinAxis ?? 'y', legs: g.userData.legs, barrel: g.userData.barrel, barrelX: g.userData.barrel ? g.userData.barrel.position.x : 0, kick: 0, phase: Math.random() * 6, moving: 0, tm: e.team, fc: e.faction, e };
         this.scene.add(g); this.ents.set(e.id, r);
+        if (e.kind === 'trench') this.trenchDirty = true;
         if (e.building && this.clock > 2) { for (let i = 0; i < 6; i++) this.puff(e.x + rnd(-e.def.w * 14, e.def.w * 14), 3, e.y + rnd(-e.def.h * 14, e.def.h * 14), 0xb7a98a); }
       }
       const vis = w.isVisible(e);
@@ -1483,7 +1506,7 @@ export class GameView {
       r.lx = e.x; r.ly = e.y;
     }
     for (const [id, r] of this.ents) if (!seen.has(id)) {
-      const d = r.e, dead = d && d.hp <= 0 && r.g.visible && d.def.armor !== 'air' && (d.building || d.def.category === 'vehicle') && d.kind !== 'wall';
+      const d = r.e, dead = d && d.hp <= 0 && r.g.visible && d.def.armor !== 'air' && (d.building || d.def.category === 'vehicle') && !d.def.line;
       if (d && d.hp <= 0 && r.g.visible && d.def.category === 'infantry') { this.makeBody(r.g); sfx.die(this.spat(d.x, d.y)); if (d.team === this.me) voice.say('lost'); }
       else if (dead) { this.makeHusk(r.g, d!.building); if (d!.team === this.me) voice.say(d!.building ? 'bldlost' : 'lost'); } else { this.scene.remove(r.g); dispose(r.g); }
       this.ents.delete(id);

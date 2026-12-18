@@ -313,6 +313,43 @@ function buildStructure(kind: Kind, f: Faction): THREE.Group {
     g.add(box(TILE - 2, 1.4, 2, c.hazard, 0, 5, (TILE - 3) / 2), box(TILE - 2, 1.4, 2, c.hazard, 0, 5, -(TILE - 3) / 2));
     g.userData.h = 18; return g;
   }
+  // ---- defesas de campo (estilo guerra de trincheiras) ----
+  if (kind === 'trench') {
+    const mud = mat('#2a2219', { metal: 0, rough: 1 }), earth = mat('#4d3f2c', { metal: 0, rough: 1 }), wood = mat('#5b4632', { metal: 0, rough: 0.9 });
+    g.add(box(TILE, 0.7, TILE, mud, 0, 0, 0));
+    for (let i = -1; i <= 1; i++) g.add(box(TILE - 12, 0.6, 3, wood, 0, 0.7, i * 8)); // estrado de madeira no fundo
+    // bordas: barranco de terra com fileira de sacos de areia; as que encostam em outra trincheira somem (vala contínua)
+    const side = (rot: number) => {
+      const s = new THREE.Group(); s.rotation.y = rot;
+      s.add(box(TILE + 2, 3.2, 5, earth, 0, 0, TILE / 2 - 1));
+      for (let k = 0; k < 5; k++) s.add(sph(3.4, c.sand, -12 + k * 6, 4.4, TILE / 2 - 1.5, 1, 0.62, 0.8));
+      for (let k = 0; k < 4; k++) s.add(sph(3.2, c.sand, -9 + k * 6, 7.4, TILE / 2 - 1.5, 1, 0.6, 0.8));
+      g.add(s); return s;
+    };
+    g.userData.sides = { s: side(0), n: side(Math.PI), e: side(Math.PI / 2), w: side(-Math.PI / 2) };
+    g.userData.h = 8; return g;
+  }
+  if (kind === 'wire') {
+    const wood = mat('#4d3b29', { metal: 0, rough: 0.9 }), steel = mat('#5a5852', { metal: 0.8, rough: 0.5 });
+    for (const x of [-11, 11]) for (const s0 of [-1, 1]) { const p = box(1.6, 11, 1.6, wood, x, 0, 0); p.rotation.z = s0 * 0.45; g.add(p); }
+    for (let k = 0; k < 5; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.28, 4, 14), steel); t.position.set(-12 + k * 6, 5, 0); t.rotation.y = Math.PI / 2 + (k % 2 ? 0.25 : -0.25); g.add(t); }
+    g.add(box(TILE, 0.3, 0.4, steel, 0, 8.5, 0), box(TILE, 0.3, 0.4, steel, 0, 2.2, 0));
+    g.userData.h = 9; return g;
+  }
+  if (kind === 'tanktrap') {
+    const rust = mat('#5c4a3b', { metal: 0.7, rough: 0.75 });
+    const h = new THREE.Group();
+    const beam = (rx: number, ry: number, rz: number) => { const b = box(2.4, 26, 2.4, rust, 0, -13, 0); const p = new THREE.Group(); p.add(b); p.rotation.set(rx, ry, rz); h.add(p); };
+    beam(0.95, 0, 0); beam(0, 0, 0.95); beam(0.6, 0.8, -0.6);
+    h.position.y = 9; g.add(h);
+    g.userData.h = 16; return g;
+  }
+  if (kind === 'mine') {
+    const olive = mat('#3c4231', { metal: 0.4, rough: 0.7 });
+    g.add(cyl(6, 6.5, 1.6, olive, 0, 0, 0, 14), cyl(2.2, 2.2, 1, c.steelD, 0, 1.6, 0, 10), cyl(6.8, 6.8, 0.5, mat('#3b3125', { metal: 0, rough: 1 }), 0, 0, 0, 14));
+    for (let k = 0; k < 3; k++) { const a = k * 2.09; g.add(box(0.5, 2.2, 0.5, c.steelD, Math.cos(a) * 1.4, 2.4, Math.sin(a) * 1.4)); }
+    g.userData.h = 3; return g;
+  }
   if (kind === 'bunker') {
     g.add(cyl(14, 16, 4, c.concrete, 0, 0, 0, 6), cyl(12.5, 14, 8, c.concrete, 0, 4, 0, 6), cyl(13.2, 13.2, 1.2, c.black, 0, 7.5, 0, 6), cyl(9, 12.5, 3, c.dark, 0, 12, 0, 6));
     for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.28; g.add(box(6, 3.4, 3.2, c.sand, Math.cos(a) * 17, 0, Math.sin(a) * 17).rotateY(-a + Math.PI / 2)); }
