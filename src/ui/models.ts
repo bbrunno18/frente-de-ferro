@@ -165,19 +165,28 @@ function emblem(f: Faction): THREE.CanvasTexture {
 
 /** Desgaste procedural no shader (sem texturas): lama e poeira nas partes baixas e esteiras, manchas de fuligem,
  *  riscos de metal exposto e rugosidade maior onde há sujeira. Usa a posição no mundo, então funciona em qualquer modelo. */
-export function weather<T extends THREE.MeshStandardMaterial>(m: T, amt = 1): T {
+export function weather<T extends THREE.MeshStandardMaterial>(m: T, amt = 1, camo?: { a: string; b: string; s: number }): T {
+  const v3 = (h: string) => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
+  const camoGl = camo ? `
+vec3 cBase = max(diffuse, vec3(0.02));
+float cm1 = smoothstep(0.50, 0.55, wN(vLPos * ${camo.s.toFixed(3)} + vec3(3.1, 7.7, 1.3)));
+float cm2 = smoothstep(0.57, 0.62, wN(vLPos * ${(camo.s * 1.45).toFixed(3)} + vec3(11.0, 2.0, 5.0)));
+diffuseColor.rgb *= mix(vec3(1.0), ${v3(camo.a)} / cBase, cm1);
+diffuseColor.rgb *= mix(vec3(1.0), ${v3(camo.b)} / cBase, cm2 * (1.0 - cm1));` : '';
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vLPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLPos = transformed;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vWPos;
+varying vec3 vLPos;
 float wH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float wN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(wH(i), wH(i + vec3(1,0,0)), f.x), mix(wH(i + vec3(0,1,0)), wH(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(wH(i + vec3(0,0,1)), wH(i + vec3(1,0,1)), f.x), mix(wH(i + vec3(0,1,1)), wH(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
+      .replace('#include <color_fragment>', `#include <color_fragment>${camoGl}
 float wn = wN(vWPos * 0.32) * 0.6 + wN(vWPos * 1.4) * 0.4;
 float wDirt = smoothstep(10.0, 0.5, vWPos.y) * (0.4 + 0.6 * wn) * ${amt.toFixed(2)};
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.29, 0.24, 0.18), wDirt * 0.65);
@@ -186,14 +195,14 @@ float wScr = step(0.93, wN(vWPos * vec3(2.6, 0.35, 2.6))) * (1.0 - wDirt);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.54, 0.5), wScr * 0.45 * ${amt.toFixed(2)});`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + wDirt * 0.3 - wScr * 0.25, 0.0, 1.0);');
   };
-  m.customProgramCacheKey = () => 'weather' + amt;
+  m.customProgramCacheKey = () => 'weather' + amt + (camo ? camo.a + camo.b + camo.s : '');
   return m;
 }
 
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
-export function mat(color: string | number, o: { metal?: number; rough?: number; emissive?: string | number; ei?: number; opacity?: number; grain?: boolean } = {}): THREE.MeshStandardMaterial {
+export function mat(color: string | number, o: { metal?: number; rough?: number; emissive?: string | number; ei?: number; opacity?: number; grain?: boolean; camo?: { a: string; b: string; s: number } } = {}): THREE.MeshStandardMaterial {
   const useGrain = o.grain ?? (!o.emissive && (o.opacity ?? 1) >= 1);
-  const key = `${color}|${o.metal ?? 0.3}|${o.rough ?? 0.6}|${o.emissive ?? ''}|${o.ei ?? 0}|${o.opacity ?? 1}|${useGrain ? 1 : 0}`;
+  const key = `${color}|${o.metal ?? 0.3}|${o.rough ?? 0.6}|${o.emissive ?? ''}|${o.ei ?? 0}|${o.opacity ?? 1}|${useGrain ? 1 : 0}|${o.camo ? o.camo.a + o.camo.b + o.camo.s : ''}`;
   let m = matCache.get(key);
   if (!m) {
     m = new THREE.MeshStandardMaterial({
@@ -206,7 +215,7 @@ export function mat(color: string | number, o: { metal?: number; rough?: number;
       envMapIntensity: 0.55 + (o.metal ?? 0.3) * 0.9,
       polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
     });
-    if (!o.emissive && (o.opacity ?? 1) >= 1) weather(m);
+    if (!o.emissive && (o.opacity ?? 1) >= 1) weather(m, 1, o.camo);
     matCache.set(key, m);
   }
   return m;
@@ -271,28 +280,42 @@ function mil(hex: string, k: number): string {
   c.lerp(new THREE.Color('#57574a'), k * 0.35);
   return '#' + c.getHexString();
 }
-/** tinta de corpo militar por facção (neutra); a cor da facção fica nos detalhes */
-const BODY: Record<Faction, string> = { solar: '#857a5c', ferro: '#4d4c47', boreal: '#8a8f91', viboras: '#555046' };
-function body(f: Faction, k = 0.3): string { return '#' + new THREE.Color(BODY[f]).lerp(new THREE.Color(mil(FACTIONS[f].main, 0.45)), k).getHexString(); }
+/** camuflagem militar por facção: deserto (Vanguarda), verde-oliva (Sindicato), inverno (Guarda Boreal), caqui (Cartel) */
+const CAMO: Record<Faction, { base: string; a: string; b: string; gear: string }> = {
+  solar: { base: '#97875f', a: '#76653f', b: '#b5a57e', gear: '#7a6c4c' },
+  ferro: { base: '#545a38', a: '#383b25', b: '#6d6b46', gear: '#4a4b33' },
+  boreal: { base: '#8a9194', a: '#bfc4c5', b: '#5c6366', gear: '#6b7173' },
+  viboras: { base: '#6e5f42', a: '#4a3e2a', b: '#8c7b55', gear: '#5c5038' },
+};
+const BODY: Record<Faction, string> = { solar: CAMO.solar.base, ferro: CAMO.ferro.base, boreal: CAMO.boreal.base, viboras: CAMO.viboras.base };
+function body(f: Faction, k = 0.1): string { return '#' + new THREE.Color(BODY[f]).lerp(new THREE.Color(mil(FACTIONS[f].main, 0.45)), k).getHexString(); }
 function palette(f: Faction) {
-  const P = FACTIONS[f];
+  const P = FACTIONS[f], C = CAMO[f];
   return {
-    main: mat(body(f), { metal: 0.55, rough: 0.6 }),
-    light: mat(mil(P.main, 0.2), { metal: 0.45, rough: 0.6 }),
-    dark: mat(new THREE.Color(BODY[f]).multiplyScalar(0.55).getStyle(), { metal: 0.65, rough: 0.62 }),
-    accent: mat(P.accent, { metal: 0.2, rough: 0.35, emissive: P.accent, ei: 1.15 }),
-    steel: mat('#62666a', { metal: 0.85, rough: 0.45 }),
-    steelD: mat('#35383b', { metal: 0.8, rough: 0.55 }),
-    black: mat('#14181d', { metal: 0.5, rough: 0.7 }),
+    main: mat(body(f), { metal: 0.35, rough: 0.72, camo: { a: C.a, b: C.b, s: 0.11 } }),
+    light: mat(mil(P.main, 0.35), { metal: 0.3, rough: 0.7 }),
+    dark: mat(new THREE.Color(BODY[f]).multiplyScalar(0.55).getStyle(), { metal: 0.45, rough: 0.7 }),
+    accent: mat(P.accent, { metal: 0.2, rough: 0.35, emissive: P.accent, ei: 0.55 }),
+    mark: mat(mil(P.main, 0.25), { metal: 0.1, rough: 0.8 }),
+    steel: mat('#5d6064', { metal: 0.8, rough: 0.5 }),
+    steelD: mat('#33363a', { metal: 0.75, rough: 0.6 }),
+    black: mat('#17191b', { metal: 0.45, rough: 0.75 }),
     concrete: mat('#7a7a72', { metal: 0.05, rough: 0.95 }),
     sand: mat('#857456', { metal: 0, rough: 1 }),
     hazard: mat('#9c8636', { metal: 0.25, rough: 0.75 }),
     lit: mat('#ffe9a8', { metal: 0, rough: 0.4, emissive: '#ffc94d', ei: 2.2 }),
-    red: mat('#ff4a3a', { metal: 0, rough: 0.4, emissive: '#ff2a1a', ei: 2.4 }),
-    glass: mat('#5f7c88', { metal: 0.85, rough: 0.12, emissive: '#1d5566', ei: 0.35, opacity: 0.85 }),
-    crystal: mat('#58d6ff', { metal: 0.3, rough: 0.2, emissive: '#2ab8ff', ei: 2.0 }),
+    lamp: mat('#d9d3b8', { metal: 0.2, rough: 0.3, emissive: '#8a7a4a', ei: 0.35 }),
+    red: mat('#b8392c', { metal: 0, rough: 0.5, emissive: '#5a120a', ei: 0.5 }),
+    glass: mat('#3c4a50', { metal: 0.85, rough: 0.12, emissive: '#0c1a1f', ei: 0.2, opacity: 0.9 }),
+    crystal: mat('#58d6ff', { metal: 0.3, rough: 0.2, emissive: '#2ab8ff', ei: 1.4 }),
     skin: mat('#a88a6c', { metal: 0, rough: 0.85 }),
     solar: mat('#1e3450', { metal: 0.85, rough: 0.28, emissive: '#0a1a33', ei: 0.35, grain: false }),
+    // equipamento militar
+    cloth: mat(C.base, { metal: 0, rough: 0.95, camo: { a: C.a, b: C.b, s: 0.42 } }),
+    gear: mat(C.gear, { metal: 0, rough: 0.92 }),
+    boot: mat('#2b2620', { metal: 0.05, rough: 0.85 }),
+    gun: mat('#222426', { metal: 0.6, rough: 0.45 }),
+    tire: mat('#1d1d1c', { metal: 0, rough: 0.95 }),
     P,
   };
 }
@@ -511,36 +534,111 @@ function buildStructure(kind: Kind, f: Faction): THREE.Group {
   return g;
 }
 
+/** cilindro ligando dois pontos (braços, pernas, mangueiras, antenas) */
+const limb = (a: [number, number, number], b: [number, number, number], r: number, m: M, seg = 6, r2 = r) => {
+  const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), L = d.length();
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, L, seg), m);
+  o.position.copy(A).addScaledVector(d, 0.5);
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return o;
+};
+/** cano ao longo de +X posicionado */
+const tube = (r1: number, r2: number, len: number, m: M, x: number, y: number, z: number, seg = 10) => {
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, seg).rotateZ(-Math.PI / 2).translate(len / 2, 0, 0), m);
+  o.position.set(x, y, z); return o;
+};
+
 function buildUnit(kind: Kind, f: Faction): THREE.Group {
   const g = new THREE.Group(), c = palette(f);
-  const tracks = (L: number, Wd: number) => {
+  /** esteiras: correia, 6 rodas de apoio, roda motriz, roda guia e roletes de retorno */
+  const tracks = (L: number, Wd: number, skirt = true) => {
     for (const z of [-Wd / 2, Wd / 2]) {
-      g.add(box(L, 8, 6, c.black, 0, 0, z), box(L + 2, 1.6, 7, c.steelD, 0, 8, z));
-      for (let i = -2; i <= 2; i++) g.add(roll(3.4, 6.4, c.steelD, i * (L / 5), 4, z, 8));
-      g.add(roll(4.2, 6.4, c.steel, L / 2 - 1, 4.4, z, 10), roll(4.2, 6.4, c.steel, -L / 2 + 1, 4.4, z, 10));
+      g.add(box(L - 3, 6.4, 5.4, c.black, 0, 0.6, z), box(L - 1, 1.2, 5.4, c.black, 0, 7, z));
+      const n = 6, step = (L - 10) / (n - 1);
+      for (let i = 0; i < n; i++) g.add(roll(2.7, 4.6, c.steelD, -L / 2 + 5 + i * step, 3.3, z, 12), roll(1.1, 4.8, c.steel, -L / 2 + 5 + i * step, 3.3, z, 8));
+      g.add(roll(3.1, 4.9, c.steel, -L / 2 + 1.8, 4.6, z, 12), roll(2.7, 4.9, c.steel, L / 2 - 1.8, 4.8, z, 12));
+      for (const k of [-0.25, 0.25]) g.add(roll(0.9, 4.2, c.steelD, k * L, 7.2, z, 8));
+      if (skirt) g.add(box(L - 2, 3.6, 0.7, c.main, 0, 6.2, z + Math.sign(z) * 3));
     }
   };
+  const wheel = (x: number, y: number, z: number, r: number, w: number) => {
+    g.add(roll(r, w, c.tire, x, y, z, 16), roll(r * 0.5, w + 0.3, c.steelD, x, y, z, 10), roll(r * 0.2, w + 0.6, c.black, x, y, z, 6));
+  };
+  const lampF = (x: number, y: number, z: number) => g.add(sph(0.9, c.lamp, x, y, z, 0.6, 1, 1));
   switch (kind) {
     case 'rifle': case 'rocket': case 'sniper': case 'engineer': case 'flamer': case 'commando': {
-      const body = kind === 'sniper' || kind === 'commando' ? c.dark : c.main;
+      const cl = c.cloth, vest = kind === 'commando' ? c.black : c.gear, glove = kind === 'commando' ? c.black : c.boot;
       const legs: THREE.Group[] = [];
-      for (const z of [-1.8, 1.8]) { const lg = new THREE.Group(); lg.position.set(0, 6, z); lg.add(cyl(1.6, 1.8, 6, c.black, 0, -6, 0, 6), box(4, 1.6, 3, c.black, 1, -6, 0)); g.add(lg); legs.push(lg); }
+      for (const z of [-1.5, 1.5]) {
+        const lg = new THREE.Group(); lg.position.set(0, 8, z);
+        lg.add(cyl(1.0, 1.3, 4.4, cl, 0, -4.4, 0, 7), cyl(0.85, 1.05, 4.2, cl, 0, -7.6, 0, 7));
+        lg.add(box(3.2, 1.5, 2.1, c.boot, 0.6, -8, 0), box(0.8, 1.5, 1.9, vest, 1.0, -4.9, 0));
+        g.add(lg); legs.push(lg);
+      }
       g.userData.legs = legs;
-      g.add(box(5.5, 7.5, 8, body, 0, 6, 0), box(1.2, 7.6, 8.2, c.black, 0, 6, 0).translateX(1.5), sph(3.2, c.skin, 0.5, 16.2, 0), sph(3.5, c.dark, 0.3, 16.8, 0, 1, 0.8, 1, true));
-      g.add(box(1.4, 1.6, 4.4, c.glass, 3.1, 15.6, 0), box(3, 6, 5.5, c.dark, -3.6, 6.5, 0));
-      for (const z of [-4.6, 4.6]) g.add(cyl(1.3, 1.3, 6, body, 0, 7, z, 6));
-      if (kind === 'rifle') g.add(box(13, 2, 2, c.black, 6, 11, 2), box(4, 2.6, 1.8, c.steelD, 3, 9, 2));
-      if (kind === 'rocket') { const t = cyl(2.4, 2.4, 17, c.steel, -1, 0, 0, 8).rotateZ(Math.PI / 2); t.position.set(2, 14, -3); g.add(t, sph(2.6, c.accent, 11, 14, -3), cyl(3, 3, 1.5, c.black, -6.5, 12.2, -3, 8).rotateZ(Math.PI / 2)); }
-      if (kind === 'flamer') { for (const z of [-1.9, 1.9]) g.add(cyl(1.9, 1.9, 9, c.steelD, -4.8, 4, z, 8), sph(1.9, c.steelD, -4.8, 13, z)); g.add(box(12, 1.8, 1.8, c.black, 6, 10, 2), cyl(1.2, 1.4, 2, c.red, 12.5, 10, 2, 6).rotateZ(Math.PI / 2), box(1.4, 6, 1.4, c.black, -2, 6, 2.5)); }
-      if (kind === 'commando') g.add(box(15, 2, 2, c.black, 7, 11, 2), box(5, 3, 2, c.steelD, 3, 9.6, 2), box(3, 1.6, 1.6, c.steel, 13, 12.4, 2), sph(3.6, c.black, 0.3, 17.2, 0, 1, 0.55, 1, true), box(1.2, 8, 9, c.black, 0.2, 7, 0).rotateY(0.6), box(1, 1, 7, c.red, 3.5, 17.6, 0));
-      if (kind === 'engineer') g.add(sph(3.9, c.hazard, 0.3, 17, 0, 1, 0.7, 1, true), box(7, 1.4, 1.6, c.hazard, 3, 15.8, 0), box(5, 4, 7, c.hazard, 5, 3, 0), box(1.5, 1.6, 8, c.black, 5, 7, 0));
-      if (kind === 'sniper') g.add(box(22, 1.6, 1.6, c.black, 10, 11, 2), box(5, 2.4, 2.4, c.steelD, 6, 12.8, 2), sph(1.5, c.accent, 14, 12.6, 2), box(1, 8, 9, c.dark, -3.4, 4, 0));
+      // tronco: uniforme, colete com bolsos, cinto
+      g.add(box(3.2, 2.2, 5, cl, 0, 6.9, 0), box(3.4, 0.7, 5.3, c.gear, 0, 8.2, 0));
+      g.add(box(3.4, 5.4, 5.6, cl, 0.1, 8.6, 0), box(4.1, 4.2, 6.0, vest, 0.15, 9.3, 0));
+      for (const z of [-1.8, 0, 1.8]) g.add(box(1.0, 1.7, 1.5, vest, 2.55, 9.5, z));
+      g.add(box(1.1, 1.2, 1.4, c.mark, 0.1, 12.0, -3.25));                         // insígnia da facção no ombro
+      // cabeça e capacete (ou boina/touca)
+      g.add(cyl(0.85, 0.95, 1.2, c.skin, 0.2, 13.5, 0, 8), sph(1.7, kind === 'commando' ? c.black : c.skin, 0.35, 15.6, 0, 1.05, 1.12, 0.95));
+      if (kind === 'commando') g.add(cyl(2.0, 2.0, 0.7, c.black, 0.1, 16.6, 0, 12), sph(1.9, c.black, -0.3, 17.2, 0, 1.1, 0.45, 1.05, true), box(0.4, 0.5, 2.6, c.glass, 2.05, 15.9, 0));
+      else if (kind === 'sniper') g.add(cyl(3.6, 3.6, 0.35, cl, 0.1, 16.5, 0, 14), sph(2.0, cl, 0.1, 16.7, 0, 1, 0.75, 1, true));
+      else {
+        g.add(sph(2.25, cl, 0.15, 16.0, 0, 1.06, 0.86, 1.06, true), cyl(2.4, 2.4, 0.45, cl, 0.15, 15.75, 0, 14));
+        if (kind === 'engineer') g.add(cyl(2.42, 2.42, 0.5, c.hazard, 0.15, 16.4, 0, 14));
+        g.add(box(0.9, 0.7, 2.6, c.black, 2.1, 17.2, 0).rotateZ(-0.3));             // óculos de proteção no capacete
+      }
+      // mochila / rádio / tanques
+      if (kind === 'flamer') {
+        for (const z of [-1.3, 1.3]) g.add(cyl(1.25, 1.25, 5.8, c.steelD, -3.0, 7.8, z, 12), sph(1.25, c.steelD, -3.0, 13.6, z));
+        g.add(cyl(0.7, 0.7, 1.4, c.hazard, -3.0, 14.4, 0, 8));
+      } else if (kind !== 'commando') {
+        g.add(box(2.4, 4.6, 4.6, c.gear, -2.9, 8.8, 0), box(1.4, 1.4, 4.0, c.gear, -2.7, 13.5, 0));
+        if (kind === 'rifle' || kind === 'engineer') g.add(box(1.3, 3.0, 1.5, c.gun, -4.3, 9.6, -1.6), limb([-4.3, 12.4, -1.6], [-5.6, 21, -2.4], 0.12, c.black, 4));
+      }
+      // arma (ao longo de +X, na altura do ombro) + braços até as empunhaduras
+      const wy = kind === 'rocket' ? 13.8 : 11.6, wz = kind === 'rocket' ? 2.7 : 1.0;
+      let rh: [number, number, number] = [3.4, wy - 1.0, wz + 0.4], lh: [number, number, number] = [7.0, wy - 0.4, wz - 0.2];
+      const rifle = (len: number, scope = false, supp = false) => {
+        g.add(box(3.0, 1.5, 0.9, c.gun, 0.9, wy - 0.9, wz), box(4.6, 1.6, 1.1, c.gun, 4.6, wy - 0.7, wz));
+        g.add(box(1.0, 2.5, 0.8, c.gun, 5.0, wy - 3.0, wz).rotateZ(-0.25), box(0.7, 1.7, 0.7, c.gun, 3.4, wy - 2.3, wz).rotateZ(-0.3));
+        g.add(box(3.6, 1.2, 1.0, c.gun, 8.6, wy - 0.5, wz), tube(0.28, 0.32, len, c.gun, 10.3, wy + 0.1, wz, 8));
+        if (scope) g.add(tube(0.55, 0.6, 4.2, c.black, 3.4, wy + 1.4, wz, 10), box(0.5, 0.8, 0.5, c.black, 5.4, wy + 0.7, wz));
+        else g.add(box(1.6, 0.7, 0.6, c.gun, 5.0, wy + 0.9, wz));
+        if (supp) g.add(tube(0.55, 0.55, 3.0, c.black, 10.3 + len, wy + 0.1, wz, 10));
+      };
+      if (kind === 'rifle') rifle(4.5);
+      else if (kind === 'engineer') { rifle(2.5); g.add(box(2.6, 2.2, 1.4, c.hazard, -1.0, 6.4, -3.2)); }
+      else if (kind === 'commando') { rifle(3.5, true, true); g.add(box(0.4, 2.6, 0.5, c.steel, 1.7, 9.2, 2.9).rotateZ(0.2)); }
+      else if (kind === 'sniper') { rifle(10, true); g.add(limb([12.5, wy, wz], [13.6, wy - 3.6, wz + 1.0], 0.15, c.gun, 4), limb([12.5, wy, wz], [13.6, wy - 3.6, wz - 1.0], 0.15, c.gun, 4)); lh = [8.6, wy - 0.4, wz - 0.2]; }
+      else if (kind === 'flamer') {
+        g.add(box(5.5, 1.6, 1.2, c.gun, 4.6, wy - 0.8, wz), tube(0.55, 0.65, 4.5, c.steelD, 7.3, wy, wz, 10), tube(0.85, 0.85, 1.1, c.black, 11.6, wy, wz, 10));
+        g.add(box(0.8, 1.8, 0.8, c.gun, 3.6, wy - 2.4, wz).rotateZ(-0.3), limb([-3.0, 9.0, 1.3], [4.0, wy - 1.6, wz], 0.35, c.black, 6));
+      } else {
+        g.add(tube(1.0, 1.0, 13, c.cloth, -5.5, wy, wz, 12), tube(1.5, 0.7, 2.6, c.gear, 7.5, wy, wz, 10), tube(0.25, 1.5, 2.8, c.gear, 10.1, wy, wz, 10));
+        g.add(tube(1.15, 1.0, 1.2, c.black, -6.6, wy, wz, 12), box(0.7, 1.8, 0.7, c.gun, 2.0, wy - 2.4, wz), box(0.7, 1.6, 0.7, c.gun, 5.0, wy - 2.2, wz), box(1.6, 1.0, 0.6, c.black, 1.6, wy + 1.0, wz - 1.2));
+        rh = [2.0, wy - 1.7, wz]; lh = [5.0, wy - 1.6, wz];
+      }
+      const sR: [number, number, number] = [0.2, 12.9, 3.0], sL: [number, number, number] = [0.2, 12.9, -3.0];
+      const eR: [number, number, number] = [1.0, 10.2, 3.5], eL: [number, number, number] = [(sL[0] + lh[0]) / 2, Math.min(sL[1], lh[1]) - 1.4, -2.4];
+      g.add(limb(sR, eR, 0.85, c.cloth), limb(eR, rh, 0.75, c.cloth), limb(sL, eL, 0.85, c.cloth), limb(eL, lh, 0.75, c.cloth));
+      g.add(sph(0.65, glove, ...rh), sph(0.65, glove, ...lh));
       g.userData.h = 20; break;
     }
     case 'apc': {
-      tracks(38, 24); g.add(box(36, 9, 22, c.main, 0, 5, 0), box(26, 6, 20, c.light, -3, 14, 0), box(8, 5, 18, c.glass, 12, 14, 0), box(30, 1.4, 22, c.dark, -3, 20, 0), box(8, 1.2, 8, c.hazard, -6, 21, 0));
-      for (const z of [-1, 1]) g.add(box(26, 1.2, 1.4, c.accent, -3, 12, z * 11.2));
-      g.add(sph(1.6, c.lit, 18, 9, -8), sph(1.6, c.lit, 18, 9, 8), decal(f, 6, -6, 21.5, 0, 0, -Math.PI / 2));
+      // blindado de transporte 8x8 sobre rodas (desarmado): casco em cunha, escotilhas, periscópios, porta traseira
+      for (const x of [-14, -5, 5, 14]) for (const z of [-10.2, 10.2]) wheel(x, 4.2, z, 4.2, 3.4);
+      g.add(box(38, 5.5, 17.5, c.dark, 0, 3.2, 0), box(36, 6, 21, c.main, -1, 8.4, 0), box(30, 3.0, 19, c.main, -3, 14.4, 0));
+      g.add(box(9, 1.6, 20.5, c.main, 17.8, 8.2, 0).rotateZ(-0.6), box(6, 1.4, 18, c.main, 13.5, 13.4, 0).rotateZ(-0.35));
+      for (const z of [-8.5, 8.5]) g.add(box(30, 1.2, 1.2, c.dark, -1, 14.3, z));
+      g.add(box(3.4, 1.0, 4.0, c.glass, 12.2, 15.4, -4.5), cyl(2.2, 2.2, 0.8, c.dark, 4, 17.4, -4.5, 10), cyl(2.6, 2.6, 0.8, c.dark, -4, 17.4, 3.5, 10));
+      for (const z of [-6, 0, 6]) g.add(box(1.0, 1.0, 1.6, c.glass, 1, 17.4, z));
+      g.add(box(1.2, 8.5, 9, c.dark, -19.3, 7, 0), box(1.4, 1.4, 3, c.steel, -20, 9, 3));
+      for (const z of [-11, 11]) g.add(box(10, 3.4, 1.6, c.gear, -6, 10.5, z), box(4, 3.8, 1.6, c.main, 7, 10.2, z));
+      lampF(19.5, 9.2, -7.5); lampF(19.5, 9.2, 7.5);
+      g.add(limb([-14, 17, 8], [-15.5, 31, 8.8], 0.15, c.black, 4), box(14, 0.5, 1.2, c.mark, -3, 17.4, -8.5), decal(f, 6, -9, 17.6, 0, 0, -Math.PI / 2));
       g.userData.h = 24; break;
     }
     case 'cryo': {
@@ -552,52 +650,6 @@ function buildUnit(kind: Kind, f: Faction): THREE.Group {
       for (const z of [-3, 3]) bar.add(barrel(1.6, 2.2, 18, c.steel).translateZ(z));
       bar.add(sph(3, c.crystal, 18, 0, 0));
       t.add(bar); g.add(t); g.userData.barrel = bar; g.userData.h = 30; break;
-    }
-    case 'raider': {
-      g.add(box(30, 5, 16, c.main, 0, 4, 0), box(9, 5, 13, c.dark, -6, 9, 0), box(9, 5, 11, c.glass, 7, 9, 0), box(10, 1, 16.6, c.accent, 9, 6, 0));
-      for (const [x, z] of [[-9, -10], [9, -10], [-9, 10], [9, 10]]) { g.add(roll(5.2, 4.6, c.black, x, 5.2, z, 12), roll(2.6, 5, c.steel, x, 5.2, z, 8)); }
-      const t = new THREE.Group(); t.position.set(-4, 14, 0);
-      for (const z of [-3, 3]) t.add(box(14, 3, 3.6, c.steelD, 2, 2, z), cyl(1.6, 1.6, 2, c.red, 10, 2.4, z, 6).rotateZ(Math.PI / 2));
-      g.add(t); g.userData.h = 22; break;
-    }
-    case 'buggy': {
-      g.add(box(26, 5, 15, c.main, 0, 4, 0), box(10, 4, 12, c.dark, -5, 9, 0), box(8, 5, 11, c.glass, 6, 9, 0), box(8, 1, 15.6, c.hazard, 8, 6, 0));
-      for (const [x, z] of [[-8, -9], [8, -9], [-8, 9], [8, 9]]) { g.add(roll(4.6, 4, c.black, x, 4.6, z, 12), roll(2.2, 4.4, c.steel, x, 4.6, z, 8)); }
-      for (const z of [-6, 6]) g.add(cyl(0.9, 0.9, 11, c.steel, -6, 9, z, 5));
-      g.add(box(2, 1.6, 13, c.steel, -6, 20, 0), box(11, 3, 3, c.black, -8, 14, 0), roll(3.6, 3, c.black, -15, 8, 0, 10));
-      for (const z of [-5, 5]) g.add(sph(1.8, c.lit, 13, 6, z));
-      g.userData.h = 20; break;
-    }
-    case 'tank': {
-      for (const x of [-11, 11]) for (const z of [-13.5, 13.5]) {
-        g.add(box(17, 7.5, 5.5, c.black, x, 0, z), box(18, 1.5, 6.2, c.steelD, x, 7.5, z));
-        for (const wx of [-5, 5]) g.add(roll(3.2, 5.8, c.steel, x + wx, 3.8, z, 8));
-      }
-      g.add(box(38, 9.5, 23, c.main, 0, 5, 0), box(32, 2.5, 19, c.dark, -1, 14.5, 0));
-      g.add(box(7, 4, 24, c.hazard, 16, 6, 0), sph(1.5, c.lit, 19.5, 11, -8), sph(1.5, c.lit, 19.5, 11, 8));
-
-      const t = new THREE.Group(); t.position.y = 17;
-      t.add(box(19, 8.5, 18, c.light, -2, 0, 0), box(12, 1.8, 14, c.dark, -2, 8.5, 0));
-      t.add(decal(f, 8, -2, 9.5, 0, 0, -Math.PI / 2));
-
-      for (const z of [-10.5, 10.5]) {
-        t.add(box(11, 6, 4.5, c.steelD, -3, 2, z));
-        for (const dy of [1, 3]) {
-          const tip = cone(1.1, 3, c.red, 0, 0, 0, 6).rotateZ(-Math.PI / 2);
-          tip.position.set(3.5, dy, z);
-          t.add(tip);
-        }
-      }
-
-      const bar = new THREE.Group(); bar.position.set(7.5, 4.5, 0);
-      for (const z of [-3.2, 3.2]) {
-        const b = barrel(1.8, 2.3, 24, c.steelD); b.position.z = z;
-        const muzzle = cyl(2.6, 2.6, 3.5, c.black, 0, 0, 0, 8).rotateZ(Math.PI / 2);
-        muzzle.position.set(23, 0, z);
-        bar.add(b, muzzle);
-      }
-      t.add(bar);
-      g.add(t); g.userData.barrel = bar; g.userData.h = 30; break;
     }
     case 'artillery': {
       tracks(42, 26); g.add(box(40, 9, 24, c.main, 0, 5, 0), box(16, 5, 24, c.dark, -12, 14, 0), box(8, 1.4, 26, c.hazard, 14, 5, 0));
@@ -619,36 +671,6 @@ function buildUnit(kind: Kind, f: Faction): THREE.Group {
       const sp = new THREE.Group(); sp.position.set(-4, 14, 0); const cr = new THREE.Mesh(new THREE.OctahedronGeometry(6), c.crystal); cr.scale.y = 1.6; sp.add(cr); t.add(sp);
       g.userData.spinObj = sp; g.add(t); g.userData.h = 34; break;
     }
-    case 'harvester': {
-      tracks(40, 28); g.add(box(38, 11, 26, c.main, 0, 5, 0), box(13, 11, 22, c.dark, 12, 16, 0), box(6, 6, 18, c.glass, 17, 20, 0), box(9, 1.2, 24, c.hazard, 12, 27, 0));
-      g.add(box(26, 1, 24, c.steelD, -8, 15.6, 0), box(1, 7, 24, c.steelD, -21, 16, 0), box(1, 7, 24, c.steelD, 5, 16, 0));
-      const dr = new THREE.Group(); dr.position.set(-8, 24, 0);
-      dr.add(roll(8, 22, c.steel, 0, 0, 0, 14));
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * 6.2832;
-        for (const z of [-7, 7]) { const b = box(3, 11, 1.4, c.steelD, 0, -5.5, z); const pv = new THREE.Group(); pv.rotation.z = a; b.position.y += 0; pv.add(b); b.position.set(0, 9.5, z); pv.children[0].rotation.set(0, 0, 0); dr.add(pv); }
-      }
-      g.add(dr); g.userData.spinObj = dr; g.userData.spinAxis = 'z';
-      for (let i = 0; i < 5; i++) g.add(cone(3, 8 + (i % 3) * 2, c.crystal, -14 + i * 4, 28, -6 + (i % 3) * 6, 5));
-      g.add(box(7, 4, 28, c.steelD, 22, 2, 0), sph(2, c.lit, 20, 26, -9), sph(2, c.lit, 20, 26, 9));
-      g.userData.h = 36; break;
-    }
-    case 'flak': {
-      tracks(34, 22); g.add(box(32, 9, 20, c.main, 0, 5, 0), box(28, 2, 17, c.dark, -1, 14, 0), sph(1.4, c.lit, 16, 10, -7), sph(1.4, c.lit, 16, 10, 7));
-      const t = new THREE.Group(); t.position.y = 16;
-      t.add(box(14, 8, 14, c.light, -1, 0, 0), cyl(4, 4, 1, c.steel, -8, 10, 0, 10), box(1, 6, 8, c.steelD, -8, 10, 0), decal(f, 6, -1, 8.1, 0, 0, -Math.PI / 2));
-      const bar = new THREE.Group(); bar.position.set(5, 5, 0); bar.rotation.z = 0.55;
-      for (const z of [-4, 4]) bar.add(barrel(1, 1.4, 20, c.black).translateZ(z), box(6, 3, 2.4, c.steelD, 2, 0, z));
-      t.add(bar); g.add(t); g.userData.head = undefined; g.userData.barrel = bar; g.userData.h = 30; break;
-    }
-    case 'mlrs': {
-      for (const x of [-12, 0, 12]) for (const z of [-10, 10]) g.add(roll(4.6, 4, c.black, x, 4.6, z, 12), roll(2, 4.4, c.steel, x, 4.6, z, 8));
-      g.add(box(40, 4, 18, c.dark, 0, 5, 0), box(11, 11, 18, c.main, 14, 8, 0), box(2, 5, 15, c.glass, 19.8, 12, 0), sph(1.4, c.lit, 20, 9, -6), sph(1.4, c.lit, 20, 9, 6));
-      const pod = new THREE.Group(); pod.position.set(-6, 14, 0); pod.rotation.z = 0.35;
-      pod.add(box(22, 9, 16, c.main, 0, 0, 0), box(0.6, 9.4, 16.4, c.black, 11, 0, 0));
-      for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) pod.add(cyl(1.3, 1.3, 1, c.black, 11.4, 1.5 + i * 2.8, -5.4 + j * 3.6, 6).rotateZ(Math.PI / 2));
-      g.add(pod); g.userData.barrel = pod; g.userData.h = 26; break;
-    }
     case 'jet': {
       g.add(cyl(3, 4.2, 34, c.main, 0, -17, 0, 10).rotateZ(-Math.PI / 2), cone(3, 9, c.dark, 0, 0, 0, 10).rotateZ(-Math.PI / 2));
       (g.children[g.children.length - 1] as THREE.Object3D).position.set(21, 0, 0);
@@ -666,14 +688,130 @@ function buildUnit(kind: Kind, f: Faction): THREE.Group {
       g.add(decal(f, 10, -2, 1.5, 22, 0, -Math.PI / 2), decal(f, 10, -2, 1.5, -22, 0, -Math.PI / 2));
       g.userData.h = 18; break;
     }
+    case 'raider': {
+      // picape blindada com lançador duplo de mísseis na caçamba
+      for (const [x, z] of [[-9, -8], [9.5, -8], [-9, 8], [9.5, 8]]) wheel(x, 4.2, z, 4.2, 3.2);
+      g.add(box(28, 2.6, 12, c.dark, 0, 3.4, 0), box(30, 4.4, 15.4, c.main, 0, 5.4, 0));
+      g.add(box(9, 1.4, 14.6, c.main, 10.5, 9.8, 0), box(0.6, 3.8, 11, c.black, 15.2, 5.6, 0), box(1.4, 2.6, 15.8, c.steelD, 15.6, 3.4, 0));
+      g.add(box(0.5, 4.2, 13.4, c.glass, 5.2, 10.0, 0).rotateZ(-0.35), box(8, 0.9, 14.4, c.main, 1.2, 14.6, 0));
+      for (const z of [-7.3, 7.3]) g.add(box(7.4, 3.4, 0.4, c.glass, 1.2, 10.6, z), limb([5.6, 10, z * 0.95], [4.4, 14.8, z * 0.95], 0.35, c.main, 5));
+      g.add(box(13, 4, 0.8, c.main, -8.5, 9.8, -7.3), box(13, 4, 0.8, c.main, -8.5, 9.8, 7.3), box(0.8, 4, 15.4, c.main, -14.8, 9.8, 0));
+      for (const z of [-5, 5]) lampF(15.4, 8.0, z);
+      g.add(box(2, 2.4, 3.6, c.gear, -12, 9.8, -4.5), box(2, 2.4, 3.6, c.gear, -12, 9.8, 4.5), limb([-2, 15, 6], [-3, 26, 6.5], 0.15, c.black, 4));
+      const t = new THREE.Group(); t.position.set(-6, 10.6, 0);
+      t.add(cyl(1.4, 1.8, 3.4, c.steelD, 0, 0, 0, 8), box(4, 1.6, 8.6, c.dark, 0.5, 3.4, 0), box(0.6, 4.2, 6, c.main, 3.4, 2.6, 0));
+      for (const z of [-3.2, 3.2]) t.add(box(10, 2.6, 2.8, c.main, 1.5, 4.4, z), tube(0.9, 0.9, 1.0, c.black, 6.5, 5.7, z, 10), cone(0.75, 1.4, c.gear, 7.6, 5.0, z, 8).rotateZ(-Math.PI / 2));
+      g.add(t); g.userData.h = 22; break;
+    }
+    case 'buggy': {
+      // jipe militar 4x4 com metralhadora no teto
+      for (const [x, z] of [[-8.5, -7.4], [8.5, -7.4], [-8.5, 7.4], [8.5, 7.4]]) wheel(x, 3.8, z, 3.8, 3.0);
+      g.add(box(24, 2.4, 11, c.dark, 0, 3.0, 0), box(25, 4.2, 15.2, c.main, 0, 5.0, 0));
+      g.add(box(8.5, 1.6, 14.4, c.main, 8.2, 8.6, 0), box(0.6, 3.4, 10.6, c.black, 12.7, 5.2, 0), box(1.4, 2, 15.6, c.steelD, 13.0, 3.2, 0));
+      for (const z of [-5, 5]) lampF(12.9, 7.6, z);
+      g.add(box(0.5, 4.2, 13.6, c.glass, 3.6, 9.2, 0).rotateZ(-0.22), box(9.4, 0.8, 14.6, c.main, -0.8, 13.4, 0));
+      for (const z of [-7.0, 7.0]) for (const x of [3.4, -5]) g.add(limb([x, 9, z], [x - (x > 0 ? 0.9 : 0), 13.6, z], 0.35, c.main, 5));
+      for (const z of [-7.4, 7.4]) g.add(box(7.8, 3.2, 0.4, c.glass, -0.8, 9.6, z));
+      g.add(box(7.4, 1.2, 14.4, c.dark, -8.8, 9.0, 0), box(7.4, 2.6, 0.6, c.main, -8.8, 9.0, -7.2), box(7.4, 2.6, 0.6, c.main, -8.8, 9.0, 7.2));
+      g.add(roll(3.0, 1.8, c.tire, -13.6, 8.4, 0, 14).rotateY(Math.PI / 2), box(2.6, 2.2, 3.6, c.gear, -9, 10.2, -3.5), box(2.2, 3, 2, c.hazard, -9, 10.2, 3.6));
+      g.add(cyl(2.4, 2.4, 1.0, c.dark, -0.8, 14.2, 0, 12), box(0.6, 3.0, 5.4, c.main, 1.6, 15.0, 0), box(4.2, 1.3, 1.2, c.gun, 1.4, 16.4, 0), tube(0.32, 0.36, 6, c.gun, 3.5, 17.0, 0, 8), box(1.4, 1.6, 1.8, c.gear, 0.6, 15.2, 1.4));
+      g.add(limb([-12, 9.5, -6.5], [-13, 24, -7], 0.15, c.black, 4), decal(f, 5, 8.2, 10.3, 0, 0, -Math.PI / 2));
+      g.userData.h = 20; break;
+    }
+    case 'tank': {
+      // carro de combate principal: casco com glacis inclinado, saias laterais, torre baixa com blindagem em cunha, canhão único com evacuador
+      tracks(38, 23);
+      g.add(box(34, 6.2, 18, c.main, 0, 3.4, 0), box(30, 3.2, 26.5, c.main, -3, 9.4, 0));
+      g.add(box(9.4, 1.6, 25, c.main, 15.6, 8.3, 0).rotateZ(-0.42), box(4, 4.2, 18, c.main, 17.2, 3.6, 0).rotateZ(0.5));
+      for (const z of [-11.2, 11.2]) g.add(box(5, 0.8, 4.4, c.main, 16.6, 9.6, z).rotateZ(-0.2));
+      lampF(18.8, 9.6, -9.5); lampF(18.8, 9.6, 9.5);
+      g.add(box(1.2, 1.0, 4, c.glass, 13.2, 12.5, -4.5), box(6, 0.5, 6, c.black, -12, 12.6, -5), box(6, 0.5, 6, c.black, -12, 12.6, 5));
+      g.add(box(3, 3, 5, c.gear, -17.5, 9.4, -9.6), cyl(1.1, 1.1, 3, c.steelD, -18.6, 9.4, 9, 8));
+      const t = new THREE.Group(); t.position.y = 12.6;
+      t.add(box(16, 5.6, 16, c.main, -3, 0, 0), box(7, 4.4, 13, c.main, -13.5, 0.6, 0), box(4.5, 2.6, 15.4, c.gear, -18.4, 1.6, 0));
+      for (const s of [-1, 1]) t.add(box(8.5, 5.2, 7.4, c.main, 6.6, 0.1, s * 4.6).rotateY(s * 0.32));
+      t.add(box(3.6, 4.2, 6.4, c.dark, 9.6, 0.6, 0));
+      t.add(cyl(2.3, 2.6, 1.8, c.main, -5, 5.6, 4.4, 12), cyl(2.1, 2.1, 0.5, c.dark, -5.3, 7.4, 4.4, 12), box(2.4, 2.4, 2.4, c.dark, 2.2, 5.6, -4.5), box(0.4, 1.4, 1.8, c.glass, 3.5, 6.0, -4.5));
+      t.add(box(3.8, 1.0, 1.0, c.gun, -3.4, 8.0, 4.4), tube(0.28, 0.32, 5, c.gun, -1.6, 8.5, 4.4, 8), box(1.2, 1.4, 1.4, c.gear, -4.8, 7.8, 5.4));
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) t.add(tube(0.5, 0.5, 2.2, c.dark, 2.0, 3.6 + i * 0.9, s * 8.8, 8).rotateY(-s * 0.45));
+      t.add(box(1.0, 1.2, 16.3, c.mark, -9.5, 2.4, 0), decal(f, 5.5, -7, 5.65, 0, 0, -Math.PI / 2));
+      t.add(limb([-14, 5.4, -5], [-15.5, 19, -5.6], 0.15, c.black, 4));
+      const bar = new THREE.Group(); bar.position.set(11, 2.9, 0);
+      bar.add(tube(1.0, 1.3, 25, c.main, 0, 0, 0, 12), tube(1.6, 1.6, 4, c.main, 10, 0, 0, 12), tube(1.25, 1.25, 1.8, c.dark, 24.4, 0, 0, 12));
+      t.add(bar);
+      g.add(t); g.userData.barrel = bar; g.userData.h = 30; break;
+    }
+    case 'harvester': {
+      // caminhão minerador sobre esteiras: cabine elevada, caçamba com minério, tambor coletor dianteiro
+      tracks(40, 27, false);
+      g.add(box(38, 6, 22, c.dark, 0, 4.5, 0), box(36, 1.4, 28, c.hazard, -1, 10.4, 0));
+      g.add(box(11, 9, 11, c.main, 12.5, 11.8, -7.5), box(0.6, 4.2, 9, c.glass, 18.1, 15.4, -7.5), box(9, 3.6, 0.5, c.glass, 12.5, 15.6, -13.1));
+      g.add(box(11.8, 0.8, 11.8, c.dark, 12.5, 20.8, -7.5), cyl(0.9, 0.9, 1.2, c.lamp, 12.5, 21.6, -7.5, 8), limb([7.5, 11, -12.5], [7.5, 24, -12.5], 0.8, c.steelD, 8));
+      g.add(box(24, 1.2, 24, c.steelD, -6, 11.8, 0));
+      for (const z of [-11.6, 11.6]) g.add(box(24, 8, 0.9, c.hazard, -6, 12.6, z));
+      g.add(box(0.9, 8, 24, c.hazard, -18, 12.6, 0), box(0.9, 8, 24, c.hazard, 5.8, 12.6, 0));
+      for (let i = 0; i < 6; i++) g.add(new THREE.Mesh(new THREE.DodecahedronGeometry(2.8 + (i % 3)), c.concrete).translateX(-14 + i * 3.6).translateY(18.5 + (i % 2)).translateZ(-6 + (i * 5) % 12));
+      for (let i = 0; i < 4; i++) g.add(cone(2.2, 6 + (i % 2) * 2, c.crystal, -13 + i * 5, 17.5, -5 + (i % 2) * 9, 5));
+      g.add(box(3, 1.2, 24, c.steelD, 20, 3, 0), box(2.2, 6, 1.4, c.steelD, 20, 3, -11), box(2.2, 6, 1.4, c.steelD, 20, 3, 11));
+      const dr = new THREE.Group(); dr.position.set(22.5, 5.4, 0);
+      dr.add(roll(3.6, 20, c.steel, 0, 0, 0, 14));
+      for (let i = 0; i < 8; i++) { const pv = new THREE.Group(); pv.rotation.z = (i / 8) * 6.2832; pv.add(box(1.2, 2.2, 20, c.steelD, 0, 3.2, 0)); dr.add(pv); }
+      g.add(dr); g.userData.spinObj = dr; g.userData.spinAxis = 'z';
+      for (const z of [-9, 9]) lampF(18.3, 10.6, z);
+      g.userData.h = 32; break;
+    }
+    case 'flak': {
+      // antiaéreo autopropulsado: canhões duplos nas laterais da torre, radar de busca giratório atrás
+      tracks(34, 21);
+      g.add(box(31, 6, 16.5, c.main, 0, 3.4, 0), box(27, 3, 24, c.main, -2, 9.2, 0), box(7.5, 1.5, 22, c.main, 13.6, 8.2, 0).rotateZ(-0.45));
+      lampF(16.6, 9.0, -8.5); lampF(16.6, 9.0, 8.5);
+      const t = new THREE.Group(); t.position.y = 12.2;
+      t.add(box(15, 7, 13, c.main, -1.5, 0, 0), box(4, 4, 11, c.dark, 6.8, 1.2, 0), box(1.2, 1.2, 13.3, c.mark, -6, 4, 0), decal(f, 5, -2, 7.05, 0, 0, -Math.PI / 2));
+      t.add(box(3, 3, 3, c.dark, 6.5, 5.2, 0), cyl(1.4, 1.4, 0.6, c.black, 8.1, 6.7, 0, 10).rotateZ(Math.PI / 2));
+      const mast = new THREE.Group(); mast.position.set(-7, 7, 0);
+      mast.add(cyl(0.6, 0.8, 4, c.steelD, 0, 0, 0, 8));
+      const dish = new THREE.Group(); dish.position.y = 4.6;
+      dish.add(box(1.0, 3.6, 12, c.dark, 0, -1.6, 0).rotateZ(0.25), box(0.8, 0.8, 2, c.steelD, -1, -0.4, 0));
+      mast.add(dish); t.add(mast);
+      g.userData.spinObj = dish; g.userData.spinAxis = 'y';
+      const bar = new THREE.Group(); bar.position.set(2, 3.6, 0); bar.rotation.z = 0.5;
+      for (const z of [-8.4, 8.4]) bar.add(box(7, 3.2, 3.0, c.main, -1, -1.6, z), tube(0.55, 0.65, 15, c.gun, 2.5, 0, z, 8), tube(0.9, 0.9, 1.6, c.black, 16.5, 0, z, 8), tube(0.9, 0.9, 3, c.steelD, 2.5, 0, z, 8));
+      t.add(bar); g.add(t); g.userData.barrel = bar; g.userData.h = 30; break;
+    }
+    case 'mlrs': {
+      // caminhão 6x6 lançador de foguetes com macacos estabilizadores
+      for (const x of [-13, -4, 12]) for (const z of [-8.8, 8.8]) wheel(x, 4.4, z, 4.4, 3.2);
+      g.add(box(40, 3, 15, c.dark, 0, 4.4, 0), box(12, 10, 17, c.main, 13.5, 6.8, 0), box(0.5, 4, 14, c.glass, 19.6, 11.6, 0).rotateZ(-0.12), box(12.4, 0.8, 17.2, c.main, 13.5, 16.8, 0));
+      for (const z of [-8.6, 8.6]) g.add(box(5, 3.4, 0.4, c.glass, 14.5, 11.8, z), box(8, 2, 1.4, c.main, 13, 9, z * 1.02));
+      g.add(box(0.6, 3, 12, c.black, 19.8, 6.8, 0), box(1.4, 2, 17.4, c.steelD, 20.2, 4.4, 0));
+      lampF(20.3, 8.8, -6.2); lampF(20.3, 8.8, 6.2);
+      g.add(box(26, 1.2, 16, c.main, -6, 7.4, 0), box(4, 4, 15, c.gear, 5.5, 8.6, 0));
+      for (const z of [-7.6, 7.6]) g.add(limb([-17, 7, z], [-18.5, 0.4, z * 1.1], 0.6, c.steelD, 6), box(2.4, 0.5, 2.4, c.steelD, -18.5, 0.2, z * 1.1));
+      const pod = new THREE.Group(); pod.position.set(-6, 13, 0); pod.rotation.z = 0.35;
+      pod.add(box(20, 8, 13.6, c.main, 0, 0, 0), box(0.5, 8.4, 14, c.black, 10, 0, 0), box(20, 0.6, 14, c.dark, 0, 8, 0));
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) pod.add(tube(1.25, 1.25, 0.6, c.black, 9.9, 1.4 + i * 2.7, -4.8 + j * 3.2, 8), cone(0.9, 0.8, c.gear, 10.0, 1.4 + i * 2.7 - 0.4, -4.8 + j * 3.2, 8).rotateZ(-Math.PI / 2));
+      pod.add(box(0.8, 1.2, 14.2, c.mark, -6, 8.4, 0));
+      g.add(pod); g.userData.barrel = pod; g.userData.h = 26; break;
+    }
     case 'heli': {
-      g.add(sph(10, c.main, 0, 0, 0, 1.7, 0.85, 1), box(24, 3, 3, c.dark, -20, -1.5, 0), box(2, 9, 8, c.main, -31, -1, 0), sph(1.2, c.red, -32, 8, 0), box(10, 1, 21, c.dark, -2, 7, 0).translateY(-3));
-      g.add(sph(6, c.glass, 6, 1.5, 0, 1.2, 0.9, 0.95), cyl(1.1, 1.1, 5, c.black, 0, 7, 0, 6), decal(f, 7, -4, 0.5, 8.6));
-      for (const z of [-7, 7]) { g.add(box(24, 1.2, 1.2, c.steelD, 0, -9, z), box(1.2, 8, 1.2, c.steelD, -6, -9, z), box(1.2, 8, 1.2, c.steelD, 6, -9, z)); }
-      for (const z of [-6, 6]) g.add(box(12, 2.4, 2.4, c.steel, 8, -3, z), cyl(1.1, 1.1, 5, c.accent, 14.5, -3.2, z, 6).rotateZ(Math.PI / 2));
-      const tr = new THREE.Group(); tr.position.set(-31, 3, 5); tr.add(box(0.6, 9, 1.6, c.black, 0, -4.5, 0), box(0.6, 1.6, 9, c.black, 0, -0.8, 0)); g.add(tr);
-      const rotor = new THREE.Group(); rotor.position.y = 10;
-      rotor.add(box(52, 0.6, 3.4, c.black, 0, 0, 0), box(3.4, 0.6, 52, c.black, 0, 0, 0), cyl(2.4, 2.4, 2, c.steel, 0, -1, 0, 8));
+      // helicóptero de ataque: fuselagem estreita, cabine em tandem, asas curtas com casulos de foguetes e mísseis, canhão sob o nariz
+      g.add(box(20, 6.4, 6, c.main, 1, -3.6, 0), sph(3.4, c.main, 11, -0.4, 0, 1.6, 0.95, 0.9), box(10, 2.2, 5, c.main, -2, 2.8, 0));
+      g.add(box(5, 2.8, 4.2, c.glass, 8.4, 2.4, 0).rotateZ(-0.25), box(5, 3.2, 4.6, c.glass, 3.6, 2.8, 0).rotateZ(-0.15));
+      for (const z of [-3.9, 3.9]) g.add(tube(1.7, 2.0, 9, c.main, -7, 3.4, z, 10), tube(1.2, 1.2, 1, c.black, -8, 3.4, z * 1.25, 8));
+      g.add(box(5, 0.8, 18, c.main, -1, -0.6, 0));
+      for (const z of [-1, 1]) {
+        g.add(tube(1.3, 1.3, 5.5, c.dark, -4, -2.8, z * 6.6, 10), tube(1.25, 1.25, 0.3, c.black, 1.5, -2.8, z * 6.6, 10));
+        for (const dz of [8.8, 10.2]) g.add(tube(0.45, 0.45, 5, c.gear, -3.5, -2.2, z * dz, 8), cone(0.45, 1, c.gear, 1.5, -2.2, z * dz, 8).rotateZ(-Math.PI / 2));
+      }
+      g.add(sph(1.4, c.dark, 10, -4.6, 0), tube(0.3, 0.35, 5, c.gun, 10.5, -5.2, 0, 8));
+      const boom = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 2.6, 22, 10).rotateZ(Math.PI / 2), c.main); boom.position.set(-19, -1, 0); g.add(boom);
+      g.add(box(4, 8, 0.7, c.main, -30, -2, 0).rotateZ(0.25), box(3.4, 0.5, 9, c.main, -26, -1.5, 0), box(1, 1, 12, c.mark, -14, 0.6, 0));
+      for (const z of [-3.6, 3.6]) g.add(limb([5, -6.6, z], [5, -9, z * 1.4], 0.35, c.steelD, 6), roll(1.2, 0.9, c.tire, 5, -9.4, z * 1.4, 10));
+      g.add(roll(0.9, 0.7, c.tire, -28, -6.8, 0, 8), decal(f, 4.5, -1, 3.95, 0, 0, -Math.PI / 2));
+      const tr = new THREE.Group(); tr.position.set(-31, 2.5, 1.2); tr.add(box(0.5, 9, 1.4, c.black, 0, -4.5, 0), box(0.5, 1.4, 9, c.black, 0, -0.7, 0)); g.add(tr);
+      const rotor = new THREE.Group(); rotor.position.y = 7.2;
+      for (let i = 0; i < 4; i++) { const p = new THREE.Group(); p.rotation.y = (i / 4) * Math.PI * 2; p.add(box(27, 0.35, 2, c.black, 13.5, 0, 0)); rotor.add(p); }
+      rotor.add(cyl(1.6, 1.6, 1.6, c.steelD, 0, -1.6, 0, 10), cyl(0.9, 0.9, 3, c.steelD, 0, -3.6, 0, 8));
       g.add(rotor); g.userData.spin = rotor; g.userData.spinSpeed = 28;
       g.userData.h = 22; break;
     }
@@ -686,10 +824,10 @@ function buildUnit(kind: Kind, f: Faction): THREE.Group {
 const edgeMats = new Map<THREE.Material, THREE.LineBasicMaterial>();
 function edgeMat(m: THREE.MeshStandardMaterial): THREE.LineBasicMaterial {
   let e = edgeMats.get(m);
-  if (!e) { e = new THREE.LineBasicMaterial({ color: m.color.clone().multiplyScalar(0.28), transparent: true, opacity: 0.8 }); edgeMats.set(m, e); }
+  if (!e) { e = new THREE.LineBasicMaterial({ color: m.color.clone().multiplyScalar(0.3), transparent: true, opacity: 0.4 }); edgeMats.set(m, e); }
   return e;
 }
-function optimize(root: THREE.Object3D) {
+function optimize(root: THREE.Object3D, edges = true) {
   const groups: THREE.Object3D[] = [];
   root.traverse(o => { if ((o as THREE.Mesh).isMesh) return; groups.push(o); });
   for (const grp of groups) {
@@ -713,7 +851,7 @@ function optimize(root: THREE.Object3D) {
       if (!merged) continue;
       const mesh = new THREE.Mesh(merged, mt); grp.add(mesh);
       const sm = mt as THREE.MeshStandardMaterial;
-      if (sm.isMeshStandardMaterial && !sm.transparent && sm.emissiveIntensity < 0.3) {
+      if (edges && sm.isMeshStandardMaterial && !sm.transparent && sm.emissiveIntensity < 0.3) {
         const ln = new THREE.LineSegments(new THREE.EdgesGeometry(merged, 32), edgeMat(sm));
         ln.raycast = () => { /* contornos não participam da seleção */ };
         grp.add(ln);
@@ -742,7 +880,7 @@ function aoBlob(w: number, d: number, strength: number): THREE.Mesh {
 export function buildModel(kind: Kind, f: Faction, ao = false): THREE.Group {
   const glb = DEFS[kind].building ? null : glbModel(kind, f);
   const g = glb ?? (DEFS[kind].building ? buildStructure(kind, f) : buildUnit(kind, f));
-  if (!glb) optimize(g);
+  if (!glb) optimize(g, DEFS[kind].building || DEFS[kind].category !== 'infantry');
   if (ao && DEFS[kind].armor !== 'air') {
     const bb = new THREE.Box3().setFromObject(g), sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
     const b = aoBlob(sz.x * 1.55 + 6, sz.z * 1.55 + 6, DEFS[kind].building ? 0.62 : 0.5);
