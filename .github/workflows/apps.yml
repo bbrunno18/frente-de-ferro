@@ -13,13 +13,13 @@ jobs:
   android:
     runs-on: ubuntu-latest
     env: { KS: '${{ secrets.ANDROID_KEYSTORE_BASE64 }}' }
-    strategy: { matrix: { flavor: [full, demo] } }
+    strategy: { fail-fast: false, matrix: { flavor: [full, demo] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci
       - run: npx tsc --noEmit
       - run: node scripts/app.mjs ${{ matrix.flavor }} android
@@ -36,14 +36,16 @@ jobs:
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
+          # o Maven Central às vezes responde 429 (excesso de acessos): tenta de novo antes de desistir
+          again() { for i in 1 2 3 4; do "$@" && return 0; echo "tentativa $i falhou; esperando"; sleep $((i * 45)); done; return 1; }
           if [ -f app/release.keystore ]; then
-            ./gradlew bundleRelease assembleRelease \
+            again ./gradlew bundleRelease assembleRelease \
               -Pandroid.injected.signing.store.file=$PWD/app/release.keystore \
               -Pandroid.injected.signing.store.password="$KS_PASS" \
               -Pandroid.injected.signing.key.alias="$KS_ALIAS" \
               -Pandroid.injected.signing.key.password="$KEY_PASS"
           else
-            ./gradlew assembleDebug
+            again ./gradlew assembleDebug
           fi
       - uses: actions/upload-artifact@v4
         with:
@@ -54,7 +56,7 @@ jobs:
 
   ios:
     runs-on: macos-latest
-    strategy: { matrix: { flavor: [full, demo] } }
+    strategy: { fail-fast: false, matrix: { flavor: [full, demo] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
