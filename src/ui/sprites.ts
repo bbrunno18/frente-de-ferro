@@ -309,7 +309,7 @@ export function roadPoints(bases: Pt2[]): Pt2[] {
 
 
 /** trilhas de esteira/pneu: pares de sulcos curvos entre as bases e os campos de cristal */
-function ruts(c: CanvasRenderingContext2D, bases: Pt2[], crystalMax: Uint16Array, mode: 'color' | 'bump', biome: 'grass' | 'desert') {
+export function terrainRuts(c: CanvasRenderingContext2D, bases: Pt2[], crystalMax: Uint16Array, mode: 'color' | 'bump', biome: 'grass' | 'desert') {
   const hash = (x: number, y: number, s = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
   const trips: [Pt2, Pt2][] = [];
   for (const b of bases) {
@@ -357,7 +357,7 @@ export function drawTerrainBump(terrain: Uint8Array, crystalMax: Uint16Array, bi
     c.fillStyle = t === 1 ? 'rgba(235,235,235,0.55)' : 'rgba(30,30,30,0.7)';
     c.beginPath(); c.arc((x + 0.5) * TILE, (y + 0.5) * TILE, TILE * 0.62, 0, 7); c.fill();
   }
-  ruts(c, bases, crystalMax, 'bump', biome);
+  terrainRuts(c, bases, crystalMax, 'bump', biome);
   c.fillStyle = '#808080';
   for (const b of bases) { const g = c.createRadialGradient(b.x, b.y, 60, b.x, b.y, 230); g.addColorStop(0, 'rgba(128,128,128,1)'); g.addColorStop(1, 'rgba(128,128,128,0)'); c.fillStyle = g; c.fillRect(b.x - 240, b.y - 240, 480, 480); }
   return cv;
@@ -433,7 +433,7 @@ export function drawTerrain(terrain: Uint8Array, crystalMax: Uint16Array, biome0
     const g2 = c.createRadialGradient(x, y, r * 0.2, x, y, r); g2.addColorStop(0, 'rgba(18,15,12,0.85)'); g2.addColorStop(0.7, 'rgba(48,40,30,0.6)'); g2.addColorStop(0.92, 'rgba(150,135,110,0.35)'); g2.addColorStop(1, 'rgba(150,135,110,0)');
     c.fillStyle = g2; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
   }
-  ruts(c, bases, crystalMax, 'color', biome);
+  terrainRuts(c, bases, crystalMax, 'color', biome);
   // plataformas de concreto sob as bases e estrada principal
   const pts = roadPoints(bases);
   c.save();

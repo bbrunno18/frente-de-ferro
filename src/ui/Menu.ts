@@ -2,6 +2,7 @@ import { voice } from '../audio/Voice';
 import { DIFFS, FACTIONS, MAPS, TILE, Difficulty, Faction, Kind, MatchOpts, Slot, TEAMS, TEAM_COLORS, ALLIANCE_NAMES, MapSize, Team, setMapSize } from '../config';
 import { generateMap, BASE_CENTERS } from '../systems/MapGen';
 import { drawTerrain } from './sprites';
+import { preloadGround } from '../scenes/groundTex';
 import { Storage } from '../systems/Storage';
 import { sfx } from '../audio/Sfx';
 import { NetSession, NetMsg, MAX_PEERS } from '../systems/Net';
@@ -91,6 +92,7 @@ export class Menu {
         <b>${m.name}</b><small>${locked ? `🔒 ${m.unlockWins} vitória${m.unlockWins > 1 ? 's' : ''}` : m.town ? 'Vilarejo' : ({ grass: 'Campo', desert: 'Deserto', snow: 'Neve', autumn: 'Outono' } as const)[m.biome]}</small></button>`;
     }).join('');
     const map = maps.find(m => m.id === s.mapId) ?? maps[0];
+    preloadGround(map.town ? 'town' : map.biome); // o chão fotográfico já fica pronto antes da partida
     // ---- jogadores / alianças / tamanho do mapa
     const np = Math.max(2, Math.min(4, s.players || 2));
     const al = (i: number) => s.alliances?.[i] ?? i;

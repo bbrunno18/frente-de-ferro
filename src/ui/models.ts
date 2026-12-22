@@ -1,3 +1,7 @@
+import tijolo from '../assets/nature/tijolo.webp?url';
+import zinco from '../assets/nature/zinco.webp?url';
+import tabua from '../assets/nature/tabua.webp?url';
+import { withFow } from '../scenes/FogOfWar';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DEFS, FACTIONS, Faction, Kind, TILE } from '../config';
@@ -182,7 +186,17 @@ function flagTex(f: Faction): THREE.CanvasTexture {
 
 /** Desgaste procedural no shader (sem texturas): lama e poeira nas partes baixas e esteiras, manchas de fuligem,
  *  riscos de metal exposto e rugosidade maior onde há sujeira. Usa a posição no mundo, então funciona em qualquer modelo. */
-export function weather<T extends THREE.MeshStandardMaterial>(m: T, amt = 1, camo?: { a: string; b: string; s: number }): T {
+export type Pattern = 'tijolo' | 'zinco' | 'tabua';
+/** tamanho da foto no mundo (unidades) por padrão de parede */
+const PAT: Record<Pattern, { url: string; size: number }> = { tijolo: { url: tijolo, size: 24 }, zinco: { url: zinco, size: 40 }, tabua: { url: tabua, size: 26 } };
+const patTex = new Map<Pattern, THREE.Texture>();
+const pattern = (p: Pattern) => { let t = patTex.get(p); if (!t) { t = new THREE.TextureLoader().load(PAT[p].url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; patTex.set(p, t); } return t; };
+export function weather<T extends THREE.MeshStandardMaterial>(m: T, amt = 1, camo?: { a: string; b: string; s: number }, pat?: Pattern): T {
+  // projeção pela face: parede usa (lado, altura); telhado usa as ondas descendo a água
+  const patGl = pat ? `
+vec3 pN = abs(normalize(cross(dFdx(vWPos), dFdy(vWPos)))); vec2 pU = pN.y > 0.35 ? (pN.x > pN.z ? vWPos.zx : vWPos.xz) : (pN.x > pN.z ? vWPos.zy : vWPos.xy);
+vec3 pC = texture2D(pTex, pU / ${PAT[pat].size.toFixed(1)}).rgb * 2.0; diffuseColor.rgb *= mix(vec3(1.0), pC * pC, 0.72);
+${pat === 'zinco' ? 'float pW = pU.x * 1.35, pF = 1.0 - smoothstep(0.5, 1.6, fwidth(pW)); diffuseColor.rgb *= 1.0 - 0.32 * pF * (0.5 - 0.5 * sin(pW));' : ''}` : '';
   const v3 = (h: string) => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
   const camoGl = camo ? `
 vec3 cBase = max(diffuse, vec3(0.02));
@@ -191,6 +205,7 @@ float cm2 = smoothstep(0.57, 0.62, wN(vLPos * ${(camo.s * 1.45).toFixed(3)} + ve
 diffuseColor.rgb *= mix(vec3(1.0), ${v3(camo.a)} / cBase, cm1);
 diffuseColor.rgb *= mix(vec3(1.0), ${v3(camo.b)} / cBase, cm2 * (1.0 - cm1));` : '';
   m.onBeforeCompile = sh => {
+    withFow(sh); if (pat) sh.uniforms.pTex = { value: pattern(pat) };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vLPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLPos = transformed;')
@@ -198,28 +213,28 @@ diffuseColor.rgb *= mix(vec3(1.0), ${v3(camo.b)} / cBase, cm2 * (1.0 - cm1));` :
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vWPos;
-varying vec3 vLPos;
+varying vec3 vLPos;${pat ? '\nuniform sampler2D pTex;' : ''}
 float wH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float wN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(wH(i), wH(i + vec3(1,0,0)), f.x), mix(wH(i + vec3(0,1,0)), wH(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(wH(i + vec3(0,0,1)), wH(i + vec3(1,0,1)), f.x), mix(wH(i + vec3(0,1,1)), wH(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>${camoGl}
+      .replace('#include <color_fragment>', `#include <color_fragment>${camoGl}${patGl}
 float wn = wN(vWPos * 0.32) * 0.6 + wN(vWPos * 1.4) * 0.4;
 float wDirt = smoothstep(10.0, 0.5, vWPos.y) * (0.4 + 0.6 * wn) * ${amt.toFixed(2)};
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.29, 0.24, 0.18), wDirt * 0.65);
-diffuseColor.rgb *= 0.78 + 0.34 * wn;
-float wScr = step(0.93, wN(vWPos * vec3(2.6, 0.35, 2.6))) * (1.0 - wDirt);
+diffuseColor.rgb *= ${pat ? '0.78 + 0.34 * wn' : '1.12 + 0.46 * wn'};
+float wScr = step(0.93, wN(vWPos * vec3(2.6, 0.35, 2.6))) * (1.0 - wDirt) * (1.0 - smoothstep(0.12, 0.5, length(fwidth(vWPos))));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.54, 0.5), wScr * 0.45 * ${amt.toFixed(2)});`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + wDirt * 0.3 - wScr * 0.25, 0.0, 1.0);');
   };
-  m.customProgramCacheKey = () => 'weather' + amt + (camo ? camo.a + camo.b + camo.s : '');
+  m.customProgramCacheKey = () => 'weather' + amt + (pat ?? '') + (camo ? camo.a + camo.b + camo.s : '');
   return m;
 }
 
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
-export function mat(color: string | number, o: { metal?: number; rough?: number; emissive?: string | number; ei?: number; opacity?: number; grain?: boolean; camo?: { a: string; b: string; s: number } } = {}): THREE.MeshStandardMaterial {
+export function mat(color: string | number, o: { metal?: number; rough?: number; emissive?: string | number; ei?: number; opacity?: number; grain?: boolean; pat?: Pattern; camo?: { a: string; b: string; s: number } } = {}): THREE.MeshStandardMaterial {
   const useGrain = o.grain ?? (!o.emissive && (o.opacity ?? 1) >= 1);
-  const key = `${color}|${o.metal ?? 0.3}|${o.rough ?? 0.6}|${o.emissive ?? ''}|${o.ei ?? 0}|${o.opacity ?? 1}|${useGrain ? 1 : 0}|${o.camo ? o.camo.a + o.camo.b + o.camo.s : ''}`;
+  const key = `${color}|${o.metal ?? 0.3}|${o.rough ?? 0.6}|${o.emissive ?? ''}|${o.ei ?? 0}|${o.opacity ?? 1}|${useGrain ? 1 : 0}|${o.camo ? o.camo.a + o.camo.b + o.camo.s : ''}|${o.pat ?? ''}`;
   let m = matCache.get(key);
   if (!m) {
     m = new THREE.MeshStandardMaterial({
@@ -232,7 +247,7 @@ export function mat(color: string | number, o: { metal?: number; rough?: number;
       envMapIntensity: 0.55 + (o.metal ?? 0.3) * 0.9,
       polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
     });
-    if (!o.emissive && (o.opacity ?? 1) >= 1) weather(m, 1, o.camo);
+    if (!o.emissive && (o.opacity ?? 1) >= 1) weather(m, 1, o.camo, o.pat);
     matCache.set(key, m);
   }
   return m;
@@ -338,7 +353,9 @@ function palette(f: Faction) {
     skin: mat('#a88a6c', { metal: 0, rough: 0.85 }),
     // materiais de época: madeira, tijolo, zinco corrugado, lona, latão e tambores de combustível
     wood: mat('#5b4631', { metal: 0, rough: 0.92 }),
-    brick: mat('#7a4936', { metal: 0, rough: 0.95 }),
+    brick: mat('#8a4d38', { metal: 0, rough: 0.95, pat: 'tijolo' }),
+    plank: mat('#6e573e', { metal: 0, rough: 0.92, pat: 'tabua' }), // parede de tábua (só prédio: o padrão é preso ao mundo)
+    zinc: mat('#8b8d85', { metal: 0.45, rough: 0.6, pat: 'zinco' }), // telhado ondulado
     tin: mat('#777a72', { metal: 0.6, rough: 0.55 }),
     canvas: mat('#6a6748', { metal: 0, rough: 1 }),
     brass: mat('#9a7a3c', { metal: 0.85, rough: 0.4 }),
@@ -468,7 +485,7 @@ function buildStructure(kind: Kind, f: Faction): THREE.Group {
     fl.position.set(x + 7, 3 + hgt - 5, z); g.add(fl);
   };
   /** telhado de duas águas de zinco corrugado */
-  const roof = (w: number, h: number, d0: number, x: number, y: number, z: number, m = c.tin) => g.add(prism(w, h, d0, m, x, y, z));
+  const roof = (w: number, h: number, d0: number, x: number, y: number, z: number, m = c.zinc) => g.add(prism(w, h, d0, m, x, y, z));
   switch (kind) {
     case 'conyard': {
       // Quartel-General: casarão de tijolo de dois andares, telhado de zinco, varanda, bandeira, rádio e caminhão
@@ -517,7 +534,7 @@ function buildStructure(kind: Kind, f: Faction): THREE.Group {
     }
     case 'barracks': {
       // quartel: alojamento comprido de madeira com telhado de zinco, varal de equipamento e sacos de areia
-      g.add(box(W - 12, 13, D - 24, c.wood, 0, 3, 0)); roof(W - 8, 9, D - 18, 0, 16, 0);
+      g.add(box(W - 12, 13, D - 24, c.plank, 0, 3, 0)); roof(W - 8, 9, D - 18, 0, 16, 0);
       const fz = (D - 24) / 2;
       for (let i = 0; i < 7; i++) g.add(box(0.5, 13, 0.6, c.dark, -(W - 12) / 2 + 4 + i * (W - 20) / 6, 3, fz + 0.4));
       g.add(box(10, 10, 1, c.dark, 0, 3, fz + 0.6));
@@ -541,7 +558,7 @@ function buildStructure(kind: Kind, f: Faction): THREE.Group {
     }
     case 'radar': {
       // estação de radar dos anos 40: abrigo de madeira com antena parabólica de grade sobre torre de aço
-      g.add(box(W - 26, 10, D - 26, c.wood, -6, 3, 0)); roof(W - 22, 6, D - 22, -6, 13, 0);
+      g.add(box(W - 26, 10, D - 26, c.plank, -6, 3, 0)); roof(W - 22, 6, D - 22, -6, 13, 0);
       windows(g, c, 2, 16, 7, (D - 26) / 2 + 0.3, 'z', 4, 3);
       for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(limb([12 + dx * 6, 3, dz * 6], [12, 24, 0], 0.5, c.steelD, 4));
       const spin = new THREE.Group(); spin.position.set(12, 26, 0);
