@@ -38,7 +38,8 @@ export type Fx =
   | { t: 'hit'; x: number; y: number }
   | { t: 'rank'; x: number; y: number; v: number }
   | { t: 'blood'; x: number; y: number; s: number }
-  | { t: 'heal'; x: number; y: number };
+  | { t: 'heal'; x: number; y: number }
+  | { t: 'raid'; x: number; y: number; f: Faction };
 export type SoundId = 'alert' | 'lowpower' | 'ready' | 'wave' | 'rank';
 export interface TeamMsg { team: Team; text: string }
 export interface TeamSound { team: Team; s: SoundId; k?: Kind }
@@ -344,12 +345,12 @@ export class World {
     if (!this.canBuild(team, kind)) return 'Requisito não atendido';
     if (d.category === 'structure' && q.length > 0) return 'Já há uma construção em andamento';
     if (q.length >= 5) return 'Fila cheia';
-    if (d.category === 'air') { const v = this.airSlots(team); if (v.used >= v.max) return `Heliponto lotado (${v.used}/${v.max}) — evolua o Heliponto para abrir mais vagas`; }
+    if (d.category === 'air') { const v = this.airSlots(team); if (v.used >= v.max) return `Aeródromo lotado (${v.used}/${v.max}) — evolua o Aeródromo para abrir mais vagas`; }
     if (t.credits < d.cost) return 'Créditos insuficientes';
     return undefined;
   }
 
-  /** Vagas de aeronave do time: aeronaves vivas + na fila de produção contra a capacidade somada dos Helipontos. */
+  /** Vagas de aeronave do time: aeronaves vivas + na fila de produção contra a capacidade somada dos Aeródromos. */
   airSlots(team: Team): { used: number; max: number } {
     let used = this.teams[team].queues.air.length, max = 0;
     for (const e of this.entities) {
@@ -731,6 +732,7 @@ export class World {
     if (solar) {
       // Bombardeio Aéreo: tapete de bombas que castiga a área por ~3 s
       for (let i = 0; i < 6; i++) this.strikes.push({ t: i * 0.5, x, y, dmg: 90, r: SP_RADIUS * TILE, team, big: true });
+      this.fx.push({ t: 'raid', x, y, f: t.faction }); // só visual: a formação de bombardeiros passando sobre o alvo
       this.tactics.incoming(team, x, y, SP_RADIUS * TILE);
     } else {
       // Barragem de Artilharia: 14 obuses espalhados

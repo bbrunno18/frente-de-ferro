@@ -34,7 +34,7 @@ function drawPreview(cv: HTMLCanvasElement, id: string) {
     for (let i = 0; i < md.terrain.length; i++) {
       const x = ((i % size) + 0.5) * TILE * k, y = (Math.floor(i / size) + 0.5) * TILE * k;
       if (md.terrain[i] === 1) { c.fillStyle = 'rgba(40,40,44,.85)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
-      else if (md.crystalMax[i] > 0) { c.fillStyle = 'rgba(90,220,255,.9)'; c.fillRect(x - 1, y - 1, 2.2, 2.2); }
+      else if (md.crystalMax[i] > 0) { c.fillStyle = 'rgba(214,160,52,.95)'; c.fillRect(x - 1, y - 1, 2.2, 2.2); }
     }
     bases.forEach(b => { c.fillStyle = TEAM_COLORS[b.t].main; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.fillRect(b.x * k - 5, b.y * k - 5, 10, 10); c.strokeRect(b.x * k - 5, b.y * k - 5, 10, 10); });
     const g = c.createRadialGradient(160, 160, 90, 160, 160, 230); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); c.fillStyle = g; c.fillRect(0, 0, 320, 320);

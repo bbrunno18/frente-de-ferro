@@ -373,8 +373,9 @@ export function drawTerrain(terrain: Uint8Array, crystalMax: Uint16Array, biome0
     if (t === 0) {
       const sand = crystalMax[i] > 0;
       if (sand) {
-        c.fillStyle = `rgb(${96 + h * 16},${88 + h * 14},${60 + h * 12})`; c.fillRect(px, py, TILE, TILE);
-        for (let k = 0; k < 7; k++) { c.fillStyle = `rgba(${hash(x, y, k) > 0.5 ? '255,240,200' : '60,50,30'},0.10)`; c.fillRect(px + hash(x, y, k + 9) * 28, py + hash(x, y, k + 19) * 28, 2 + hash(x, y, k) * 3, 2); }
+        // terra encharcada de petróleo: solo escuro com manchas de óleo
+        c.fillStyle = `rgb(${62 + h * 12},${55 + h * 10},${42 + h * 8})`; c.fillRect(px, py, TILE, TILE);
+        for (let k = 0; k < 5; k++) { c.fillStyle = `rgba(14,11,8,${0.25 + hash(x, y, k) * 0.3})`; c.beginPath(); c.ellipse(px + hash(x, y, k + 9) * 28 + 2, py + hash(x, y, k + 19) * 28 + 2, 2 + hash(x, y, k) * 5, 1.5 + hash(x, y, k + 4) * 3, hash(x, y, k + 7) * 3, 0, 7); c.fill(); }
       } else if (biome === 'grass') {
         const lush = hash(Math.floor(x / 2), Math.floor(y / 2), 9);
         c.fillStyle = `rgb(${80 + h * 8 + lush * 16},${94 + h * 8 + lush * 12},${56 + h * 6 + lush * 6})`; c.fillRect(px, py, TILE, TILE);

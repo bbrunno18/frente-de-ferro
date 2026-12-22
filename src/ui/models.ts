@@ -3,9 +3,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { DEFS, FACTIONS, Faction, Kind, TILE } from '../config';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import tank2Url from '../assets/models/tank2.glb?url';
-import tank3Url from '../assets/models/tank3.glb?url';
-import tank4Url from '../assets/models/tank4.glb?url';
 import { Storage } from '../systems/Storage';
 
 // ---------- modelos prontos (GLB) com reserva procedural ----------
@@ -14,11 +11,7 @@ import { Storage } from '../systems/Storage';
  *  len = comprimento final em px do mundo; yaw = giro para a frente apontar para +X. Licenças: src/assets/models/LICENSES.md */
 interface GlbSpec { url: string; len: number; yaw: number }
 // Modelos prontos (GLB) com reserva procedural: se o arquivo falhar, a unidade usa o modelo desenhado em código
-const GLB: Partial<Record<Kind, GlbSpec>> = {
-  artillery: { url: tank2Url, len: 50, yaw: Math.PI },
-  prism: { url: tank3Url, len: 50, yaw: Math.PI },
-  cryo: { url: tank4Url, len: 54, yaw: Math.PI },
-};
+const GLB: Partial<Record<Kind, GlbSpec>> = {}; // os modelos GLB futuristas saíram: tudo é desenhado em código com visual de 1945
 const glbTmpl = new Map<Kind, THREE.Group>();
 let glbOn = true;
 /** o modo gráfico Baixo usa sempre os modelos procedurais (menos vértices no celular) */
@@ -139,27 +132,51 @@ function wear(): THREE.CanvasTexture {
 const emblemCache = new Map<Faction, THREE.CanvasTexture>();
 function emblem(f: Faction): THREE.CanvasTexture {
   const hit = emblemCache.get(f); if (hit) return hit;
-  const P = FACTIONS[f], c = document.createElement('canvas'); c.width = c.height = 128;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
   const x = c.getContext('2d')!; x.translate(64, 64);
-  x.fillStyle = P.accent; x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = 6;
+  const star = (r: number, ri: number) => { x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? ri : r; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); };
   if (f === 'solar') {
-    for (let i = 0; i < 12; i++) { x.save(); x.rotate((i / 12) * 6.2832); x.beginPath(); x.moveTo(-6, -34); x.lineTo(0, -58); x.lineTo(6, -34); x.closePath(); x.stroke(); x.fill(); x.restore(); }
-    x.beginPath(); x.arc(0, 0, 28, 0, 7); x.stroke(); x.fill();
-    x.fillStyle = P.dark; x.beginPath(); x.arc(0, 0, 14, 0, 7); x.fill();
+    // Estados Unidos: estrela branca em círculo azul (insígnia de veículos e aviões aliados)
+    x.fillStyle = '#e9e7dc'; x.beginPath(); x.arc(0, 0, 56, 0, 7); x.fill();
+    x.fillStyle = '#26344f'; x.beginPath(); x.arc(0, 0, 50, 0, 7); x.fill();
+    x.fillStyle = '#e9e7dc'; star(48, 19); x.fill();
+  } else if (f === 'ferro') {
+    // Alemanha: Balkenkreuz (cruz de traves preta com bordas brancas) — sem símbolos proibidos
+    x.fillStyle = '#e6e6e0'; x.fillRect(-54, -18, 108, 36); x.fillRect(-18, -54, 36, 108);
+    x.fillStyle = '#141414'; x.fillRect(-48, -11, 96, 22); x.fillRect(-11, -48, 22, 96);
   } else if (f === 'boreal') {
-    for (let i = 0; i < 6; i++) { x.save(); x.rotate((i / 6) * 6.2832); x.beginPath(); x.moveTo(-5, -8); x.lineTo(-5, -50); x.lineTo(0, -60); x.lineTo(5, -50); x.lineTo(5, -8); x.closePath(); x.stroke(); x.fill(); x.restore(); }
-    x.beginPath(); x.arc(0, 0, 18, 0, 7); x.stroke(); x.fill(); x.fillStyle = P.dark; x.beginPath(); x.arc(0, 0, 8, 0, 7); x.fill();
-  } else if (f === 'viboras') {
-    x.beginPath(); x.moveTo(0, -58); x.lineTo(46, 0); x.lineTo(0, 58); x.lineTo(-46, 0); x.closePath(); x.stroke(); x.fill();
-    x.fillStyle = P.dark; x.beginPath(); x.moveTo(-24, -6); x.quadraticCurveTo(0, -30, 24, -6); x.quadraticCurveTo(0, 8, -24, -6); x.fill();
-    x.fillStyle = P.main; x.fillRect(-3, 6, 6, 30);
+    // União Soviética: estrela vermelha com contorno claro
+    x.fillStyle = '#e8e2cf'; star(60, 25); x.fill();
+    x.fillStyle = '#b3261e'; star(52, 21); x.fill();
   } else {
-    for (let i = 0; i < 8; i++) { x.save(); x.rotate((i / 8) * 6.2832); x.beginPath(); x.rect(-9, -56, 18, 22); x.stroke(); x.fill(); x.restore(); }
-    x.beginPath(); x.arc(0, 0, 40, 0, 7); x.stroke(); x.fill();
-    x.fillStyle = P.dark; x.beginPath(); x.arc(0, 0, 20, 0, 7); x.fill();
-    x.fillStyle = P.accent; x.fillRect(-4, -34, 8, 68); x.fillRect(-34, -4, 68, 8);
+    // Japão: Hinomaru (disco vermelho com borda branca)
+    x.fillStyle = '#ece8dc'; x.beginPath(); x.arc(0, 0, 54, 0, 7); x.fill();
+    x.fillStyle = '#b8241c'; x.beginPath(); x.arc(0, 0, 44, 0, 7); x.fill();
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; emblemCache.set(f, t); return t;
+}
+const flagCache = new Map<Faction, THREE.CanvasTexture>();
+/** bandeira da nação para mastros (Alemanha usa estandarte cinza com Balkenkreuz, sem símbolos proibidos) */
+function flagTex(f: Faction): THREE.CanvasTexture {
+  const hit = flagCache.get(f); if (hit) return hit;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 80;
+  const x = c.getContext('2d')!;
+  if (f === 'solar') {
+    for (let i = 0; i < 13; i++) { x.fillStyle = i % 2 ? '#ece9df' : '#a3282b'; x.fillRect(0, (i * 80) / 13, 128, 80 / 13 + 0.5); }
+    x.fillStyle = '#2a3560'; x.fillRect(0, 0, 54, 43);
+    x.fillStyle = '#ece9df'; for (let r = 0; r < 5; r++) for (let k = 0; k < 6; k++) x.fillRect(4 + k * 8.4 + (r % 2) * 4, 4 + r * 7.6, 2.4, 2.4);
+  } else if (f === 'ferro') {
+    x.fillStyle = '#6a6c62'; x.fillRect(0, 0, 128, 80);
+    x.fillStyle = '#e6e6e0'; x.fillRect(51, 12, 26, 56); x.fillRect(36, 27, 56, 26);
+    x.fillStyle = '#141414'; x.fillRect(56, 16, 16, 48); x.fillRect(40, 32, 48, 16);
+  } else if (f === 'boreal') {
+    x.fillStyle = '#b3261e'; x.fillRect(0, 0, 128, 80);
+    x.fillStyle = '#e8c547'; x.translate(22, 18); x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? 4 : 10; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill();
+  } else {
+    x.fillStyle = '#ece8dc'; x.fillRect(0, 0, 128, 80);
+    x.fillStyle = '#b8241c'; x.beginPath(); x.arc(64, 40, 24, 0, 7); x.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; flagCache.set(f, t); return t;
 }
 
 
@@ -257,18 +274,19 @@ const decal = (f: Faction, size: number, x: number, y: number, z: number, ry = 0
   o.position.set(x, y, z); o.rotation.set(rx, ry, 0); return o;
 };
 
-function padTexture(P: { main: string }): THREE.CanvasTexture {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
+let runwayTex: THREE.CanvasTexture | null = null;
+/** pista de asfalto gasto com faixa central tracejada e números de cabeceira */
+function runwayTexture(): THREE.CanvasTexture {
+  if (runwayTex) return runwayTex;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 192;
   const x = c.getContext('2d')!;
-  x.fillStyle = '#2b323b'; x.fillRect(0, 0, 256, 256);
-  x.strokeStyle = 'rgba(255,255,255,0.08)'; x.lineWidth = 2;
-  for (let i = 1; i < 8; i++) { x.beginPath(); x.moveTo(i * 32, 0); x.lineTo(i * 32, 256); x.moveTo(0, i * 32); x.lineTo(256, i * 32); x.stroke(); }
-  x.strokeStyle = P.main; x.lineWidth = 8; x.beginPath(); x.arc(128, 128, 100, 0, 7); x.stroke();
-  x.strokeStyle = '#f2f5f8'; x.lineWidth = 16; x.lineCap = 'round';
-  x.beginPath(); x.moveTo(98, 78); x.lineTo(98, 178); x.moveTo(158, 78); x.lineTo(158, 178); x.moveTo(98, 128); x.lineTo(158, 128); x.stroke();
-  x.fillStyle = '#ffcc33';
-  for (let i = 0; i < 16; i++) { x.fillRect(i * 16 + 2, 2, 8, 6); x.fillRect(i * 16 + 2, 248, 8, 6); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  x.fillStyle = '#4a4a44'; x.fillRect(0, 0, 256, 192);
+  for (let i = 0; i < 900; i++) { const v = 50 + Math.random() * 40; x.fillStyle = `rgba(${v},${v},${v - 4},0.35)`; x.fillRect(Math.random() * 256, Math.random() * 192, 2 + Math.random() * 3, 1 + Math.random() * 2); }
+  x.fillStyle = 'rgba(30,26,20,0.35)'; for (let i = 0; i < 6; i++) { x.beginPath(); x.ellipse(40 + Math.random() * 176, 60 + Math.random() * 72, 14 + Math.random() * 18, 6, Math.random(), 0, 7); x.fill(); }
+  x.fillStyle = '#d8d4c4'; for (let i = 0; i < 9; i++) x.fillRect(14 + i * 27, 93, 15, 6);
+  for (const y0 of [20, 168]) x.fillRect(8, y0, 240, 3);
+  for (let k = 0; k < 6; k++) { x.fillRect(8 + k * 7, 40, 4, 24); x.fillRect(8 + k * 7, 128, 4, 24); x.fillRect(244 - k * 7, 40, 4, 24); x.fillRect(244 - k * 7, 128, 4, 24); }
+  runwayTex = new THREE.CanvasTexture(c); runwayTex.colorSpace = THREE.SRGBColorSpace; runwayTex.anisotropy = 4; return runwayTex;
 }
 
 export interface ModelInfo { height: number; air: boolean }
@@ -287,22 +305,24 @@ export const PBR = {
   glow: { ei: 1.8 },                                          // faróis, visores e núcleos de energia
 };
 
-/** camuflagem militar por facção: deserto (Vanguarda), verde-oliva (Sindicato), inverno (Guarda Boreal), caqui (Cartel) */
-const CAMO: Record<Faction, { base: string; a: string; b: string; gear: string }> = {
-  solar: { base: '#97875f', a: '#76653f', b: '#b5a57e', gear: '#7a6c4c' },
-  ferro: { base: '#545a38', a: '#383b25', b: '#6d6b46', gear: '#4a4b33' },
-  boreal: { base: '#8a9194', a: '#bfc4c5', b: '#5c6366', gear: '#6b7173' },
-  viboras: { base: '#6e5f42', a: '#4a3e2a', b: '#8c7b55', gear: '#5c5038' },
+/** pintura de 1945 por nação: base, manchas (a, b), equipamento, uniforme e capacete
+ *  EUA verde-oliva liso · Alemanha dunkelgelb com olivgrün e rotbraun · URSS verde 4BO com cal de inverno · Japão cáqui em três tons */
+const CAMO: Record<Faction, { base: string; a: string; b: string; gear: string; uni: string; helm: string }> = {
+  solar: { base: '#4d5132', a: '#42452b', b: '#595c3b', gear: '#8a7d58', uni: '#5e5839', helm: '#4a4d31' },
+  ferro: { base: '#a6935c', a: '#4c5434', b: '#6b4731', gear: '#4f4d3c', uni: '#565a4b', helm: '#4d5145' },
+  boreal: { base: '#4a5533', a: '#58643f', b: '#b9bcb0', gear: '#6f6a4c', uni: '#7a7551', helm: '#4b5534' },
+  viboras: { base: '#867449', a: '#4f5636', b: '#6b4d31', gear: '#7a6a47', uni: '#8a7b51', helm: '#6e6440' },
 };
 const BODY: Record<Faction, string> = { solar: CAMO.solar.base, ferro: CAMO.ferro.base, boreal: CAMO.boreal.base, viboras: CAMO.viboras.base };
 function body(f: Faction, k = 0.1): string { return '#' + new THREE.Color(BODY[f]).lerp(new THREE.Color(mil(FACTIONS[f].main, 0.45)), k).getHexString(); }
+const shade = (h: string, k: number) => '#' + new THREE.Color(h).multiplyScalar(k).getHexString();
 function palette(f: Faction) {
   const P = FACTIONS[f], C = CAMO[f];
   return {
     main: mat(body(f), { metal: PBR.armor.metal, rough: PBR.armor.rough, camo: { a: C.a, b: C.b, s: 0.11 } }), // blindagem pintada com desgaste metálico
     light: mat(mil(P.main, 0.35), { metal: 0.3, rough: 0.7 }),
     dark: mat(new THREE.Color(BODY[f]).multiplyScalar(0.55).getStyle(), { metal: 0.45, rough: 0.7 }),
-    accent: mat(P.accent, { metal: 0.2, rough: 0.35, emissive: P.accent, ei: 0.55 }),
+    accent: mat(P.accent, { metal: 0.1, rough: 0.6 }),
     mark: mat(mil(P.main, 0.25), { metal: 0.1, rough: 0.8 }),
     steel: mat('#5d6064', { metal: 0.8, rough: 0.5 }),
     steelD: mat(PBR.darkSteel.color, { metal: PBR.darkSteel.metal, rough: PBR.darkSteel.rough }), // esteiras, canos, estrutura interna
@@ -310,15 +330,23 @@ function palette(f: Faction) {
     concrete: mat('#7a7a72', { metal: 0.05, rough: 0.95 }),
     sand: mat('#857456', { metal: 0, rough: 1 }),
     hazard: mat('#9c8636', { metal: 0.25, rough: 0.75 }),
-    lit: mat('#ffe9a8', { metal: 0, rough: 0.4, emissive: '#ffc94d', ei: 2.2 }),
-    lamp: mat('#fff1cc', { metal: 0, rough: 0.2, emissive: '#ffd98a', ei: PBR.glow.ei }), // faróis e visores acesos (pegam o bloom)
+    lit: mat('#d9c48a', { metal: 0, rough: 0.4, emissive: '#c99a45', ei: 0.75 }), // janelas com luz de lampião
+    lamp: mat('#e8dcb4', { metal: 0.2, rough: 0.25, emissive: '#d9b46a', ei: 0.5 }), // faróis de blecaute (pouca luz) // faróis e visores acesos (pegam o bloom)
     red: mat('#b8392c', { metal: 0, rough: 0.5, emissive: '#5a120a', ei: 0.5 }),
     glass: mat('#3c4a50', { metal: 0.85, rough: 0.12, emissive: '#0c1a1f', ei: 0.2, opacity: 0.9 }),
-    crystal: mat('#58d6ff', { metal: 0.3, rough: 0.2, emissive: '#2ab8ff', ei: 1.4 }),
+    crystal: mat('#16130f', { metal: 0.3, rough: 0.12 }), // petróleo cru
     skin: mat('#a88a6c', { metal: 0, rough: 0.85 }),
-    solar: mat('#1e3450', { metal: 0.85, rough: 0.28, emissive: '#0a1a33', ei: 0.35, grain: false }),
+    // materiais de época: madeira, tijolo, zinco corrugado, lona, latão e tambores de combustível
+    wood: mat('#5b4631', { metal: 0, rough: 0.92 }),
+    brick: mat('#7a4936', { metal: 0, rough: 0.95 }),
+    tin: mat('#777a72', { metal: 0.6, rough: 0.55 }),
+    canvas: mat('#6a6748', { metal: 0, rough: 1 }),
+    brass: mat('#9a7a3c', { metal: 0.85, rough: 0.4 }),
+    drum: mat('#3e4831', { metal: 0.5, rough: 0.6 }),
+    drumR: mat('#7a3427', { metal: 0.5, rough: 0.6 }),
+    helm: mat(C.helm, { metal: 0.35, rough: 0.7 }),
     // equipamento militar
-    cloth: mat(C.base, { metal: 0, rough: 0.95, camo: { a: C.a, b: C.b, s: 0.42 } }),
+    cloth: mat(C.uni, { metal: 0, rough: 0.95, camo: { a: shade(C.uni, 0.82), b: shade(C.uni, 1.12), s: 0.42 } }),
     gear: mat(C.gear, { metal: 0, rough: 0.92 }),
     boot: mat('#2b2620', { metal: 0.05, rough: 0.85 }),
     gun: mat(PBR.darkSteel.color, { metal: PBR.darkSteel.metal, rough: 0.4 }),
@@ -399,142 +427,152 @@ function buildStructure(kind: Kind, f: Faction): THREE.Group {
     head.add(bar); g.add(head); g.userData.head = head; g.userData.barrel = bar; g.userData.h = 30; return g;
   }
   if (kind === 'turret' || kind === 'aa') {
-    g.add(cyl(13, 15, 6, c.steelD, 0, 0, 0, 12), cyl(10, 11, 3, c.concrete, 0, 6, 0, 12));
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.28 + 0.4; g.add(box(7, 4, 3.5, c.sand, Math.cos(a) * 15.5, 0, Math.sin(a) * 15.5).rotateY(-a + Math.PI / 2)); }
-    const head = new THREE.Group(); head.position.y = 9;
-    head.add(box(18, 8, 16, c.main, 0, 0, 0), sph(5, c.light, -2, 8, 0, 1, 0.8, 1), box(6, 2, 10, c.dark, -8, 8, 0), sph(1.4, c.red, -9, 10.8, 4));
-    const bar = new THREE.Group();
+    // posição de canhão cercada de sacos de areia, com caixas de munição
+    g.add(cyl(14, 15, 1.6, c.concrete, 0, 0, 0, 14));
+    for (let l = 0; l < 2; l++) for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.28 + l * 0.26; if (kind === 'turret' && Math.abs(Math.sin(a)) < 0.35 && Math.cos(a) > 0) continue; g.add(sph(3.2, c.sand, Math.cos(a) * 15, 1.8 + l * 2.6, Math.sin(a) * 15, 1.3, 0.55, 0.9).rotateY(-a + Math.PI / 2)); }
+    for (const z of [-9, 9]) g.add(box(4, 2.6, 3, c.wood, -10, 1.6, z), box(4.2, 0.4, 3.2, c.drum, -10, 4.2, z));
+    const head = new THREE.Group(), bar = new THREE.Group();
     if (kind === 'turret') {
-      bar.position.set(9, 4, 0);
-      bar.add(barrel(2.1, 2.7, 24, c.black), cyl(3.2, 3.2, 4, c.steelD, 14, -2, 0, 8).rotateZ(Math.PI / 2), sph(2.6, c.accent, 25, 0, 0));
-      (bar.children[1] as THREE.Object3D).position.set(15, 0, 0);
+      // canhão antitanque: escudo duplo inclinado, rodas, flechas da carreta abertas para trás
+      head.position.y = 1.6;
+      head.add(box(10, 2.4, 6, c.main, -1, 3, 0));
+      for (const z of [-5.2, 5.2]) head.add(roll(3.6, 1.6, c.tire, 0, 3.6, z, 14), roll(1.4, 1.8, c.steelD, 0, 3.6, z, 8));
+      for (const s of [-1, 1]) head.add(limb([-2, 2.6, s * 1.6], [-16, 0.6, s * 7], 0.75, c.main, 6), box(2.4, 0.8, 1.6, c.steelD, -16.4, 0.2, s * 7.2));
+      for (const s of [-1, 1]) { const sh = box(1.1, 8.5, 7.4, c.main, 4.2, 2.4, s * 3.4); sh.rotation.set(0, s * 0.22, -0.18); head.add(sh); }
+      head.add(box(1.0, 3.2, 3.0, c.main, 4.6, 7.8, 0).rotateZ(-0.18), decal(f, 3.4, 4.8, 6.4, 6.2, Math.PI / 2 - 0.2));
+      bar.position.set(3.5, 6.6, 0);
+      bar.add(tube(0.75, 0.95, 22, c.gun, 0, 0, 0, 10), tube(1.3, 1.3, 2.4, c.steelD, 21, 0, 0, 10), tube(0.6, 0.6, 8, c.steelD, -1, 1.4, 0, 8), box(5, 2.4, 2.6, c.main, -2, -1.2, 0));
+      g.userData.h = 18;
     } else {
-      bar.position.set(8, 3, 0);
-      for (const z of [-5, 5]) { bar.add(box(20, 4, 4, c.steel, 0, 0, z)); const t = cone(2.2, 6, c.accent, 0, 0, 0).rotateZ(-Math.PI / 2); t.position.set(23, 2, z); bar.add(t); }
+      // bateria antiaérea: canhão duplo sobre reparo giratório, assentos dos serventes e carregadores
+      head.position.y = 1.6;
+      head.add(cyl(5.5, 6.5, 2.2, c.main, 0, 0, 0, 14), cyl(1.8, 2.4, 6, c.steelD, 0, 2.2, 0, 10), box(6, 4, 7, c.main, 0, 7, 0));
+      for (const z of [-4.6, 4.6]) head.add(box(2.2, 0.6, 2.2, c.black, -3, 6, z), limb([-3, 2.2, z], [-3, 6, z], 0.35, c.steelD, 4));
+      head.add(box(2, 3, 1.2, c.main, 3, 9, 5.6), decal(f, 3, 0, 9.2, 3.6));
+      bar.position.set(1, 9.2, 0); bar.rotation.z = 0.75;
+      for (const z of [-1.8, 1.8]) bar.add(tube(0.45, 0.55, 18, c.gun, 0, 0, z, 8), tube(0.8, 0.7, 2.2, c.black, 18, 0, z, 8), box(5, 1.4, 1.6, c.steelD, 1, 1.6, z));
+      bar.add(box(7, 2.6, 5.4, c.main, -2, -1.3, 0));
+      g.userData.h = 22;
     }
-    head.add(bar);
-    g.add(head); g.userData.head = head; g.userData.barrel = bar; g.userData.h = 26; return g;
+    head.add(bar); g.add(head); g.userData.head = head; g.userData.barrel = bar; return g;
   }
-  g.add(box(W - 2, 3, D - 2, c.steelD, 0, 0, 0), box(W - 4, 1.2, 3, c.hazard, 0, 3, D / 2 - 4), box(W - 4, 1.2, 3, c.hazard, 0, 3, -D / 2 + 4));
-  // detalhes de base militar: sacos de areia nos cantos da frente, holofote e antena no fundo
+  // base de concreto, sacos de areia nos cantos da frente, poste de luz e antena de rádio
+  g.add(box(W - 2, 3, D - 2, c.concrete, 0, 0, 0), box(W - 4, 0.6, 2, c.dark, 0, 3, D / 2 - 3));
   for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) for (let l = 0; l < 2; l++) g.add(sph(2.5, c.sand, sx * (W / 2 - 3 - i * 4.6) + (l ? sx * 2.3 : 0), 1.6 + l * 2.6, D / 2 + 3, 1.25, 0.6, 1));
-  g.add(cyl(0.7, 0.9, 22, c.steelD, -W / 2 + 3, 0, -D / 2 + 3, 6), box(4, 2.6, 3, c.dark, -W / 2 + 3, 22, -D / 2 + 3), box(0.6, 1.8, 2.4, c.lit, -W / 2 + 5.2, 22.4, -D / 2 + 3));
-  g.add(cyl(0.3, 0.3, 26, c.black, W / 2 - 4, 3, -D / 2 + 4, 4));
+  g.add(cyl(0.6, 0.8, 20, c.wood, -W / 2 + 3, 0, -D / 2 + 3, 6), box(1.6, 0.6, 3.4, c.steelD, -W / 2 + 3, 20, -D / 2 + 3), sph(0.9, c.lit, -W / 2 + 3, 19.8, -D / 2 + 4.4));
+  g.add(cyl(0.25, 0.3, 26, c.black, W / 2 - 4, 3, -D / 2 + 4, 4));
+  /** bandeira da nação num mastro de madeira */
+  const flag = (x: number, z: number, hgt: number) => {
+    g.add(cyl(0.6, 0.8, hgt, c.wood, x, 3, z, 6), sph(0.9, c.brass, x, 3 + hgt, z));
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(13, 8), new THREE.MeshStandardMaterial({ map: flagTex(f), side: THREE.DoubleSide, roughness: 0.9 }));
+    fl.position.set(x + 7, 3 + hgt - 5, z); g.add(fl);
+  };
+  /** telhado de duas águas de zinco corrugado */
+  const roof = (w: number, h: number, d0: number, x: number, y: number, z: number, m = c.tin) => g.add(prism(w, h, d0, m, x, y, z));
   switch (kind) {
     case 'conyard': {
-      g.add(box(W - 14, 18, D - 14, c.steel, 0, 3, 0), box(W - 20, 3, D - 20, c.main, 0, 21, 0));
-      const bw = (W - 14) / 2, bd = (D - 14) / 2;
-      windows(g, c, 5, W - 36, 11, bd + 0.3, 'z');
-      windows(g, c, 5, D - 36, 11, bw + 0.3, 'x');
-      g.add(decal(f, 18, 0, 13, bd + 0.9), decal(f, 18, bw + 0.9, 13, 0, Math.PI / 2));
-
-      g.add(cyl(22, 25, 8, c.steelD, -8, 24, -6, 16), sph(16, c.light, -8, 32, -6, 1, 0.75, 1, true));
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(18, 1.4, 6, 24), c.accent);
-      ring.rotation.x = Math.PI / 2; ring.position.set(-8, 33, -6); g.add(ring);
-
-      // Guindaste articulado estilo C&C Construction Yard
-      const crane = new THREE.Group();
-      crane.position.set(18, 24, 14);
-      crane.add(cyl(6, 7, 10, c.hazard, 0, 0, 0, 10));
-      const arm1 = box(5, 32, 5, c.hazard, 0, 8, 0);
-      arm1.rotation.z = -0.45; arm1.position.set(7, 20, 0);
-      const arm2 = box(4, 26, 4, c.steel, 0, 0, 0);
-      arm2.rotation.z = 0.65; arm2.position.set(22, 26, 0);
-      const claw = new THREE.Group();
-      claw.position.set(30, 17, 0);
-      claw.add(cyl(3.5, 2, 4, c.black, 0, 0, 0, 8));
-      for (const sd of [-1, 1]) {
-        const finger = box(1.4, 7, 2, c.steelD, 0, -4, sd * 2.8);
-        finger.rotation.x = sd * 0.35;
-        claw.add(finger);
-      }
-      crane.add(arm1, arm2, claw);
-      g.add(crane);
-      g.userData.spin = crane; g.userData.spinSpeed = 0.35;
-
-      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        const px = x * (W / 2 - 9), pz = z * (D / 2 - 9);
-        g.add(cyl(5.5, 6.5, 30, c.dark, px, 3, pz, 8), cyl(6, 6, 2.2, c.hazard, px, 14, pz, 8), sph(1.6, c.red, px, 35, pz));
-      }
-      g.userData.h = 56; break;
-    }
-    case 'power': {
-      g.add(box(W - 20, 10, D - 20, c.steel, 0, 3, 0));
-      windows(g, c, 3, W - 40, 6, (D - 20) / 2 + 0.3, 'z', 3.4, 2.4);
-      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        const p = box(22, 1.6, 20, c.solar, x * 15, 0, z * 15); p.position.y = 17; p.rotation.z = -x * 0.38; g.add(p);
-        const fr = box(23, 0.8, 21, c.steelD, x * 15, 0, z * 15); fr.position.y = 16.4; fr.rotation.z = -x * 0.38; g.add(fr);
-        g.add(cyl(1.4, 1.4, 10, c.steelD, x * 15, 8, z * 15, 6));
-      }
-      g.add(cyl(4, 5, 28, c.steel, 0, 3, 0, 10), cyl(5.2, 5.2, 2, c.hazard, 0, 12, 0, 10), new THREE.Mesh(new THREE.OctahedronGeometry(6), c.accent).translateY(36));
-      for (const z of [-1, 1]) g.add(box(8, 8, 6, c.dark, W / 2 - 12, 3, z * 18), box(6, 1.2, 0.8, c.lit, W / 2 - 12, 8, z * 18 + 3.2));
-      g.userData.h = 44; break;
-    }
-    case 'refinery': {
-      g.add(box(52, 20, 38, c.steel, 16, 3, 4), box(54, 3, 40, c.main, 16, 23, 4));
-      windows(g, c, 4, 36, 14, 4 + 19.3, 'z', 4, 3); windows(g, c, 4, 36, 14, 4 - 19.3, 'z', 4, 3);
-      g.add(decal(f, 14, 16, 24.4, 4, 0, -Math.PI / 2));
-      for (const z of [-17, 17]) g.add(cyl(13, 13, 28, c.concrete, -28, 3, z, 18), sph(13, c.steel, -28, 31, z, 1, 0.45, 1, true), cyl(13.3, 13.3, 2.4, c.hazard, -28, 10, z, 18), cyl(13.3, 13.3, 2.4, c.hazard, -28, 22, z, 18));
-      g.add(roll(2, 34, c.steelD, -28, 36, 0, 8), roll(1.4, 24, c.steel, -10, 8, 8, 8));
-      g.add(cyl(3.2, 3.8, 38, c.dark, 34, 23, -10, 10), sph(2, c.red, 34, 62, -10), box(40, 4, 10, c.steelD, -4, 3, -24));
-      for (let i = 0; i < 4; i++) g.add(cone(4 + (i % 2), 11 + (i % 3) * 3, c.crystal, 6 + i * 11, 0, 27, 5));
-      g.userData.h = 44; break;
-    }
-    case 'barracks': {
-      g.add(box(W - 12, 15, D - 22, c.steel, 0, 3, 0), prism(W - 10, 12, D - 14, c.main, 0, 18, 0));
-      const fz = (D - 22) / 2;
-      g.add(box(14, 13, 3, c.black, 0, 3, fz + 0.5), box(18, 1.6, 3.6, c.hazard, 0, 16, fz + 0.5));
-      windows(g, c, 2, 34, 10, fz + 0.3, 'z', 5, 4); windows(g, c, 2, 40, 10, -fz - 0.3, 'z', 5, 4);
-      g.add(decal(f, 12, -(W - 12) / 2 + 12, 13, fz + 0.9));
-      for (let i = 0; i < 4; i++) g.add(cyl(2.6, 2.6, 8, c.sand, -14 + i * 9, 0, fz + 7, 8).rotateZ(Math.PI / 2));
-      g.add(cyl(0.8, 0.8, 34, c.black, W / 2 - 8, 3, -D / 2 + 8, 6), box(11, 6, 0.8, c.main, W / 2 - 3, 29, -D / 2 + 8), sph(1.2, c.red, W / 2 - 8, 37.5, -D / 2 + 8));
-      g.userData.h = 34; break;
-    }
-    case 'factory': {
-      g.add(box(W - 10, 22, D - 14, c.steel, 0, 3, 0));
-      for (let i = 0; i < 3; i++) g.add(prism(24, 8, D - 14, c.dark, -28 + i * 28, 25, 0), box(22, 0.8, D - 18, c.glass, -28 + i * 28, 28.6, 0));
-      g.add(box(3, 17, D - 28, c.black, W / 2 - 4, 3, 0), box(3, 4, D - 22, c.main, W / 2 - 4, 20, 0));
-      for (let i = 0; i < 4; i++) g.add(box(1, 17, 1, c.steelD, W / 2 - 2, 3, -(D - 28) / 2 + i * (D - 28) / 3));
-      for (const z of [-14, 14]) g.add(cyl(3, 3.6, 24, c.steelD, -W / 2 + 12, 25, z, 8), cyl(3.4, 3.4, 2, c.hazard, -W / 2 + 12, 40, z, 8), sph(2, c.red, -W / 2 + 12, 51, z));
-      windows(g, c, 4, W - 40, 14, (D - 14) / 2 + 0.3, 'z', 6, 3); windows(g, c, 4, W - 40, 14, -(D - 14) / 2 - 0.3, 'z', 6, 3);
-      g.add(decal(f, 13, 0, 24.6, 0, 0, -Math.PI / 2).translateX(-W / 2 + 22));
-      g.add(box(2, 2, D - 20, c.accent, W / 2 - 3, 24, 0));
-      const arm = box(30, 2, 2, c.hazard, -2, 0, 0); arm.position.set(-14, 48, D / 2 - 10); g.add(arm, box(2, 14, 2, c.hazard, -28, 36, D / 2 - 10));
-      g.userData.h = 52; break;
-    }
-    case 'radar': {
-      g.add(box(W - 22, 10, D - 22, c.steel, 0, 3, 0), cyl(4, 5, 16, c.steelD, 0, 13, 0, 8), cyl(7, 8, 2, c.hazard, 0, 12, 0, 12));
-      windows(g, c, 2, 18, 7, (D - 22) / 2 + 0.3, 'z', 4, 3);
-      const spin = new THREE.Group(); spin.position.y = 31;
-      const dish = sph(17, c.light, 0, 0, 0, 1, 0.5, 1, true); dish.rotation.z = -0.9; spin.add(dish);
-      const rod = cyl(0.9, 0.9, 18, c.black, 6, 0, 0, 6); rod.rotation.z = -0.9; rod.position.set(7, 8, 0); spin.add(rod, sph(2.4, c.red, 12, 16, 0));
-      g.add(spin); g.userData.spin = spin; g.userData.spinSpeed = 1.3;
-      g.add(cyl(0.5, 0.5, 20, c.black, -W / 2 + 14, 3, D / 2 - 14, 5), sph(1.2, c.red, -W / 2 + 14, 24, D / 2 - 14));
+      // Quartel-General: casarão de tijolo de dois andares, telhado de zinco, varanda, bandeira, rádio e caminhão
+      g.add(box(W - 22, 22, D - 30, c.brick, -4, 3, -2), box(W - 20, 1.4, D - 28, c.concrete, -4, 14, -2));
+      roof(W - 18, 12, D - 26, -4, 25, -2);
+      const bz = (D - 30) / 2 - 2, bx = (W - 22) / 2;
+      windows(g, c, 5, W - 44, 7, bz + 0.3, 'z', 4, 5); windows(g, c, 5, W - 44, 17, bz + 0.3, 'z', 4, 5);
+      windows(g, c, 3, D - 50, 12, bx - 4 + 0.3, 'x', 4, 5);
+      g.add(box(12, 9, 1.2, c.wood, -4, 3, bz + 0.6), box(W - 30, 1, 8, c.wood, -4, 12, bz + 4));
+      for (let i = 0; i < 4; i++) g.add(cyl(0.6, 0.6, 9, c.wood, -4 - (W - 34) / 2 + i * (W - 34) / 3, 3, bz + 7.5, 6));
+      g.add(decal(f, 12, -4, 14.5, bz + 0.9));
+      flag(W / 2 - 14, -D / 2 + 12, 34);
+      // torre de rádio treliçada
+      for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) g.add(limb([-W / 2 + 14 + dx * 2, 3, D / 2 - 14 + dz * 2], [-W / 2 + 14, 52, D / 2 - 14], 0.35, c.steelD, 4));
+      g.add(limb([-W / 2 + 8, 26, D / 2 - 14], [-W / 2 + 20, 26, D / 2 - 14], 0.3, c.steelD, 4), sph(1, c.red, -W / 2 + 14, 52.5, D / 2 - 14));
+      // caminhão de suprimentos com lona
+      const tk = new THREE.Group(); tk.position.set(W / 2 - 18, 3, D / 2 - 12);
+      tk.add(box(22, 3, 9, c.dark, 0, 1.5, 0), box(6, 6, 9, c.main, 7, 3, 0), box(14, 8, 9.4, c.canvas, -4, 4.5, 0));
+      for (const x of [-7, 7]) for (const z of [-4.6, 4.6]) tk.add(roll(2.4, 2, c.tire, x, 2.4, z, 12));
+      g.add(tk);
       g.userData.h = 50; break;
     }
+    case 'power': {
+      // gerador a diesel: casa de máquinas de tijolo, duas chaminés, transformador e tanques de óleo
+      g.add(box(W - 26, 16, D - 26, c.brick, -4, 3, 0)); roof(W - 22, 8, D - 22, -4, 19, 0);
+      windows(g, c, 3, W - 46, 9, (D - 26) / 2 + 0.3, 'z', 3.6, 4);
+      for (const z of [-8, 8]) g.add(cyl(3, 3.6, 30, c.brick, W / 2 - 16, 3, z, 10), cyl(3.4, 3.4, 1.6, c.black, W / 2 - 16, 33, z, 10));
+      g.add(box(10, 9, 8, c.steelD, -W / 2 + 12, 3, D / 2 - 12));
+      for (let i = 0; i < 3; i++) g.add(cyl(0.7, 0.7, 4, c.brass, -W / 2 + 9 + i * 3, 12, D / 2 - 12, 6));
+      for (const z of [-1, 1]) g.add(roll(4, 12, c.dark, -W / 2 + 12, 7, -D / 2 + 14 + z * 9, 14).rotateY(Math.PI / 2));
+      g.add(decal(f, 9, -4, 12, (D - 26) / 2 + 0.6));
+      g.userData.h = 38; break;
+    }
+    case 'refinery': {
+      // refinaria: galpão de tijolo, torre de destilação, tanques de armazenamento, tocha e barris de petróleo
+      g.add(box(46, 16, 34, c.brick, 18, 3, 4)); roof(48, 9, 36, 18, 19, 4);
+      windows(g, c, 4, 32, 9, 4 + 17.3, 'z', 4, 4); windows(g, c, 4, 32, 9, 4 - 17.3, 'z', 4, 4);
+      for (const z of [-17, 17]) g.add(cyl(13, 13, 22, c.tin, -28, 3, z, 18), cyl(13.4, 13.4, 1.4, c.dark, -28, 25, z, 18), cyl(13.3, 13.3, 1.2, c.dark, -28, 12, z, 18));
+      g.add(cyl(4, 4.4, 44, c.steelD, 0, 3, -20, 12));
+      for (let k = 0; k < 5; k++) g.add(cyl(4.8, 4.8, 1, c.dark, 0, 10 + k * 8, -20, 12));
+      g.add(limb([0, 45, -20], [-28, 25, -17], 0.9, c.steelD, 6), roll(1.6, 34, c.steelD, -28, 28, 0, 8));
+      g.add(cyl(1.2, 1.6, 40, c.dark, 36, 3, -12, 8), sph(1.6, c.lamp, 36, 44, -12));
+      for (let i = 0; i < 8; i++) g.add(cyl(2.4, 2.4, 6, i % 3 ? c.drum : c.drumR, 4 + (i % 4) * 5.4, 3 + Math.floor(i / 4) * 6, 28, 10));
+      g.add(decal(f, 12, 18, 12, 4 + 17.6));
+      g.userData.h = 48; break;
+    }
+    case 'barracks': {
+      // quartel: alojamento comprido de madeira com telhado de zinco, varal de equipamento e sacos de areia
+      g.add(box(W - 12, 13, D - 24, c.wood, 0, 3, 0)); roof(W - 8, 9, D - 18, 0, 16, 0);
+      const fz = (D - 24) / 2;
+      for (let i = 0; i < 7; i++) g.add(box(0.5, 13, 0.6, c.dark, -(W - 12) / 2 + 4 + i * (W - 20) / 6, 3, fz + 0.4));
+      g.add(box(10, 10, 1, c.dark, 0, 3, fz + 0.6));
+      windows(g, c, 4, W - 32, 8, fz + 0.3, 'z', 4, 3.6); windows(g, c, 4, W - 32, 8, -fz - 0.3, 'z', 4, 3.6);
+      g.add(decal(f, 10, -(W - 12) / 2 + 10, 10, fz + 0.9));
+      for (let i = 0; i < 4; i++) g.add(cyl(2.6, 2.6, 8, c.sand, -14 + i * 9, 0, fz + 7, 8).rotateZ(Math.PI / 2));
+      flag(W / 2 - 8, -D / 2 + 8, 30);
+      g.userData.h = 32; break;
+    }
+    case 'factory': {
+      // fábrica de blindados: galpão industrial de tijolo com telhado em dente de serra, portão de aço e chaminés
+      g.add(box(W - 10, 20, D - 14, c.brick, 0, 3, 0));
+      for (let i = 0; i < 3; i++) g.add(prism(24, 9, D - 14, c.tin, -28 + i * 28, 23, 0), box(22, 0.8, D - 18, c.glass, -28 + i * 28, 27, 0));
+      g.add(box(3, 16, D - 28, c.steelD, W / 2 - 4, 3, 0));
+      for (let i = 0; i < 6; i++) g.add(box(3.2, 0.6, D - 28, c.black, W / 2 - 4, 4 + i * 2.6, 0));
+      for (const z of [-14, 14]) g.add(cyl(3.2, 4, 34, c.brick, -W / 2 + 12, 3, z, 10), cyl(3.6, 3.6, 1.6, c.black, -W / 2 + 12, 37, z, 10));
+      windows(g, c, 5, W - 40, 12, (D - 14) / 2 + 0.3, 'z', 5, 5); windows(g, c, 5, W - 40, 12, -(D - 14) / 2 - 0.3, 'z', 5, 5);
+      g.add(decal(f, 12, 0, 14, (D - 14) / 2 + 0.6));
+      const arm = box(30, 2, 2, c.steelD, -2, 0, 0); arm.position.set(-14, 40, D / 2 - 10); g.add(arm, box(2, 12, 2, c.steelD, -28, 30, D / 2 - 10));
+      g.userData.h = 48; break;
+    }
+    case 'radar': {
+      // estação de radar dos anos 40: abrigo de madeira com antena parabólica de grade sobre torre de aço
+      g.add(box(W - 26, 10, D - 26, c.wood, -6, 3, 0)); roof(W - 22, 6, D - 22, -6, 13, 0);
+      windows(g, c, 2, 16, 7, (D - 26) / 2 + 0.3, 'z', 4, 3);
+      for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(limb([12 + dx * 6, 3, dz * 6], [12, 24, 0], 0.5, c.steelD, 4));
+      const spin = new THREE.Group(); spin.position.set(12, 26, 0);
+      spin.add(cyl(2, 2.4, 3, c.steelD, 0, -2, 0, 8));
+      const dish = sph(15, c.steel, 0, 6, 0, 1, 0.42, 1, true); dish.rotation.z = -1.15; spin.add(dish);
+      spin.add(limb([0, 6, 0], [10, 10, 0], 0.4, c.black, 4));
+      g.add(spin); g.userData.spin = spin; g.userData.spinSpeed = 0.9;
+      g.add(cyl(0.3, 0.3, 22, c.black, -W / 2 + 12, 3, D / 2 - 12, 4));
+      g.userData.h = 44; break;
+    }
     case 'lab': {
-      g.add(cyl(26, 29, 8, c.concrete, 0, 3, 0, 8), box(W - 14, 14, D - 14, c.steel, 0, 11, 0));
-      windows(g, c, 4, W - 32, 16, (D - 14) / 2 + 0.3, 'z', 4, 3.2);
-      windows(g, c, 4, D - 32, 16, (W - 14) / 2 + 0.3, 'x', 4, 3.2);
-
-      g.add(cyl(15, 18, 12, c.main, 0, 25, 0, 12));
-      g.add(cyl(11, 11, 14, c.crystal, 0, 37, 0, 12));
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2 + 0.4;
-        g.add(box(3, 18, 3, c.steelD, Math.cos(a) * 12, 35, Math.sin(a) * 12));
-      }
-      g.add(sph(11, c.light, 0, 51, 0, 1, 0.7, 1, true));
-      g.add(cyl(0.8, 1.2, 18, c.black, 0, 58, 0, 6), sph(2.2, c.accent, 0, 77, 0));
-      g.add(decal(f, 12, 0, 17, -(D - 14) / 2 - 0.9, Math.PI));
-      g.userData.h = 58; break;
+      // centro de pesquisa: prédio de tijolo com oficina, caixa-d'água sobre torre e antenas
+      g.add(box(W - 16, 18, D - 22, c.brick, -2, 3, -2)); roof(W - 12, 8, D - 18, -2, 21, -2);
+      windows(g, c, 5, W - 36, 10, (D - 22) / 2 - 2 + 0.3, 'z', 4, 5);
+      windows(g, c, 3, D - 40, 10, (W - 16) / 2 - 2 + 0.3, 'x', 4, 5);
+      for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(cyl(0.6, 0.6, 26, c.steelD, -W / 2 + 14 + dx * 5, 3, D / 2 - 12 + dz * 5, 6));
+      g.add(cyl(7, 7, 10, c.wood, -W / 2 + 14, 29, D / 2 - 12, 14), cone(7.6, 5, c.tin, -W / 2 + 14, 39, D / 2 - 12, 14));
+      g.add(cyl(0.3, 0.3, 30, c.black, W / 2 - 10, 21, -D / 2 + 12, 4), decal(f, 11, -2, 14, (D - 22) / 2 - 2 + 0.6));
+      g.userData.h = 46; break;
     }
     case 'helipad': {
-      g.add(box(W - 8, 2, D - 8, c.concrete, 0, 3, 0));
-      const top = new THREE.Mesh(new THREE.PlaneGeometry(W - 12, D - 12), new THREE.MeshStandardMaterial({ map: padTexture(c.P), roughness: 0.8 }));
-      top.rotation.x = -Math.PI / 2; top.position.y = 5.2; g.add(top);
-      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(cyl(1.4, 1.4, 5, c.accent, x * (W / 2 - 6), 3, z * (D / 2 - 6), 6));
-      g.add(cyl(0.6, 0.6, 18, c.black, W / 2 - 4, 3, 0, 5), sph(1.4, c.red, W / 2 - 4, 21.5, 0));
-      g.userData.h = 12; break;
+      // aeródromo: pista de asfalto com faixas, hangar semicircular de zinco, biruta e barris de combustível
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(W - 8, D - 14), new THREE.MeshStandardMaterial({ map: runwayTexture(), roughness: 0.9 }));
+      top.rotation.x = -Math.PI / 2; top.position.set(0, 3.3, 3); g.add(top);
+      const hang = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 30, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), c.tin);
+      hang.position.set(-W / 2 + 20, 3, -D / 2 + 13); g.add(hang, box(1, 10, 20, c.dark, -W / 2 + 35.2, 3, -D / 2 + 13));
+      g.add(cyl(0.4, 0.5, 16, c.steel, W / 2 - 6, 3, -D / 2 + 6, 6));
+      const sock = new THREE.Mesh(new THREE.ConeGeometry(1.6, 7, 8, 1, true).rotateZ(Math.PI / 2), mat('#d9772f', { rough: 0.9 }));
+      sock.position.set(W / 2 - 2.5, 18, -D / 2 + 6); g.add(sock);
+      for (let i = 0; i < 6; i++) g.add(cyl(2.2, 2.2, 5.4, i % 2 ? c.drum : c.drumR, W / 2 - 8 - (i % 3) * 4.8, 3, D / 2 - 8 - Math.floor(i / 3) * 4.8, 10));
+      g.userData.h = 24; break;
     }
     default: break;
   }
@@ -572,6 +610,14 @@ function buildUnit(kind: Kind, f: Faction): THREE.Group {
     g.add(roll(r, w, c.tire, x, y, z, 16), roll(r * 0.5, w + 0.3, c.steelD, x, y, z, 10), roll(r * 0.2, w + 0.6, c.black, x, y, z, 6));
   };
   const lampF = (x: number, y: number, z: number) => g.add(sph(0.9, c.lamp, x, y, z, 0.6, 1, 1));
+  /** hélice de n pás girando no eixo X, com disco translúcido de borrão de movimento */
+  const props: THREE.Object3D[] = [];
+  const prop = (x: number, y: number, z: number, r: number, n = 3) => {
+    const p = new THREE.Group(); p.position.set(x, y, z);
+    for (let i = 0; i < n; i++) { const b = new THREE.Group(); b.rotation.x = (i / n) * 6.2832; b.add(box(0.5, r, 1.3, c.black, 0, 0, 0)); p.add(b); }
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 20).rotateY(Math.PI / 2), propMat()); p.add(disc);
+    g.add(p); props.push(p);
+  };
   switch (kind) {
     case 'rifle': case 'rocket': case 'sniper': case 'engineer': case 'flamer': case 'commando': {
       const cl = c.cloth, vest = kind === 'commando' ? c.black : c.gear, glove = kind === 'commando' ? c.black : c.boot;
@@ -590,12 +636,16 @@ function buildUnit(kind: Kind, f: Faction): THREE.Group {
       g.add(box(1.1, 1.2, 1.4, c.mark, 0.1, 12.0, -3.25));                         // insígnia da facção no ombro
       // cabeça e capacete (ou boina/touca)
       g.add(cyl(0.85, 0.95, 1.2, c.skin, 0.2, 13.5, 0, 8), sph(1.7, kind === 'commando' ? c.black : c.skin, 0.35, 15.6, 0, 1.05, 1.12, 0.95));
-      if (kind === 'commando') g.add(cyl(2.0, 2.0, 0.7, c.black, 0.1, 16.6, 0, 12), sph(1.9, c.black, -0.3, 17.2, 0, 1.1, 0.45, 1.05, true), box(0.4, 0.5, 2.6, c.glass, 2.05, 15.9, 0));
+      if (kind === 'commando') g.add(cyl(2.0, 2.0, 0.7, c.black, 0.1, 16.6, 0, 12), sph(1.9, c.black, -0.3, 17.2, 0, 1.1, 0.45, 1.05, true)); // gorro de lã
       else if (kind === 'sniper') g.add(cyl(3.6, 3.6, 0.35, cl, 0.1, 16.5, 0, 14), sph(2.0, cl, 0.1, 16.7, 0, 1, 0.75, 1, true));
       else {
-        g.add(sph(2.25, cl, 0.15, 16.0, 0, 1.06, 0.86, 1.06, true), cyl(2.4, 2.4, 0.45, cl, 0.15, 15.75, 0, 14));
-        if (kind === 'engineer') g.add(cyl(2.42, 2.42, 0.5, c.hazard, 0.15, 16.4, 0, 14));
-        g.add(box(0.9, 0.7, 2.6, c.black, 2.1, 17.2, 0).rotateZ(-0.3));             // óculos de proteção no capacete
+        // capacete de cada nação: M1 (EUA), Stahlhelm (Alemanha), SSh-40 (URSS), Tipo 90 com cortina de nuca (Japão)
+        const H = c.helm;
+        if (f === 'ferro') g.add(sph(2.15, H, 0.1, 16.1, 0, 1.05, 0.95, 1.05, true), cyl(2.3, 2.75, 1.2, H, 0.0, 15.0, 0, 14));
+        else if (f === 'viboras') g.add(sph(2.15, H, 0.15, 16.0, 0, 1, 0.85, 1, true), cyl(2.3, 2.3, 0.3, H, 0.15, 15.8, 0, 14), box(0.3, 2.4, 3.8, cl, -2.1, 13.4, 0), box(2.2, 2.2, 0.3, cl, -1.0, 13.6, 2.0), box(2.2, 2.2, 0.3, cl, -1.0, 13.6, -2.0));
+        else if (f === 'boreal') g.add(sph(2.25, H, 0.15, 16.0, 0, 1.05, 0.92, 1.05, true), cyl(2.45, 2.55, 0.4, H, 0.15, 15.7, 0, 14));
+        else g.add(sph(2.3, H, 0.15, 16.0, 0, 1.05, 0.9, 1.05, true), cyl(2.6, 2.6, 0.35, H, 0.15, 15.75, 0, 14));
+        if (kind === 'engineer') g.add(box(0.5, 0.9, 0.5, c.hazard, 2.3, 16.2, 0));
       }
       // mochila / rádio / tanques
       if (kind === 'flamer') {
@@ -635,197 +685,215 @@ function buildUnit(kind: Kind, f: Faction): THREE.Group {
       g.userData.h = 20; break;
     }
     case 'apc': {
-      // blindado de transporte 8x8 sobre rodas (desarmado): casco em cunha, escotilhas, periscópios, porta traseira
-      for (const x of [-14, -5, 5, 14]) for (const z of [-10.2, 10.2]) wheel(x, 4.2, z, 4.2, 3.4);
-      g.add(box(38, 5.5, 17.5, c.dark, 0, 3.2, 0), box(36, 6, 21, c.main, -1, 8.4, 0), box(30, 3.0, 19, c.main, -3, 14.4, 0));
-      g.add(box(9, 1.6, 20.5, c.main, 17.8, 8.2, 0).rotateZ(-0.6), box(6, 1.4, 18, c.main, 13.5, 13.4, 0).rotateZ(-0.35));
-      for (const z of [-8.5, 8.5]) g.add(box(30, 1.2, 1.2, c.dark, -1, 14.3, z));
-      g.add(box(3.4, 1.0, 4.0, c.glass, 12.2, 15.4, -4.5), cyl(2.2, 2.2, 0.8, c.dark, 4, 17.4, -4.5, 10), cyl(2.6, 2.6, 0.8, c.dark, -4, 17.4, 3.5, 10));
-      for (const z of [-6, 0, 6]) g.add(box(1.0, 1.0, 1.6, c.glass, 1, 17.4, z));
-      g.add(box(1.2, 8.5, 9, c.dark, -19.3, 7, 0), box(1.4, 1.4, 3, c.steel, -20, 9, 3));
-      for (const z of [-11, 11]) g.add(box(10, 3.4, 1.6, c.gear, -6, 10.5, z), box(4, 3.8, 1.6, c.main, 7, 10.2, z));
-      lampF(19.5, 9.2, -7.5); lampF(19.5, 9.2, 7.5);
-      g.add(limb([-14, 17, 8], [-15.5, 31, 8.8], 0.15, c.black, 4), box(14, 0.5, 1.2, c.mark, -3, 17.4, -8.5), decal(f, 6, -9, 17.6, 0, 0, -Math.PI / 2));
-      g.userData.h = 24; break;
+      // meia-lagarta: rodas dianteiras, esteiras atrás, compartimento aberto com bancos e metralhadora com escudo
+      for (const z of [-8.2, 8.2]) wheel(13, 4.0, z, 4.0, 2.8);
+      for (const z of [-7.2, 7.2]) {
+        g.add(box(21, 5.4, 4.2, c.black, -6.5, 0.8, z), box(22, 1.0, 4.2, c.black, -6.5, 6.0, z));
+        for (let i = 0; i < 4; i++) g.add(roll(2.6, 3.8, c.steelD, -15 + i * 5.6, 3.4, z, 12));
+        g.add(roll(2.8, 4.0, c.steel, 3.4, 4.2, z, 10));
+      }
+      g.add(box(10, 6, 11.5, c.main, 12, 4.6, 0), box(0.6, 5.2, 8.6, c.dark, 17.2, 4.8, 0));
+      for (let i = 0; i < 5; i++) g.add(box(0.7, 4.4, 0.4, c.black, 17.5, 5.2, -3.4 + i * 1.7));
+      for (const z of [-1, 1]) g.add(box(9, 0.6, 3.4, c.main, 12.5, 8.4, z * 7.4), box(3, 0.6, 3.4, c.main, 15.4, 7.0, z * 7.4).rotateZ(-0.5));
+      g.add(box(26, 3, 15, c.main, -5, 3.4, 0), box(24.4, 0.6, 13.4, c.dark, -5, 6.2, 0));
+      for (const z of [-7.3, 7.3]) g.add(box(26, 6.6, 0.8, c.main, -5, 6.2, z));
+      g.add(box(0.8, 6.6, 15, c.main, -17.6, 6.2, 0), box(1.0, 7.4, 15, c.main, 7.8, 5.6, 0).rotateZ(0.2));
+      for (const z of [-3, 3]) g.add(box(0.3, 0.7, 3, c.black, 8.6, 11.0, z));
+      for (const z of [-5, 5]) g.add(box(18, 1.6, 2.4, c.gear, -7, 6.8, z));
+      g.add(box(2, 2.2, 1.6, c.drum, -15, 6.8, -5.6), box(3, 2, 2.4, c.canvas, -12, 12.4, 6));
+      g.add(limb([4.6, 6.8, 0], [4.6, 13.2, 0], 0.3, c.steelD, 6), box(0.5, 3.2, 4.4, c.main, 6.6, 12.4, 0), box(4.2, 1.1, 1.1, c.gun, 4.6, 13.8, 0), tube(0.25, 0.3, 5, c.gun, 6.6, 14.3, 0, 8));
+      lampF(17.4, 8.8, -4.6); lampF(17.4, 8.8, 4.6);
+      g.add(decal(f, 5, -5, 9.0, 7.75), decal(f, 5, -5, 9.0, -7.75, Math.PI), limb([-16, 12.8, 6], [-17, 26, 6.6], 0.12, c.black, 4));
+      g.userData.h = 18; break;
     }
     case 'cryo': {
-      tracks(40, 28); g.add(box(38, 10, 25, c.main, 0, 5, 0), box(34, 2, 21, c.dark, -1, 15, 0), box(8, 3, 29, c.glass, 16, 6, 0));
-      const t = new THREE.Group(); t.position.y = 17;
-      t.add(box(20, 9, 17, c.light, -2, 0, 0), sph(5.5, c.glass, -3, 12, 0), sph(2, c.accent, -3, 18, 0), box(6, 2, 18, c.dark, -10, 3, 0));
-      t.add(decal(f, 7, 2, 9.1, 0, 0, -Math.PI / 2));
-      const bar = new THREE.Group(); bar.position.set(8, 5, 0);
-      for (const z of [-3, 3]) bar.add(barrel(1.6, 2.2, 18, c.steel).translateZ(z));
-      bar.add(sph(3, c.crystal, 18, 0, 0));
-      t.add(bar); g.add(t); g.userData.barrel = bar; g.userData.h = 30; break;
+      // caça-tanques de casamata fixa (canhão de 100 mm no casco, sem torre giratória)
+      tracks(40, 24, false);
+      g.add(box(36, 7, 18, c.main, 0, 3.2, 0), box(34, 3.6, 24, c.main, -1, 9.2, 0), roll(3.4, 17, c.main, 17.2, 5.4, 0, 12));
+      g.add(box(17, 6.8, 20, c.main, 4, 12.6, 0), box(9.6, 1.5, 20, c.main, 13.6, 12.2, 0).rotateZ(-0.95));
+      g.add(box(14, 0.5, 16, c.dark, -10, 12.8, 0), cyl(2.3, 2.5, 2.2, c.main, 0, 19.4, -5.4, 12), cyl(2.4, 2.4, 0.4, c.dark, 0, 21.6, -5.4, 12));
+      for (const z of [-6, 6]) g.add(roll(2.4, 8, c.drum, -15.6, 14.6, z, 12).rotateY(Math.PI / 2));
+      for (const z of [-11.4, 11.4]) g.add(box(10, 1.2, 1.2, c.black, -2, 12.4, z), box(3.4, 2.4, 0.9, c.gear, -10, 13, z * 1.04));
+      g.add(decal(f, 5.4, 3, 15.8, 10.05), decal(f, 5.4, 3, 15.8, -10.05, Math.PI));
+      lampF(18.2, 9.6, -8); g.add(limb([-6, 19, 6], [-7.4, 32, 6.6], 0.12, c.black, 4));
+      const bar = new THREE.Group(); bar.position.set(14.4, 14.4, 0);
+      bar.add(sph(3.2, c.main, 0, 0, 0, 1, 1, 1.15), tube(0.95, 1.2, 26, c.main, 0, 0, 0, 12), tube(1.25, 1.25, 1.4, c.dark, 25.4, 0, 0, 12));
+      g.add(bar); g.userData.barrel = bar; g.userData.h = 26; break;
     }
     case 'artillery': {
-      tracks(42, 26); g.add(box(40, 9, 24, c.main, 0, 5, 0), box(16, 5, 24, c.dark, -12, 14, 0), box(8, 1.4, 26, c.hazard, 14, 5, 0));
-      for (const z of [-1, 1]) g.add(box(8, 3, 3, c.steelD, -22, 4, z * 11), cyl(1.6, 1.6, 7, c.steelD, -24, 2, z * 11, 6));
-      const t = new THREE.Group(); t.position.set(-2, 14, 0);
-      t.add(box(20, 9, 17, c.light, 0, 0, 0), box(10, 1.6, 12, c.dark, -2, 9, 0), sph(2.2, c.red, -6, 11.5, 5));
-      const bar = new THREE.Group(); bar.position.set(8, 11, 0); bar.rotation.z = 0.3;
-      bar.add(barrel(2.8, 3.4, 36, c.steelD), cyl(4, 4, 3, c.black, 34, -2, 0, 10).rotateZ(Math.PI / 2), cyl(4.4, 4.4, 8, c.steel, 6, -2, 0, 10).rotateZ(Math.PI / 2));
-      (bar.children[1] as THREE.Object3D).position.set(35, 0, 0); (bar.children[2] as THREE.Object3D).position.set(10, 0, 0);
-      t.add(bar);
-      g.add(t); g.userData.barrel = bar; g.userData.h = 32; break;
+      // obuseiro autopropulsado: chassi de tanque com compartimento aberto atrás e obus de 150 mm elevado
+      tracks(42, 25, false);
+      g.add(box(38, 7, 18, c.main, 0, 3.2, 0), box(34, 3.4, 25, c.main, -1, 9, 0), roll(3.4, 17, c.main, 18.4, 5.4, 0, 12));
+      g.add(box(8, 4.4, 10, c.main, 12.4, 12.4, -5), box(0.3, 0.6, 3, c.black, 16.5, 15.4, -5));
+      g.add(box(20, 0.6, 22, c.dark, -6, 12.4, 0), box(1.0, 8.4, 23, c.main, 4.4, 12.4, 0).rotateZ(-0.12), box(0.9, 6, 23, c.main, -16, 12.4, 0));
+      for (const z of [-11.6, 11.6]) g.add(box(21, 7.6, 0.9, c.main, -6, 12.4, z));
+      for (let i = 0; i < 3; i++) g.add(box(2.4, 2.2, 3.4, c.wood, -14 + i * 3, 13, 8.4));
+      g.add(decal(f, 5.4, -6, 16.2, 12.1), decal(f, 5.4, -6, 16.2, -12.1, Math.PI));
+      const bar = new THREE.Group(); bar.position.set(-2, 17.4, 0); bar.rotation.z = 0.32;
+      bar.add(box(9, 3.4, 4.6, c.main, -2, -1.8, 0), tube(1.35, 1.7, 26, c.main, 0, 0, 0, 12), tube(2.1, 2.1, 2.6, c.dark, 25, 0, 0, 12), tube(0.7, 0.7, 12, c.steelD, 0, 2.0, 0, 8));
+      g.add(bar); g.userData.barrel = bar; g.userData.h = 28; break;
     }
     case 'prism': {
-      tracks(40, 28); g.add(box(38, 10, 24, c.light, 0, 5, 0), box(32, 3, 20, c.dark, 0, 15, 0), box(30, 1, 26, c.accent, 0, 9, 0));
-      const t = new THREE.Group(); t.position.y = 18;
-      t.add(sph(10, c.main, 0, 0, 0, 1.2, 0.8, 1, true));
-      const em = cyl(2, 3.2, 16, c.glass, 0, 0, 0, 8).rotateZ(Math.PI / 2); em.position.set(15, 5, 0);
-      const bar = new THREE.Group(); bar.position.set(0, 0, 0); bar.add(em, sph(3.6, c.crystal, 24, 5, 0), roll(4.4, 2, c.steelD, 9, 5, 0, 10).rotateZ(0)); t.add(bar);
-      const sp = new THREE.Group(); sp.position.set(-4, 14, 0); const cr = new THREE.Mesh(new THREE.OctahedronGeometry(6), c.crystal); cr.scale.y = 1.6; sp.add(cr); t.add(sp);
-      g.userData.spinObj = sp; g.add(t); g.userData.h = 34; break;
+      // tanque pesado: casco longo, torre fundida larga e canhão de 90 mm com freio de boca
+      tracks(44, 26, false);
+      g.add(box(40, 7.6, 19, c.main, 0, 3.2, 0), box(34, 4.4, 27, c.main, -3, 10, 0), roll(3.8, 19, c.main, 19.6, 5.6, 0, 12));
+      g.add(box(11, 1.5, 24, c.main, 16, 8.6, 0).rotateZ(-0.58), sph(1.1, c.main, 17.2, 12.2, -6), tube(0.3, 0.35, 2.6, c.gun, 17.6, 12.2, -6, 8));
+      for (const z of [-5.5, 5.5]) g.add(box(4, 0.5, 4, c.dark, 11.4, 14.4, z));
+      g.add(box(12, 0.5, 16, c.dark, -14, 14.4, 0), cyl(1.1, 1.1, 4, c.steelD, -21, 8, 6, 8));
+      for (const z of [-12.4, 12.4]) g.add(box(4, 3.6, 1.6, c.drum, -16, 14.4, z), box(16, 1, 1.4, c.black, 2, 14.4, z));
+      lampF(20.6, 11, -10.5); lampF(20.6, 11, 10.5);
+      const t = new THREE.Group(); t.position.set(-2, 14.4, 0);
+      const tb = cyl(8.6, 9.4, 4.6, c.main, 0, 0, 0, 18); tb.scale.x = 1.22; const td = sph(8.6, c.main, 0, 4.6, 0, 1.22, 0.36, 1, true);
+      t.add(tb, td, box(6.5, 4.4, 13, c.main, -12, 0.8, 0), box(3.8, 5.2, 9.4, c.main, 10.6, 0.8, 0));
+      t.add(cyl(2.4, 2.6, 2.4, c.main, -4, 6.4, 4, 12), cyl(2.5, 2.5, 0.4, c.dark, -4, 8.8, 4, 12), box(3.2, 0.4, 3.2, c.dark, -3, 7.4, -4));
+      t.add(box(4.4, 0.9, 0.9, c.gun, -4, 9.6, 4), tube(0.28, 0.32, 6, c.gun, -1.8, 10.0, 4, 8), limb([-12, 5, -5], [-13, 19, -5.4], 0.12, c.black, 4));
+      t.add(decal(f, 5.6, -1, 2.4, 9.5), decal(f, 5.6, -1, 2.4, -9.5, Math.PI), decal(f, 6.4, -2, 6.35, 0, 0, -Math.PI / 2));
+      const bar = new THREE.Group(); bar.position.set(12.4, 3.4, 0);
+      bar.add(tube(1.0, 1.25, 30, c.main, 0, 0, 0, 12), tube(1.45, 1.45, 2.6, c.main, 17, 0, 0, 12), tube(1.6, 1.6, 2.2, c.dark, 29.6, 0, 0, 12));
+      t.add(bar); g.add(t); g.userData.barrel = bar; g.userData.h = 30; break;
     }
     case 'jet': {
-      g.add(cyl(3, 4.2, 34, c.main, 0, -17, 0, 10).rotateZ(-Math.PI / 2), cone(3, 9, c.dark, 0, 0, 0, 10).rotateZ(-Math.PI / 2));
-      (g.children[g.children.length - 1] as THREE.Object3D).position.set(21, 0, 0);
-      g.add(sph(3, c.glass, 8, 3, 0, 2.2, 0.9, 0.9));
-      for (const z of [-1, 1]) { g.add(box(14, 1, 18, c.main, -2, -0.5, z * 11).rotateY(z * 0.35), box(7, 0.8, 6, c.dark, -15, 0, z * 5).rotateY(z * 0.3), box(6, 8, 0.8, c.dark, -15, 1, z * 3.2).rotateX(z * 0.25)); g.add(box(8, 1.6, 1.6, c.steel, 0, -2, z * 13), cone(0.9, 2, c.red, 4.6, -2.8, z * 13, 6).rotateZ(-Math.PI / 2)); }
-      g.add(sph(2.6, c.lit, -17.5, 0, 0, 0.5, 1, 1), decal(f, 6, -4, 0.8, 12, 0, -Math.PI / 2));
-      g.userData.h = 14; break;
+      // caça a hélice: fuselagem fina, asas retas, cabine em bolha, entrada de ar ventral
+      g.add(tube(3.0, 1.2, 30, c.main, -16, 0, 0, 12), tube(3.0, 3.0, 3, c.main, 11, 0, 0, 12));
+      const sp = cone(1.6, 3.4, c.dark, 15.6, -1.7, 0, 10).rotateZ(-Math.PI / 2); g.add(sp);
+      prop(14.4, 0, 0, 6.2, f === 'solar' ? 4 : 3);
+      g.add(sph(2.0, c.glass, 3.6, 2.4, 0, 2.4, 1.1, 0.9), box(6, 1.6, 2.4, c.main, -2, -3.6, 0));
+      for (const z of [-1, 1]) {
+        g.add(box(8, 0.7, 15, c.main, 1, -1.6, z * 8.6).rotateX(-z * 0.07), tube(0.22, 0.22, 2.8, c.gun, 4.8, -1.4, z * 6, 6));
+        g.add(decal(f, 4.4, 1, -0.75, z * 11.2, 0, -Math.PI / 2), decal(f, 3, -8, 0.2, z * 1.78, z > 0 ? 0 : Math.PI));
+      }
+      g.add(box(4.2, 5, 0.6, c.main, -14.6, 0.4, 0).rotateZ(0.2), box(4, 0.5, 10, c.main, -14.6, 0.2, 0));
+      g.userData.h = 12; break;
     }
     case 'bomber': {
-      g.add(cyl(5, 6, 50, c.main, 0, -25, 0, 12).rotateZ(-Math.PI / 2), sph(5, c.dark, 25, 0, 0, 1.6, 1, 1), sph(3.4, c.glass, 27, 2.4, 0, 1.6, 0.8, 1));
+      // bombardeiro quadrimotor: nariz envidraçado, torres de metralhadora, quatro motores com hélices
+      g.add(tube(4.6, 2.2, 52, c.main, -28, 0, 0, 14), sph(4.6, c.glass, 24, 0, 0, 1.5, 1, 1), sph(3, c.glass, 16, 3.6, 0, 2, 0.8, 1));
+      g.add(sph(2.2, c.glass, 9, 4.6, 0), sph(2.2, c.dark, -4, -4.6, 0), sph(1.8, c.glass, -28.2, 0.4, 0));
       for (const z of [-1, 1]) {
-        g.add(box(16, 1.4, 34, c.main, 0, 0, z * 20), box(9, 1, 9, c.dark, -22, 1, z * 7), box(8, 10, 1, c.dark, -22, 1, z * 0.2));
-        for (const zz of [12, 24]) g.add(cyl(2.6, 2.6, 11, c.steelD, 2, -7.3, z * zz, 10).rotateZ(-Math.PI / 2), sph(1.8, c.lit, -4, -1.8, z * zz));
+        g.add(box(14, 1.2, 34, c.main, 4, -0.8, z * 19).rotateX(-z * 0.04));
+        for (const zz of [10, 22]) { g.add(tube(2.4, 2.1, 9, c.main, 5, -0.4, z * zz, 12), tube(2.5, 2.5, 1.4, c.dark, 13.6, -0.4, z * zz, 12)); prop(15.4, -0.4, z * zz, 5, 3); }
+        g.add(decal(f, 7, 4, 0.5, z * 28, 0, -Math.PI / 2), decal(f, 5, -12, 0.3, z * 3.5, z > 0 ? 0 : Math.PI));
       }
-      g.add(decal(f, 10, -2, 1.5, 22, 0, -Math.PI / 2), decal(f, 10, -2, 1.5, -22, 0, -Math.PI / 2));
+      g.add(box(9, 11, 0.9, c.main, -25, 1.5, 0).rotateZ(0.3), box(8, 0.8, 20, c.main, -25, 0.6, 0));
       g.userData.h = 18; break;
     }
     case 'raider': {
-      // picape blindada com lançador duplo de mísseis na caçamba
-      for (const [x, z] of [[-9, -8], [9.5, -8], [-9, 8], [9.5, 8]]) wheel(x, 4.2, z, 4.2, 3.2);
-      g.add(box(28, 2.6, 12, c.dark, 0, 3.4, 0), box(30, 4.4, 15.4, c.main, 0, 5.4, 0));
-      g.add(box(9, 1.4, 14.6, c.main, 10.5, 9.8, 0), box(0.6, 3.8, 11, c.black, 15.2, 5.6, 0), box(1.4, 2.6, 15.8, c.steelD, 15.6, 3.4, 0));
-      g.add(box(0.5, 4.2, 13.4, c.glass, 5.2, 10.0, 0).rotateZ(-0.35), box(8, 0.9, 14.4, c.main, 1.2, 14.6, 0));
-      for (const z of [-7.3, 7.3]) g.add(box(7.4, 3.4, 0.4, c.glass, 1.2, 10.6, z), limb([5.6, 10, z * 0.95], [4.4, 14.8, z * 0.95], 0.35, c.main, 5));
-      g.add(box(13, 4, 0.8, c.main, -8.5, 9.8, -7.3), box(13, 4, 0.8, c.main, -8.5, 9.8, 7.3), box(0.8, 4, 15.4, c.main, -14.8, 9.8, 0));
-      for (const z of [-5, 5]) lampF(15.4, 8.0, z);
-      g.add(box(2, 2.4, 3.6, c.gear, -12, 9.8, -4.5), box(2, 2.4, 3.6, c.gear, -12, 9.8, 4.5), limb([-2, 15, 6], [-3, 26, 6.5], 0.15, c.black, 4));
-      const t = new THREE.Group(); t.position.set(-6, 10.6, 0);
-      t.add(cyl(1.4, 1.8, 3.4, c.steelD, 0, 0, 0, 8), box(4, 1.6, 8.6, c.dark, 0.5, 3.4, 0), box(0.6, 4.2, 6, c.main, 3.4, 2.6, 0));
-      for (const z of [-3.2, 3.2]) t.add(box(10, 2.6, 2.8, c.main, 1.5, 4.4, z), tube(0.9, 0.9, 1.0, c.black, 6.5, 5.7, z, 10), cone(0.75, 1.4, c.gear, 7.6, 5.0, z, 8).rotateZ(-Math.PI / 2));
-      g.add(t); g.userData.h = 22; break;
+      // carro blindado de seis rodas, chapas rebitadas, torreta com metralhadora e foguetes nas laterais
+      for (const x of [-9, -1, 10]) for (const z of [-7.6, 7.6]) wheel(x, 3.8, z, 3.8, 2.8);
+      g.add(box(30, 6, 13, c.main, 0, 3.8, 0), box(24, 4, 12.4, c.main, -1, 9.8, 0), box(6.4, 1.4, 12.4, c.main, 13, 8.6, 0).rotateZ(-0.6));
+      for (const z of [-1, 1]) g.add(box(8, 0.5, 3, c.main, 10, 7.8, z * 7.6), box(8, 0.5, 3, c.main, -5, 7.8, z * 7.6), box(0.3, 0.6, 3, c.black, 15.6, 9.0, z * 3));
+      for (let i = 0; i < 9; i++) for (const z of [-6.55, 6.55]) g.add(sph(0.35, c.dark, -12 + i * 3, 8.6, z));
+      lampF(15.3, 7.2, -4); lampF(15.3, 7.2, 4);
+      g.add(decal(f, 4.6, -4, 6.6, 6.55), decal(f, 4.6, -4, 6.6, -6.55, Math.PI), box(3, 2, 2, c.drum, -14, 9.8, 4));
+      const t = new THREE.Group(); t.position.set(-2, 13.8, 0);
+      t.add(cyl(4.5, 5, 4, c.main, 0, 0, 0, 12), sph(4.5, c.main, 0, 4, 0, 1, 0.4, 1, true), box(0.3, 0.6, 2.4, c.black, 4.6, 2.4, 0), tube(0.28, 0.32, 5, c.gun, 4.4, 1.6, 1.6, 8));
+      const bar = new THREE.Group(); bar.position.set(0, 2.4, 0);
+      for (const z of [-5.6, 5.6]) bar.add(box(9, 1.2, 2.4, c.main, -2, -0.6, z), tube(0.85, 0.85, 10, c.steelD, -5, 0.6, z * 0.96, 10), tube(0.9, 0.9, 0.5, c.black, 5, 0.6, z * 0.96, 10));
+      t.add(bar); g.add(t); g.userData.barrel = bar; g.userData.h = 22; break;
     }
     case 'buggy': {
-      // jipe militar 4x4 com metralhadora no teto
-      for (const [x, z] of [[-8.5, -7.4], [8.5, -7.4], [-8.5, 7.4], [8.5, 7.4]]) wheel(x, 3.8, z, 3.8, 3.0);
-      g.add(box(24, 2.4, 11, c.dark, 0, 3.0, 0), box(25, 4.2, 15.2, c.main, 0, 5.0, 0));
-      g.add(box(8.5, 1.6, 14.4, c.main, 8.2, 8.6, 0), box(0.6, 3.4, 10.6, c.black, 12.7, 5.2, 0), box(1.4, 2, 15.6, c.steelD, 13.0, 3.2, 0));
-      for (const z of [-5, 5]) lampF(12.9, 7.6, z);
-      g.add(box(0.5, 4.2, 13.6, c.glass, 3.6, 9.2, 0).rotateZ(-0.22), box(9.4, 0.8, 14.6, c.main, -0.8, 13.4, 0));
-      for (const z of [-7.0, 7.0]) for (const x of [3.4, -5]) g.add(limb([x, 9, z], [x - (x > 0 ? 0.9 : 0), 13.6, z], 0.35, c.main, 5));
-      for (const z of [-7.4, 7.4]) g.add(box(7.8, 3.2, 0.4, c.glass, -0.8, 9.6, z));
-      g.add(box(7.4, 1.2, 14.4, c.dark, -8.8, 9.0, 0), box(7.4, 2.6, 0.6, c.main, -8.8, 9.0, -7.2), box(7.4, 2.6, 0.6, c.main, -8.8, 9.0, 7.2));
-      g.add(roll(3.0, 1.8, c.tire, -13.6, 8.4, 0, 14).rotateY(Math.PI / 2), box(2.6, 2.2, 3.6, c.gear, -9, 10.2, -3.5), box(2.2, 3, 2, c.hazard, -9, 10.2, 3.6));
-      g.add(cyl(2.4, 2.4, 1.0, c.dark, -0.8, 14.2, 0, 12), box(0.6, 3.0, 5.4, c.main, 1.6, 15.0, 0), box(4.2, 1.3, 1.2, c.gun, 1.4, 16.4, 0), tube(0.32, 0.36, 6, c.gun, 3.5, 17.0, 0, 8), box(1.4, 1.6, 1.8, c.gear, 0.6, 15.2, 1.4));
-      g.add(limb([-12, 9.5, -6.5], [-13, 24, -7], 0.15, c.black, 4), decal(f, 5, 8.2, 10.3, 0, 0, -Math.PI / 2));
-      g.userData.h = 20; break;
+      // jipe 4x4 aberto: capô baixo, para-brisa rebatível, banco de lona, estepe atrás e metralhadora .50 no pedestal
+      for (const [x, z] of [[-8, -6.4], [8, -6.4], [-8, 6.4], [8, 6.4]]) wheel(x, 3.4, z, 3.4, 2.4);
+      g.add(box(20, 1.6, 8, c.dark, 0, 2.4, 0), box(17, 4, 11, c.main, -1.5, 3.6, 0), box(6.5, 2.4, 10.4, c.main, 8.8, 5.2, 0));
+      g.add(box(0.5, 4.4, 8, c.dark, 12.3, 3.4, 0));
+      for (let i = 0; i < 7; i++) g.add(box(0.6, 3.4, 0.4, c.black, 12.6, 3.8, -3 + i));
+      for (const z of [-6.6, 6.6]) g.add(box(7.4, 0.5, 3, c.main, 8.6, 6.4, z), box(6, 0.5, 3, c.main, -8, 6.4, z));
+      g.add(box(0.4, 0.5, 10.6, c.main, 5.4, 11.4, 0), box(0.25, 3.6, 9.6, c.glass, 5.4, 7.8, 0));
+      for (const z of [-5.1, 5.1]) g.add(box(0.4, 4, 0.5, c.main, 5.4, 7.6, z));
+      for (const z of [-2.6, 2.6]) g.add(box(3, 2.0, 3.4, c.canvas, 0, 7.6, z), box(0.8, 3, 3.4, c.canvas, -1.6, 8.6, z));
+      g.add(box(4, 1.4, 9, c.canvas, -6, 7.6, 0), limb([3.4, 7.6, -2.6], [2.4, 10.4, -2.6], 0.3, c.black, 4));
+      g.add(roll(3.1, 1.6, c.tire, -11.1, 6.8, 0, 14).rotateY(Math.PI / 2), box(1.4, 3, 2.4, c.drum, -10.4, 4.4, -4));
+      g.add(limb([-4, 7.6, 0], [-4, 13.0, 0], 0.35, c.steelD, 6), box(5, 1.4, 1.4, c.gun, -3, 13.4, 0), tube(0.3, 0.36, 6, c.gun, -0.5, 14.0, 0, 8), box(1.6, 1.6, 1.4, c.drum, -3, 12.2, 1.5));
+      for (const z of [-3.4, 3.4]) lampF(12.4, 5.8, z);
+      g.add(limb([-9.4, 6, 5], [-10.4, 20, 5.4], 0.12, c.black, 4), decal(f, 4.2, 8.8, 7.65, 0, 0, -Math.PI / 2));
+      g.userData.h = 16; break;
     }
     case 'tank': {
-      // carro de combate principal: casco com glacis inclinado, saias laterais, torre baixa com blindagem em cunha, canhão único com evacuador
-      tracks(38, 23);
-      g.add(box(34, 6.2, 18, c.main, 0, 3.4, 0), box(30, 3.2, 26.5, c.main, -3, 9.4, 0));
-      g.add(box(9.4, 1.6, 25, c.main, 15.6, 8.3, 0).rotateZ(-0.42), box(4, 4.2, 18, c.main, 17.2, 3.6, 0).rotateZ(0.5));
-      for (const z of [-11.2, 11.2]) g.add(box(5, 0.8, 4.4, c.main, 16.6, 9.6, z).rotateZ(-0.2));
-      lampF(18.8, 9.6, -9.5); lampF(18.8, 9.6, 9.5);
-      g.add(box(1.2, 1.0, 4, c.glass, 13.2, 12.5, -4.5), box(6, 0.5, 6, c.black, -12, 12.6, -5), box(6, 0.5, 6, c.black, -12, 12.6, 5));
-      g.add(box(3, 3, 5, c.gear, -17.5, 9.4, -9.6), cyl(1.1, 1.1, 3, c.steelD, -18.6, 9.4, 9, 8));
-      const t = new THREE.Group(); t.position.y = 12.6;
-      t.add(box(16, 5.6, 16, c.main, -3, 0, 0), box(7, 4.4, 13, c.main, -13.5, 0.6, 0), box(4.5, 2.6, 15.4, c.gear, -18.4, 1.6, 0));
-      for (const s of [-1, 1]) t.add(box(8.5, 5.2, 7.4, c.main, 6.6, 0.1, s * 4.6).rotateY(s * 0.32));
-      t.add(box(3.6, 4.2, 6.4, c.dark, 9.6, 0.6, 0));
-      t.add(cyl(2.3, 2.6, 1.8, c.main, -5, 5.6, 4.4, 12), cyl(2.1, 2.1, 0.5, c.dark, -5.3, 7.4, 4.4, 12), box(2.4, 2.4, 2.4, c.dark, 2.2, 5.6, -4.5), box(0.4, 1.4, 1.8, c.glass, 3.5, 6.0, -4.5));
-      t.add(box(3.8, 1.0, 1.0, c.gun, -3.4, 8.0, 4.4), tube(0.28, 0.32, 5, c.gun, -1.6, 8.5, 4.4, 8), box(1.2, 1.4, 1.4, c.gear, -4.8, 7.8, 5.4));
-      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) t.add(tube(0.5, 0.5, 2.2, c.dark, 2.0, 3.6 + i * 0.9, s * 8.8, 8).rotateY(-s * 0.45));
-      t.add(box(1.0, 1.2, 16.3, c.mark, -9.5, 2.4, 0), decal(f, 5.5, -7, 5.65, 0, 0, -Math.PI / 2));
-      t.add(limb([-14, 5.4, -5], [-15.5, 19, -5.6], 0.15, c.black, 4));
-      const bar = new THREE.Group(); bar.position.set(11, 2.9, 0);
-      bar.add(tube(1.0, 1.3, 25, c.main, 0, 0, 0, 12), tube(1.6, 1.6, 4, c.main, 10, 0, 0, 12), tube(1.25, 1.25, 1.8, c.dark, 24.4, 0, 0, 12));
-      t.add(bar);
-      g.add(t); g.userData.barrel = bar; g.userData.h = 30; break;
+      // tanque médio dos anos 40: casco rebitado, glacis inclinado, torre arredondada e canhão curto
+      tracks(36, 22, f === 'ferro');
+      g.add(box(32, 7, 17, c.main, 0, 3.2, 0), box(26, 4.2, 24, c.main, -3, 9.4, 0), roll(3.4, 16, c.main, 15.6, 5, 0, 12));
+      g.add(box(10, 1.4, 22, c.main, 13.2, 7.6, 0).rotateZ(-0.55), sph(1, c.main, 14.6, 11.6, -5), tube(0.3, 0.35, 2.6, c.gun, 15, 11.6, -5, 8));
+      g.add(box(1.4, 0.8, 9, c.black, 11.6, 12.4, 3).rotateZ(-0.55));
+      for (const z of [-5, 5]) g.add(box(4, 0.5, 4, c.dark, 8.6, 13.6, z));
+      g.add(box(10, 0.4, 14, c.dark, -10, 13.6, 0));
+      for (const z of [-5, 5]) g.add(cyl(1, 1, 4, c.steelD, -16.5, 6.4, z, 8));
+      for (const z of [-10, 10]) g.add(box(2.5, 3.4, 1.4, c.drum, -14, 13.6, z));
+      lampF(16.4, 11.4, -9.4); lampF(16.4, 11.4, 9.4);
+      const t = new THREE.Group(); t.position.y = 13.6;
+      t.add(cyl(7.2, 8.2, 5.6, c.main, -1, 0, 0, 16), sph(7.2, c.main, -1, 5.6, 0, 1, 0.32, 1, true), box(5, 4, 10, c.main, -8.5, 0.8, 0), box(3.2, 4.4, 7, c.main, 6.4, 1, 0));
+      t.add(cyl(2.2, 2.4, 2.2, c.main, -3, 6.2, 3.2, 12), cyl(2.3, 2.3, 0.4, c.dark, -3, 8.4, 3.2, 12), box(3, 0.4, 3, c.dark, -2, 7.4, -3.4));
+      if (f === 'solar') t.add(box(4, 0.8, 0.8, c.gun, -3.4, 9.4, 3.2), tube(0.25, 0.3, 5, c.gun, -1.4, 9.8, 3.2, 8));
+      t.add(decal(f, 5, -1, 3, 8.3), decal(f, 5, -1, 3, -8.3, Math.PI), decal(f, 6, -1, 7.45, 0, 0, -Math.PI / 2), limb([-8, 4.8, -4], [-9, 18, -4.4], 0.12, c.black, 4));
+      const bar = new THREE.Group(); bar.position.set(7.8, 2.9, 0);
+      bar.add(tube(0.85, 1.05, 20, c.main, 0, 0, 0, 12), f === 'ferro' ? tube(1.3, 1.3, 1.8, c.dark, 19.6, 0, 0, 10) : tube(1.0, 1.0, 1.0, c.dark, 19.8, 0, 0, 10));
+      t.add(bar); g.add(t); g.userData.barrel = bar; g.userData.h = 26; break;
     }
     case 'harvester': {
-      // caminhão minerador sobre esteiras: cabine elevada, caçamba com minério, tambor coletor dianteiro
-      tracks(40, 27, false);
-      g.add(box(38, 6, 22, c.dark, 0, 4.5, 0), box(36, 1.4, 28, c.hazard, -1, 10.4, 0));
-      g.add(box(11, 9, 11, c.main, 12.5, 11.8, -7.5), box(0.6, 4.2, 9, c.glass, 18.1, 15.4, -7.5), box(9, 3.6, 0.5, c.glass, 12.5, 15.6, -13.1));
-      g.add(box(11.8, 0.8, 11.8, c.dark, 12.5, 20.8, -7.5), cyl(0.9, 0.9, 1.2, c.lamp, 12.5, 21.6, -7.5, 8), limb([7.5, 11, -12.5], [7.5, 24, -12.5], 0.8, c.steelD, 8));
-      g.add(box(24, 1.2, 24, c.steelD, -6, 11.8, 0));
-      for (const z of [-11.6, 11.6]) g.add(box(24, 8, 0.9, c.hazard, -6, 12.6, z));
-      g.add(box(0.9, 8, 24, c.hazard, -18, 12.6, 0), box(0.9, 8, 24, c.hazard, 5.8, 12.6, 0));
-      for (let i = 0; i < 6; i++) g.add(new THREE.Mesh(new THREE.DodecahedronGeometry(2.8 + (i % 3)), c.concrete).translateX(-14 + i * 3.6).translateY(18.5 + (i % 2)).translateZ(-6 + (i * 5) % 12));
-      for (let i = 0; i < 4; i++) g.add(cone(2.2, 6 + (i % 2) * 2, c.crystal, -13 + i * 5, 17.5, -5 + (i % 2) * 9, 5));
-      g.add(box(3, 1.2, 24, c.steelD, 20, 3, 0), box(2.2, 6, 1.4, c.steelD, 20, 3, -11), box(2.2, 6, 1.4, c.steelD, 20, 3, 11));
-      const dr = new THREE.Group(); dr.position.set(22.5, 5.4, 0);
-      dr.add(roll(3.6, 20, c.steel, 0, 0, 0, 14));
-      for (let i = 0; i < 8; i++) { const pv = new THREE.Group(); pv.rotation.z = (i / 8) * 6.2832; pv.add(box(1.2, 2.2, 20, c.steelD, 0, 3.2, 0)); dr.add(pv); }
-      g.add(dr); g.userData.spinObj = dr; g.userData.spinAxis = 'z';
-      for (const z of [-9, 9]) lampF(18.3, 10.6, z);
-      g.userData.h = 32; break;
+      // caminhão-tanque 6x6: cabine com capô e para-lamas, tanque de combustível cilíndrico com cintas
+      for (const x of [-12, -5, 11]) for (const z of [-7.4, 7.4]) wheel(x, 4.0, z, 4.0, 3.0);
+      g.add(box(34, 2, 10, c.dark, 0, 3.6, 0), box(8, 5.5, 10, c.main, 13, 5.4, 0), box(0.5, 5, 8, c.dark, 17.2, 5.4, 0));
+      for (let i = 0; i < 6; i++) g.add(box(0.6, 4.2, 0.4, c.black, 17.5, 5.8, -2.6 + i * 1.04));
+      for (const z of [-6.6, 6.6]) g.add(box(8, 0.6, 3.4, c.main, 11, 8.6, z));
+      g.add(box(7, 8, 13, c.main, 5.5, 5.4, 0), box(0.3, 3, 10, c.glass, 9.1, 9.4, 0), box(7.4, 0.6, 13.4, c.main, 5.5, 13.4, 0));
+      for (const z of [-6.6, 6.6]) g.add(box(4, 3, 0.3, c.glass, 5.5, 9.4, z));
+      g.add(tube(6, 6, 19.5, c.main, -18, 12, 0, 16), cyl(2, 2, 1.4, c.dark, -8, 17.4, 0, 10));
+      for (let i = 0; i < 4; i++) g.add(tube(6.25, 6.25, 0.8, c.dark, -16 + i * 5.4, 12, 0, 16));
+      g.add(box(1, 4, 1, c.steelD, -18.4, 3, 2), roll(0.8, 6, c.black, -18.6, 5, 0, 8), decal(f, 4.6, -8, 12, 6.1), decal(f, 4.6, -8, 12, -6.1, Math.PI));
+      for (const z of [-4, 4]) lampF(17.4, 7, z);
+      g.userData.h = 20; break;
     }
     case 'flak': {
-      // antiaéreo autopropulsado: canhões duplos nas laterais da torre, radar de busca giratório atrás
-      tracks(34, 21);
-      g.add(box(31, 6, 16.5, c.main, 0, 3.4, 0), box(27, 3, 24, c.main, -2, 9.2, 0), box(7.5, 1.5, 22, c.main, 13.6, 8.2, 0).rotateZ(-0.45));
-      lampF(16.6, 9.0, -8.5); lampF(16.6, 9.0, 8.5);
-      const t = new THREE.Group(); t.position.y = 12.2;
-      t.add(box(15, 7, 13, c.main, -1.5, 0, 0), box(4, 4, 11, c.dark, 6.8, 1.2, 0), box(1.2, 1.2, 13.3, c.mark, -6, 4, 0), decal(f, 5, -2, 7.05, 0, 0, -Math.PI / 2));
-      t.add(box(3, 3, 3, c.dark, 6.5, 5.2, 0), cyl(1.4, 1.4, 0.6, c.black, 8.1, 6.7, 0, 10).rotateZ(Math.PI / 2));
-      const mast = new THREE.Group(); mast.position.set(-7, 7, 0);
-      mast.add(cyl(0.6, 0.8, 4, c.steelD, 0, 0, 0, 8));
-      const dish = new THREE.Group(); dish.position.y = 4.6;
-      dish.add(box(1.0, 3.6, 12, c.dark, 0, -1.6, 0).rotateZ(0.25), box(0.8, 0.8, 2, c.steelD, -1, -0.4, 0));
-      mast.add(dish); t.add(mast);
-      g.userData.spinObj = dish; g.userData.spinAxis = 'y';
-      const bar = new THREE.Group(); bar.position.set(2, 3.6, 0); bar.rotation.z = 0.5;
-      for (const z of [-8.4, 8.4]) bar.add(box(7, 3.2, 3.0, c.main, -1, -1.6, z), tube(0.55, 0.65, 15, c.gun, 2.5, 0, z, 8), tube(0.9, 0.9, 1.6, c.black, 16.5, 0, z, 8), tube(0.9, 0.9, 3, c.steelD, 2.5, 0, z, 8));
-      t.add(bar); g.add(t); g.userData.barrel = bar; g.userData.h = 30; break;
+      // antiaéreo autopropulsado: chassi de tanque com torre aberta de chapas e canhão quádruplo de 20 mm
+      tracks(34, 21, false);
+      g.add(box(31, 6.5, 16.5, c.main, 0, 3.2, 0), box(27, 3, 23, c.main, -2, 9.4, 0), box(8, 1.4, 21, c.main, 13.4, 8.2, 0).rotateZ(-0.5));
+      lampF(16.4, 9.6, -8.4); lampF(16.4, 9.6, 8.4);
+      for (const z of [-10, 10]) g.add(box(2.4, 3.2, 1.4, c.drum, -12, 12.4, z));
+      const t = new THREE.Group(); t.position.y = 12.4;
+      t.add(cyl(7.2, 7.2, 0.8, c.dark, 0, 0, 0, 16));
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.2832 + 0.39; t.add(box(5.8, 6, 0.8, c.main, Math.cos(a) * 6.6, 0, Math.sin(a) * 6.6).rotateY(-a + Math.PI / 2)); }
+      t.add(decal(f, 4.4, 0, 3, 6.75));
+      const bar = new THREE.Group(); bar.position.set(0, 4.4, 0); bar.rotation.z = 0.6;
+      bar.add(box(5, 5, 6, c.main, -1, -2.5, 0), box(0.6, 5, 8, c.main, 3, -2.5, 0));
+      for (const y of [-1.2, 1.2]) for (const z of [-2, 2]) bar.add(tube(0.35, 0.42, 13, c.gun, 1, y, z, 8), tube(0.6, 0.5, 1.4, c.black, 14, y, z, 8));
+      t.add(bar); g.add(t); g.userData.barrel = bar; g.userData.h = 24; break;
     }
     case 'mlrs': {
-      // caminhão 6x6 lançador de foguetes com macacos estabilizadores
-      for (const x of [-13, -4, 12]) for (const z of [-8.8, 8.8]) wheel(x, 4.4, z, 4.4, 3.2);
-      g.add(box(40, 3, 15, c.dark, 0, 4.4, 0), box(12, 10, 17, c.main, 13.5, 6.8, 0), box(0.5, 4, 14, c.glass, 19.6, 11.6, 0).rotateZ(-0.12), box(12.4, 0.8, 17.2, c.main, 13.5, 16.8, 0));
-      for (const z of [-8.6, 8.6]) g.add(box(5, 3.4, 0.4, c.glass, 14.5, 11.8, z), box(8, 2, 1.4, c.main, 13, 9, z * 1.02));
-      g.add(box(0.6, 3, 12, c.black, 19.8, 6.8, 0), box(1.4, 2, 17.4, c.steelD, 20.2, 4.4, 0));
-      lampF(20.3, 8.8, -6.2); lampF(20.3, 8.8, 6.2);
-      g.add(box(26, 1.2, 16, c.main, -6, 7.4, 0), box(4, 4, 15, c.gear, 5.5, 8.6, 0));
-      for (const z of [-7.6, 7.6]) g.add(limb([-17, 7, z], [-18.5, 0.4, z * 1.1], 0.6, c.steelD, 6), box(2.4, 0.5, 2.4, c.steelD, -18.5, 0.2, z * 1.1));
-      const pod = new THREE.Group(); pod.position.set(-6, 13, 0); pod.rotation.z = 0.35;
-      pod.add(box(20, 8, 13.6, c.main, 0, 0, 0), box(0.5, 8.4, 14, c.black, 10, 0, 0), box(20, 0.6, 14, c.dark, 0, 8, 0));
-      for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) pod.add(tube(1.25, 1.25, 0.6, c.black, 9.9, 1.4 + i * 2.7, -4.8 + j * 3.2, 8), cone(0.9, 0.8, c.gear, 10.0, 1.4 + i * 2.7 - 0.4, -4.8 + j * 3.2, 8).rotateZ(-Math.PI / 2));
-      pod.add(box(0.8, 1.2, 14.2, c.mark, -6, 8.4, 0));
-      g.add(pod); g.userData.barrel = pod; g.userData.h = 26; break;
+      // caminhão lança-foguetes 6x6: trilhos inclinados com foguetes de 132 mm
+      for (const x of [-13, -5, 11]) for (const z of [-7.6, 7.6]) wheel(x, 4.0, z, 4.0, 3.0);
+      g.add(box(38, 2, 10, c.dark, 0, 3.8, 0), box(8, 5, 9.6, c.main, 14.5, 5.6, 0), box(0.5, 4.6, 7.4, c.dark, 18.7, 5.8, 0));
+      for (const z of [-6.6, 6.6]) g.add(box(8, 0.6, 3.6, c.main, 12.5, 9, z));
+      g.add(box(7, 7.5, 12, c.main, 7, 5.6, 0), box(0.3, 3, 9.6, c.glass, 10.6, 9.4, 0), box(7.4, 0.6, 12.4, c.main, 7, 13.1, 0));
+      for (const z of [-6.1, 6.1]) g.add(box(3.6, 2.8, 0.3, c.glass, 7, 9.4, z));
+      g.add(box(24, 1.6, 13, c.main, -7, 5.8, 0), decal(f, 4.4, 7, 8.6, 6.15), decal(f, 4.4, 7, 8.6, -6.15, Math.PI));
+      for (const z of [-5, 5]) g.add(limb([-14, 7.4, z], [-9, 10.6, z], 0.6, c.steelD, 6), limb([2, 7.4, z], [-1, 12.2, z], 0.6, c.steelD, 6));
+      lampF(18.8, 8.4, -3.4); lampF(18.8, 8.4, 3.4);
+      const pod = new THREE.Group(); pod.position.set(-5, 11.2, 0); pod.rotation.z = 0.28;
+      for (const z of [-7.2, 7.2]) pod.add(box(26, 1.2, 0.6, c.main, 0, -0.8, z));
+      for (let j = 0; j < 8; j++) { const z = -6.3 + j * 1.8; pod.add(box(24, 0.5, 0.6, c.steelD, 0, 0, z), tube(0.55, 0.55, 18, c.drum, -9, 1.0, z, 8), cone(0.55, 1.6, c.gear, 9.8, 0.2, z, 8).rotateZ(-Math.PI / 2)); }
+      g.add(pod); g.userData.barrel = pod; g.userData.h = 22; break;
     }
     case 'heli': {
-      // helicóptero de ataque: fuselagem estreita, cabine em tandem, asas curtas com casulos de foguetes e mísseis, canhão sob o nariz
-      g.add(box(20, 6.4, 6, c.main, 1, -3.6, 0), sph(3.4, c.main, 11, -0.4, 0, 1.6, 0.95, 0.9), box(10, 2.2, 5, c.main, -2, 2.8, 0));
-      g.add(box(5, 2.8, 4.2, c.glass, 8.4, 2.4, 0).rotateZ(-0.25), box(5, 3.2, 4.6, c.glass, 3.6, 2.8, 0).rotateZ(-0.15));
-      for (const z of [-3.9, 3.9]) g.add(tube(1.7, 2.0, 9, c.main, -7, 3.4, z, 10), tube(1.2, 1.2, 1, c.black, -8, 3.4, z * 1.25, 8));
-      g.add(box(5, 0.8, 18, c.main, -1, -0.6, 0));
+      // avião de ataque ao solo: motor radial na frente, asas baixas com bombas e foguetes, cabine blindada
+      g.add(tube(3.4, 1.4, 26, c.main, -14, 0, 0, 12), tube(3.6, 3.6, 4, c.dark, 12, 0, 0, 14));
+      const sp = cone(1.4, 2.8, c.dark, 17.4, -1.4, 0, 10).rotateZ(-Math.PI / 2); g.add(sp);
+      prop(16.6, 0, 0, 6.6, 3);
+      g.add(sph(2.2, c.glass, 5, 3, 0, 2.2, 1, 0.9));
       for (const z of [-1, 1]) {
-        g.add(tube(1.3, 1.3, 5.5, c.dark, -4, -2.8, z * 6.6, 10), tube(1.25, 1.25, 0.3, c.black, 1.5, -2.8, z * 6.6, 10));
-        for (const dz of [8.8, 10.2]) g.add(tube(0.45, 0.45, 5, c.gear, -3.5, -2.2, z * dz, 8), cone(0.45, 1, c.gear, 1.5, -2.2, z * dz, 8).rotateZ(-Math.PI / 2));
+        g.add(box(9, 0.8, 17, c.main, 2, -2.6, z * 9.5).rotateX(-z * 0.08), tube(0.25, 0.25, 3, c.gun, 6.4, -2.2, z * 7, 6));
+        g.add(tube(0.9, 0.9, 6, c.drum, -2, -4.4, z * 5, 8), cone(0.9, 1.4, c.drum, 4.7, -5.1, z * 5, 8).rotateZ(-Math.PI / 2));
+        for (const dz of [11.4, 13]) g.add(tube(0.35, 0.35, 5, c.gear, -1, -3.6, z * dz, 6));
+        g.add(decal(f, 5, 1, -1.65, z * 12, 0, -Math.PI / 2), decal(f, 3.2, -6, 0.4, z * 2.3, z > 0 ? 0 : Math.PI));
       }
-      g.add(sph(1.4, c.dark, 10, -4.6, 0), tube(0.3, 0.35, 5, c.gun, 10.5, -5.2, 0, 8));
-      const boom = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 2.6, 22, 10).rotateZ(Math.PI / 2), c.main); boom.position.set(-19, -1, 0); g.add(boom);
-      g.add(box(4, 8, 0.7, c.main, -30, -2, 0).rotateZ(0.25), box(3.4, 0.5, 9, c.main, -26, -1.5, 0), box(1, 1, 12, c.mark, -14, 0.6, 0));
-      for (const z of [-3.6, 3.6]) g.add(limb([5, -6.6, z], [5, -9, z * 1.4], 0.35, c.steelD, 6), roll(1.2, 0.9, c.tire, 5, -9.4, z * 1.4, 10));
-      g.add(roll(0.9, 0.7, c.tire, -28, -6.8, 0, 8), decal(f, 4.5, -1, 3.95, 0, 0, -Math.PI / 2));
-      const tr = new THREE.Group(); tr.position.set(-31, 2.5, 1.2); tr.add(box(0.5, 9, 1.4, c.black, 0, -4.5, 0), box(0.5, 1.4, 9, c.black, 0, -0.7, 0)); g.add(tr);
-      const rotor = new THREE.Group(); rotor.position.y = 7.2;
-      for (let i = 0; i < 4; i++) { const p = new THREE.Group(); p.rotation.y = (i / 4) * Math.PI * 2; p.add(box(27, 0.35, 2, c.black, 13.5, 0, 0)); rotor.add(p); }
-      rotor.add(cyl(1.6, 1.6, 1.6, c.steelD, 0, -1.6, 0, 10), cyl(0.9, 0.9, 3, c.steelD, 0, -3.6, 0, 8));
-      g.add(rotor); g.userData.spin = rotor; g.userData.spinSpeed = 28;
-      g.userData.h = 22; break;
+      g.add(box(5, 6, 0.6, c.main, -12.5, 0.6, 0).rotateZ(0.25), box(4.5, 0.5, 12, c.main, -12.5, 0.4, 0));
+      g.userData.h = 14; break;
     }
     default: break;
   }
+  if (props.length) g.userData.props = props;
   return g;
 }
+let propM: THREE.MeshBasicMaterial | null = null;
+const propMat = () => propM ??= new THREE.MeshBasicMaterial({ color: 0x1a1a18, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
 
 // ---------- otimização: funde malhas por material e desenha contornos ----------
 const edgeMats = new Map<THREE.Material, THREE.LineBasicMaterial>();

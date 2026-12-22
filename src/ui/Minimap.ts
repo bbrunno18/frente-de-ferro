@@ -55,7 +55,7 @@ export class Minimap {
         const t = w.terrain[i];
         if (t === 1) { r = 90; g = 94; b = 102; }
         else if (t === 2) { r = 28; g = 80; b = 130; }
-        else if (w.crystal[i] > 20) { r = 60; g = 200; b = 255; }
+        else if (w.crystal[i] > 20) { r = 214; g = 160; b = 52; }
         else if (w.crystalMax[i] > 0) { r = 100; g = 94; b = 70; }
         else { r = 38; g = 70; b = 44; }
         if (!w.visible[i]) { r *= 0.55; g *= 0.55; b *= 0.55; }

@@ -32,7 +32,7 @@ const L: Record<string, Line> = {
   funds: { pt: ['Créditos insuficientes.'], en: ['Insufficient funds.'], prio: 2, cd: 6, radio: true },
   win: { pt: ['Missão cumprida.', 'Vitória.'], en: ['Mission accomplished.'], prio: 5, cd: 1, radio: true },
   lose: { pt: ['Missão fracassada.'], en: ['Mission failed.'], prio: 5, cd: 1, radio: true },
-  airfull: { pt: ['Heliponto lotado.'], en: ['Helipad full.'], prio: 2, cd: 6, radio: true },
+  airfull: { pt: ['Aeródromo lotado.'], en: ['Airfield full.'], prio: 2, cd: 6, radio: true },
   // respostas das tropas
   selInf: { pt: ['Às ordens!', 'Pronto, comandante!', 'Na escuta.', 'Fala, comandante.'], en: ['Yes, sir!', 'Ready, commander!', 'Standing by.'], prio: 0, cd: 1.4 },
   selVeh: { pt: ['Blindado em posição.', 'Motores ligados.', 'Aguardando ordens.'], en: ['Armor in position.', 'Engines running.', 'Awaiting orders.'], prio: 0, cd: 1.4 },

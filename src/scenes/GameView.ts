@@ -36,7 +36,7 @@ import { tr } from '../i18n';
 
 const LINE_ICON: Partial<Record<Kind, string>> = { wall: '🧱', trench: '⛏', wire: '〰', tanktrap: '✳', mine: '💣' };
 
-interface Rec { tsx?: number; tsz?: number; e?: Entity; fx?: number; fz?: number; hd?: number; bank?: number; ph?: number; tm: number; fc: string; g: THREE.Group; t0: number; lx: number; ly: number; dust: number; h: number; head?: THREE.Object3D; spin?: THREE.Object3D; spinSpeed: number; spinObj?: THREE.Object3D; axis: 'x' | 'y' | 'z'; legs?: THREE.Object3D[]; barrel?: THREE.Object3D; barrelX: number; kick: number; phase: number; moving: number; pool?: Pool; side?: number; trail?: number }
+interface Rec { tsx?: number; tsz?: number; e?: Entity; fx?: number; fz?: number; hd?: number; bank?: number; ph?: number; tm: number; fc: string; g: THREE.Group; t0: number; lx: number; ly: number; dust: number; h: number; head?: THREE.Object3D; spin?: THREE.Object3D; spinSpeed: number; spinObj?: THREE.Object3D; props?: THREE.Object3D[]; axis: 'x' | 'y' | 'z'; legs?: THREE.Object3D[]; barrel?: THREE.Object3D; barrelX: number; kick: number; phase: number; moving: number; pool?: Pool; side?: number; trail?: number }
 interface Pool { m: THREE.Mesh; t: number; size: number; max: number }
 interface Part { g: number; s: THREE.Sprite; life: number; max: number; vx: number; vy: number; vz: number; s0: number; s1: number; a0: number; add: boolean; spin: number; active: boolean }
 
@@ -138,8 +138,8 @@ export class GameView {
   private fogCtx!: CanvasRenderingContext2D;
   private crystalInst!: THREE.InstancedMesh;
   private crystalPool!: THREE.InstancedMesh;
-  private crystalLights: THREE.PointLight[] = [];
   private crystalGlow!: THREE.Points;
+  private derricks!: THREE.InstancedMesh;
   private crystalRev = -1;
   private exploredN = -1;
   private ghost: THREE.Group | null = null;
@@ -576,24 +576,25 @@ export class GameView {
       }
     }
 
-    // cristais (instanciados) + brilho
-    const cg: THREE.BufferGeometry[] = [];
-    [[0, 0, 0, 1, 0], [0.42, -0.25, 0.1, 0.62, 0.5], [-0.36, -0.35, -0.2, 0.55, -0.55], [0.05, -0.45, -0.42, 0.45, 0.35], [-0.2, -0.5, 0.38, 0.4, -0.3]].forEach(([x, y, z, h, tilt], k) => {
-      const shaft = new THREE.CylinderGeometry(0.26, 0.34, 1.5 * h, 6).translate(0, 0.75 * h, 0), tip = new THREE.ConeGeometry(0.26, 0.55 * h, 6).translate(0, 1.5 * h + 0.27 * h, 0);
-      const one = mergeGeometries([shaft.toNonIndexed(), tip.toNonIndexed()].map(g => { g.deleteAttribute('uv'); return g; }), false)!;
-      const pa = one.getAttribute('position');
-      for (let i = 0; i < pa.count; i++) { const j = Math.sin(i * 7.31 + k * 3.7) * 0.06; pa.setXYZ(i, pa.getX(i) * (1 + j * 2), pa.getY(i), pa.getZ(i) * (1 - j * 2)); }
-      one.rotateZ(tilt * 0.55).rotateX(tilt * 0.3).translate(x, y - 0.9, z); one.computeVertexNormals(); cg.push(one);
-    });
-    const cMat = new THREE.MeshStandardMaterial({ color: '#2a8fb0', emissive: '#1784c0', emissiveIntensity: 0.9, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.86, flatShading: true, envMapIntensity: 1.6 });
-    cMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 0.45 + 1.6 * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.0);'); };
-    this.crystalInst = new THREE.InstancedMesh(mergeGeometries(cg, false)!, cMat, 2400);
-    this.crystalPool = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.texGlow, color: 0x2a9ad0, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 1200);
+    // campos de petróleo: tambores instanciados, poças de óleo e torres de poço nos maiores campos
+    const bg: THREE.BufferGeometry[] = [];
+    const body = new THREE.CylinderGeometry(0.5, 0.5, 1.2, 12).translate(0, 0.6, 0);
+    const rim1 = new THREE.CylinderGeometry(0.53, 0.53, 0.07, 12).translate(0, 0.4, 0), rim2 = rim1.clone().translate(0, 0.4, 0);
+    for (const g0 of [body, rim1, rim2]) { const n0 = g0.toNonIndexed(); n0.deleteAttribute('uv'); bg.push(n0); }
+    const cMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, metalness: 0.45 });
+    this.crystalInst = new THREE.InstancedMesh(mergeGeometries(bg, false)!, cMat, 2400);
+    this.crystalPool = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0b0907, alphaMap: this.texGlow, transparent: true, opacity: 0.7, roughness: 0.08, metalness: 0.3, depthWrite: false }), 1200);
     this.crystalPool.count = 0; this.crystalPool.renderOrder = 2; sc.add(this.crystalPool);
-    if (this.q === 'high') for (let i = 0; i < 3; i++) { const l = new THREE.PointLight(0x3aa8e0, 0, 260, 1.8); l.position.set(-999, 18, -999); sc.add(l); this.crystalLights.push(l); }
+    this.crystalInst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(2400 * 3).fill(0.3), 3);
     this.crystalInst.castShadow = true; this.crystalInst.count = 0; sc.add(this.crystalInst);
-    this.crystalGlow = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: this.texGlow, color: 0x3a8cb8, size: 34, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true }));
-    sc.add(this.crystalGlow);
+    // torre de poço de madeira (quatro pernas, travessas e roldana no topo)
+    const dg: THREE.BufferGeometry[] = [], dleg = (ax: number, az: number) => { const L = new THREE.Vector3(ax * 0.9, -1, az * 0.9).length(); const c0 = new THREE.CylinderGeometry(0.035, 0.05, L, 5); c0.translate(0, L / 2, 0); const q0 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-ax * 0.9, 1, -az * 0.9).normalize()); c0.applyQuaternion(q0); c0.translate(ax * 0.9, 0, az * 0.9); return c0; };
+    for (const [ax, az] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) dg.push(dleg(ax, az));
+    for (const yy of [0.3, 0.6]) { const w0 = 0.9 * (1 - yy) * 2; for (const [rx, rz, ry] of [[0, 1, 0], [0, -1, 0], [1, 0, 1], [-1, 0, 1]]) { const bx = new THREE.BoxGeometry(w0, 0.04, 0.04); if (ry) bx.rotateY(Math.PI / 2); bx.translate(rx * 0.9 * (1 - yy), yy, rz * 0.9 * (1 - yy)); dg.push(bx); } }
+    dg.push(new THREE.BoxGeometry(0.3, 0.12, 0.3).translate(0, 1.02, 0), new THREE.BoxGeometry(0.55, 0.22, 0.45).translate(1.05, 0.11, 0));
+    this.derricks = new THREE.InstancedMesh(mergeGeometries(dg.map(g0 => { const n0 = g0.index ? g0.toNonIndexed() : g0; if (n0.getAttribute('uv')) n0.deleteAttribute('uv'); return n0; }), false)!, new THREE.MeshStandardMaterial({ color: 0x4e3d2b, roughness: 0.9, metalness: 0 }), 60);
+    this.derricks.castShadow = true; this.derricks.count = 0; sc.add(this.derricks);
+    this.crystalGlow = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 1, visible: false }));
 
     // névoa de guerra suave
     const fc = document.createElement('canvas'); fc.width = MAP_W; fc.height = MAP_H;
@@ -768,7 +769,7 @@ export class GameView {
       if (head && head.kind === kind && head.progress >= 1) { this.beginPlacement(kind); return; }
     }
     const err = w.prodError(this.me, kind);
-    if (err) { this.hud.toast(err, 1800); sfx.error(); if (/Créditos/.test(err)) voice.say('funds'); else if (/Heliponto lotado/.test(err)) voice.say('airfull'); return; }
+    if (err) { this.hud.toast(err, 1800); sfx.error(); if (/Créditos/.test(err)) voice.say('funds'); else if (/Aeródromo lotado/.test(err)) voice.say('airfull'); return; }
     this.cmd({ c: 'prod', k: kind }); sfx.click();
   }
   private beginPlacement(kind: Kind) {
@@ -1264,11 +1265,11 @@ export class GameView {
     this.syncEntities(dt);
     this.processFx();
     this.updateProjectiles();
+    this.updateRaids(dt);
     this.updateParts(dt);
     this.juice(dt);
     this.updateHusks(dt); this.updateScorches(dt); this.updatePools(dt); this.updateChunks(dt); this.updateTracks(dt);
     if (this.crystalRev !== w.crystalRev) { this.crystalRev = w.crystalRev; this.rebuildCrystals(); }
-    (this.crystalGlow.material as THREE.PointsMaterial).opacity = 0.18 + 0.08 * Math.sin(this.clock * 2.4);
     this.fogT += dt;
     if (this.fogT > 0.2) { this.fogT = 0; this.drawFog(); }
     for (const m of w.messages.splice(0)) { if (m.team === this.me) this.hud.toast(m.text); else if (this.role === 'host') this.outMsg.push(m); }
@@ -1329,7 +1330,8 @@ export class GameView {
   /** voo de aviões: nunca param no ar. Circulam em volta da posição lógica (patrulha) e fecham a curva
    *  em passadas de ataque, com inclinação nas curvas (comportamento de "seek" a um ponto em órbita). */
   private fly(e: Entity, r: Rec, dt: number) {
-    const bomber = e.kind === 'bomber', R = bomber ? 85 : 60, spd = bomber ? 95 : 165, alt = bomber ? 74 : 58;
+    // aviões a hélice circulam sobre o ponto da unidade (o avião de ataque voa mais baixo e em círculos menores)
+    const bomber = e.kind === 'bomber', atk = e.kind === 'heli', R = bomber ? 85 : atk ? 46 : 60, spd = bomber ? 95 : atk ? 120 : 165, alt = bomber ? 74 : atk ? 46 : 58;
     if (r.fx === undefined) { r.fx = e.x; r.fz = e.y; r.hd = e.angle; r.bank = 0; r.ph = Math.random() * 6.28; }
     const fighting = !!e.auto || e.order.t === 'attack', rad = fighting ? R * 0.55 : R;
     r.ph! += (spd / rad) * dt * 0.9;
@@ -1344,7 +1346,7 @@ export class GameView {
     r.bank! += (bankT - r.bank!) * Math.min(1, dt * 4);
     r.g.rotation.order = 'YXZ'; r.g.rotation.set(r.bank!, -r.hd!, 0);
     r.g.position.set(r.fx!, alt + Math.sin(this.clock * 1.3 + e.id) * 2, r.fz!);
-    if (this.q !== 'low' && Math.random() < dt * 14) this.emit('smoke', r.fx! - Math.cos(r.hd!) * (bomber ? 30 : 20), alt, r.fz! - Math.sin(r.hd!) * (bomber ? 30 : 20), { s0: 3, s1: 9, life: 0.7, a: 0.28, color: 0xd8d4cc });
+    if (this.q !== 'low' && Math.random() < dt * 14) this.emit('smoke', r.fx! - Math.cos(r.hd!) * (bomber ? 30 : 16), alt, r.fz! - Math.sin(r.hd!) * (bomber ? 30 : 16), { s0: 3, s1: 9, life: 0.7, a: bomber ? 0.28 : 0.18, color: 0xd8d4cc });
   }
 
   // ---- marcas de esteira dinâmicas: veículos deixam rastro no chão, que desbota com o tempo ----
@@ -1620,7 +1622,7 @@ export class GameView {
         const g = buildModel(e.kind, e.faction, this.q !== 'low');
         g.userData.eid = e.id;
         if (this.teamMarks && !e.def.line) this.addTeamMark(g, e);
-        r = { g, t0: this.clock, lx: e.x, ly: e.y, dust: 0, h: g.userData.h ?? 20, head: g.userData.head, spin: g.userData.spin, spinSpeed: g.userData.spinSpeed ?? 0, spinObj: g.userData.spinObj, axis: g.userData.spinAxis ?? 'y', legs: g.userData.legs, barrel: g.userData.barrel, barrelX: g.userData.barrel ? g.userData.barrel.position.x : 0, kick: 0, phase: Math.random() * 6, moving: 0, tm: e.team, fc: e.faction, e };
+        r = { g, t0: this.clock, lx: e.x, ly: e.y, dust: 0, h: g.userData.h ?? 20, head: g.userData.head, spin: g.userData.spin, spinSpeed: g.userData.spinSpeed ?? 0, spinObj: g.userData.spinObj, props: g.userData.props, axis: g.userData.spinAxis ?? 'y', legs: g.userData.legs, barrel: g.userData.barrel, barrelX: g.userData.barrel ? g.userData.barrel.position.x : 0, kick: 0, phase: Math.random() * 6, moving: 0, tm: e.team, fc: e.faction, e };
         this.scene.add(g); this.ents.set(e.id, r);
         if (e.kind === 'trench') this.trenchDirty = true;
         if (e.building && this.clock > 2) { for (let i = 0; i < 6; i++) this.puff(e.x + rnd(-e.def.w * 14, e.def.w * 14), 3, e.y + rnd(-e.def.h * 14, e.def.h * 14), 0xb7a98a); }
@@ -1632,14 +1634,15 @@ export class GameView {
       r.g.position.set(e.x, air ? 42 + Math.sin(this.clock * 2 + e.id) * 1.6 : 0, e.y);
       if (r.head) r.head.rotation.y = -e.angle;
       else if (!e.building) r.g.rotation.y = -e.angle;
-      if (e.kind === 'jet' || e.kind === 'bomber') this.fly(e, r, dt);
+      if (e.kind === 'jet' || e.kind === 'bomber' || e.kind === 'heli') this.fly(e, r, dt);
+      if (r.props) for (const p of r.props) p.rotation.x += dt * 38;
       if (e.building) { const k = Math.min(1, (this.clock - r.t0) / 0.7); r.g.scale.y = this.clock - r.t0 < 0.7 && this.clock > 2 ? Math.max(0.05, k * (2 - k)) : 1; }
       if (r.spin) r.spin.rotation.y += dt * r.spinSpeed * (air ? 1 : 1);
       if (r.spinObj) r.spinObj.rotation[r.axis] += dt * (r.axis === 'y' ? 2 : r.moving > 0.5 || e.cargo < 300 ? 5 : 0);
       // movimento: poeira, pernas, balanço e recuo
       const mv = Math.hypot(e.x - r.lx, e.y - r.ly) / Math.max(dt, 0.001);
       r.moving += ((mv > 14 ? 1 : 0) - r.moving) * Math.min(1, dt * 8);
-      if (!e.building && r.moving > 0.4 && e.team >= 0 && this.nearCam(e.x, e.y)) { if (e.def.category === 'vehicle') this.engAcc[0]++; else if (air) { if (e.kind === 'jet' || e.kind === 'bomber') this.engAcc[2]++; else this.engAcc[1]++; } }
+      if (!e.building && r.moving > 0.4 && e.team >= 0 && this.nearCam(e.x, e.y)) { if (e.def.category === 'vehicle') this.engAcc[0]++; else if (air) this.engAcc[2]++; }
       if (!e.building && !air && e.def.category === 'vehicle' && r.moving > 0.4) this.stampTrack(e, r);
       if (!e.building && !air) {
         r.phase += dt * Math.min(mv, 70) * 0.22;
@@ -1727,30 +1730,39 @@ export class GameView {
   private rebuildCrystals() {
     const w = this.world, m = new THREE.Matrix4(), pos: number[] = [];
     let n = 0;
-    const q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+    const q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
+    const tints = [0x3e4a31, 0x6e2f22, 0x3a3a36, 0x5a4a2a];
     for (let i = 0; i < MAP_W * MAP_H && n < 2380; i++) {
       const a = w.crystal[i];
       if (a < 10 || !w.explored[i]) continue;
       const x = (i % MAP_W) * TILE, y = Math.floor(i / MAP_W) * TILE, f = Math.min(1, a / 300), k = f > 0.6 ? 3 : f > 0.25 ? 2 : 1;
       for (let j = 0; j < k; j++) {
         const hx = Math.sin(i * 12.9 + j * 78.2) * 0.5 + 0.5, hy = Math.sin(i * 39.3 + j * 11.1) * 0.5 + 0.5, hz = Math.sin(i * 7.7 + j * 3.1) * 0.5 + 0.5;
-        const s = 3.2 + f * 3.6 + hz * 1.5;
-        p.set(x + 6 + hx * (TILE - 12), s, y + 6 + hy * (TILE - 12));
-        q.setFromEuler(new THREE.Euler((hz - 0.5) * 0.5, hx * 6, (hy - 0.5) * 0.5));
-        sc.set(s * 0.9, s * 1.05, s * 0.9);
-        m.compose(p, q, sc); this.crystalInst.setMatrixAt(n++, m);
+        const s0 = 5.4 + hz * 0.8, lying = hz > 0.82;
+        p.set(x + 6 + hx * (TILE - 12), lying ? s0 * 0.5 : 0, y + 6 + hy * (TILE - 12));
+        q.setFromEuler(new THREE.Euler(lying ? Math.PI / 2 : 0, hx * 6, 0));
+        sc.set(s0, s0, s0);
+        m.compose(p, q, sc); this.crystalInst.setMatrixAt(n, m);
+        this.crystalInst.setColorAt(n++, col.setHex(tints[(i + j) % tints.length]));
       }
       pos.push(x + TILE / 2, 6, y + TILE / 2);
     }
     this.crystalInst.count = n; this.crystalInst.instanceMatrix.needsUpdate = true;
-    // brilho no chão sob cada casa de cristal e luzes pontuais nos maiores campos
+    if (this.crystalInst.instanceColor) this.crystalInst.instanceColor.needsUpdate = true;
+    // poças de óleo sob cada casa do campo e torres de poço no centro dos maiores campos
     let g2 = 0; const cells = new Map<number, { x: number; y: number; n: number }>();
     for (let k = 0; k < pos.length && g2 < 1200; k += 3) {
-      m.compose(p.set(pos[k], 0.6, pos[k + 2]), q.identity(), sc.set(TILE * 1.9, 1, TILE * 1.9)); this.crystalPool.setMatrixAt(g2++, m);
+      const h = Math.sin(pos[k] * 0.37 + pos[k + 2] * 0.11) * 0.5 + 0.5;
+      m.compose(p.set(pos[k] + (h - 0.5) * 10, 0.6, pos[k + 2] - (h - 0.5) * 8), q.setFromEuler(new THREE.Euler(0, h * 6, 0)), sc.set(TILE * (0.75 + h * 0.45), 1, TILE * (0.55 + h * 0.35))); this.crystalPool.setMatrixAt(g2++, m);
       const key = Math.floor(pos[k] / 320) * 100 + Math.floor(pos[k + 2] / 320), c = cells.get(key) ?? { x: 0, y: 0, n: 0 }; c.x += pos[k]; c.y += pos[k + 2]; c.n++; cells.set(key, c);
     }
     this.crystalPool.count = g2; this.crystalPool.instanceMatrix.needsUpdate = true;
-    [...cells.values()].sort((a2, b2) => b2.n - a2.n).forEach((c, i) => { const l = this.crystalLights[i]; if (l) { l.position.set(c.x / c.n, 22, c.y / c.n); l.intensity = Math.min(1, c.n / 8) * 7; } });
+    let d = 0;
+    for (const c of cells.values()) {
+      if (c.n < 5 || d >= 60) continue;
+      m.compose(p.set(c.x / c.n + 14, 0, c.y / c.n - 10), q.identity(), sc.set(30, 46, 30)); this.derricks.setMatrixAt(d++, m);
+    }
+    this.derricks.count = d; this.derricks.instanceMatrix.needsUpdate = true;
     const geo = this.crystalGlow.geometry;
     const oldAttr = geo.getAttribute('position') as THREE.BufferAttribute | undefined;
     if (oldAttr && oldAttr.array.length >= pos.length) {
@@ -1794,6 +1806,7 @@ export class GameView {
       if (f.t === 'boom') { sfx.boom(f.s, this.spat(f.x, f.y)); this.explosion(f.x, f.y, f.s); this.combat = Math.min(1, this.combat + 0.18 + f.s * 0.08); }
       else if (f.t === 'muzzle') { this.kickNear(f.x, f.y); sfx.shoot(f.k, this.spat(f.x, f.y), f.u); this.muzzle(f.x, f.y, f.a, f.k); this.combat = Math.min(1, this.combat + 0.012); }
       else if (f.t === 'blood') this.bloodFx(f.x, f.y, f.s);
+      else if (f.t === 'raid') this.raid(f.x, f.y, f.f);
       else if (f.t === 'heal') { for (let i = 0; i < 6; i++) this.emit('star', f.x + rnd(-6, 6), 14, f.y + rnd(-6, 6), { vy: rnd(14, 30), s0: 4, s1: 1, life: 0.9, a: 0.95, color: 0x6dff8a }); }
       else { sfx.hit(this.spat(f.x, f.y)); this.hitSparks(f.x, f.y); this.combat = Math.min(1, this.combat + 0.03); }
     }
@@ -1893,10 +1906,11 @@ export class GameView {
       for (let i = 0; i < 5; i++) { const d = 6 + i * 9; this.emit('fire', x + Math.cos(ang) * d + rnd(-3, 3), 9 + i * 0.6, y + Math.sin(ang) * d + rnd(-3, 3), { vy: 6, s0: 6 + i * 3, s1: 12 + i * 4, life: 0.3 + i * 0.05, a: 0.9, color: i < 2 ? 0xffd27a : 0xff6a1a, tex: pick(this.fx.fire), spin: rnd(-3, 3) }); }
       this.puff(x + Math.cos(ang) * 40, 14, y + Math.sin(ang) * 40, 0x3a332c, 0.4); return;
     }
-    const c = k === 'laser' ? 0x66e0ff : 0xffd37a;
-    this.emit('fire', x, 13, y, { s0: k === 'laser' ? 14 : 12, s1: 3, life: 0.1, a: 1, color: c });
+    // 'laser' é o tipo interno do disparo de canhão pesado: clarão grande de pólvora e fumaça
+    const heavy = k === 'laser' || k === 'shell';
+    this.emit('fire', x, 13, y, { s0: heavy ? 16 : 12, s1: 3, life: heavy ? 0.13 : 0.1, a: 1, color: 0xffc46a });
     this.emit('fire', x + Math.cos(ang) * 9, 13, y + Math.sin(ang) * 9, { s0: 8, s1: 2, life: 0.08, a: 1, color: 0xffffff });
-    if (k === 'shell' || k === 'rocket') this.puff(x, 12, y, 0xbdb4a0, 0.45);
+    if (heavy || k === 'rocket') this.puff(x + Math.cos(ang) * 6, 12, y + Math.sin(ang) * 6, 0xbdb4a0, heavy ? 0.7 : 0.45);
   }
   /** Flash de tela, brilho de explosões, anúncios de abates e música reativa. */
   private juice(dt: number) {
@@ -1948,6 +1962,28 @@ export class GameView {
     this.emit('ring', x, 3, y, { s0: 12, s1: 80, life: 0.7, a: 0.9, color: 0xffd54a });
   }
 
+  /** Bombardeio aéreo: três bombardeiros quadrimotores cruzam o alvo em formação (só visual; o dano vem do mundo). */
+  private raids: { g: THREE.Group; t: number; x0: number; z0: number; dx: number; dz: number }[] = [];
+  private raid(x: number, y: number, f: Entity['faction']) {
+    const a = Math.random() * 6.2832, dx = Math.cos(a), dz = Math.sin(a), L = 900;
+    for (let i = 0; i < 3; i++) {
+      const g = buildModel('bomber', f); g.scale.setScalar(1.25);
+      const side = (i - 1) * 46, back = Math.abs(i - 1) * 40;
+      const x0 = x - dx * (L + back) - dz * side, z0 = y - dz * (L + back) + dx * side;
+      g.rotation.order = 'YXZ'; g.rotation.y = -a; g.position.set(x0, 96 + i * 4, z0);
+      this.scene.add(g); this.raids.push({ g, t: 0, x0, z0, dx, dz });
+    }
+  }
+  private updateRaids(dt: number) {
+    for (let i = this.raids.length - 1; i >= 0; i--) {
+      const r = this.raids[i]; r.t += dt;
+      const d = r.t * 300; r.g.position.x = r.x0 + r.dx * d; r.g.position.z = r.z0 + r.dz * d;
+      for (const p of (r.g.userData.props ?? []) as THREE.Object3D[]) p.rotation.x += dt * 38;
+      if (this.q !== 'low' && Math.random() < dt * 10) this.emit('smoke', r.g.position.x - r.dx * 40, r.g.position.y, r.g.position.z - r.dz * 40, { s0: 4, s1: 12, life: 0.9, a: 0.22, color: 0xd8d4cc });
+      if (r.t > 6.5) { this.scene.remove(r.g); dispose(r.g); this.raids.splice(i, 1); }
+    }
+  }
+
   /** Projéteis: um InstancedMesh por tipo (1 draw call por tipo, por mais balas que haja na tela). */
   private projInst = new Map<string, THREE.InstancedMesh>();
   private projM = new THREE.Matrix4();
@@ -1962,7 +1998,7 @@ export class GameView {
       let im = this.projInst.get(key);
       if (!im) {
         const mk = (g: THREE.BufferGeometry, color: number, ei = 2) => { const mt = new THREE.MeshBasicMaterial({ color }); if (this.composer) mt.color.multiplyScalar(ei); const m = new THREE.InstancedMesh(g, mt, GameView.PROJ_MAX); m.frustumCulled = false; m.count = 0; return m; };
-        im = key === 'laser' ? mk(new THREE.BoxGeometry(34, 1.8, 1.8), 0xa8f1ff)
+        im = key === 'laser' ? mk(new THREE.BoxGeometry(16, 1.7, 1.7), 0xffa64a) // granada perfurante com traçante
           : key === 'bullet' ? mk(new THREE.BoxGeometry(11, 1.1, 1.1), 0xffe28a)
           : key === 'rocket' ? mk(new THREE.CylinderGeometry(1.5, 1.5, 11, 6).rotateZ(Math.PI / 2), 0xe6e9ee)
           : mk(new THREE.SphereGeometry(2.8, 8, 6), 0xffc266);
@@ -1971,7 +2007,7 @@ export class GameView {
       const i = used.get(key) ?? 0; if (i >= GameView.PROJ_MAX) continue; used.set(key, i + 1);
       this.projQ.setFromAxisAngle(up, -p.angle); this.projP.set(p.x, 13, p.y);
       im.setMatrixAt(i, this.projM.compose(this.projP, this.projQ, this.projS));
-      if (key === 'laser') this.emit('fire', p.x - Math.cos(p.angle) * 14, 13, p.y - Math.sin(p.angle) * 14, { s0: 7, s1: 2, life: 0.16, a: 0.8, color: 0x4fc8ff });
+      if (key === 'laser') this.emit('fire', p.x - Math.cos(p.angle) * 9, 13, p.y - Math.sin(p.angle) * 9, { s0: 5, s1: 1.5, life: 0.14, a: 0.8, color: 0xff8a2a });
       else if (key === 'bullet' && Math.random() < 0.7) this.emit('fire', p.x - Math.cos(p.angle) * 6, 13, p.y - Math.sin(p.angle) * 6, { s0: 3.5, s1: 1, life: 0.12, a: 0.7, color: 0xffb040 });
       else if (key !== 'rocket' && key !== 'bullet' && Math.random() < 0.7) this.emit('fire', p.x, 13, p.y, { s0: 8, s1: 2, life: 0.2, a: 0.8, color: 0xff7a22 });
       if (key === 'rocket' && Math.random() < 0.6) this.emit('smoke', p.x, 13, p.y, { s0: 4, s1: 10, life: 0.5, a: 0.5, color: 0xdddddd });
@@ -2075,9 +2111,9 @@ export class GameView {
           c.fillStyle = 'rgba(0,0,0,.78)'; c.fillRect(bx - 1.5, by - 1.5, bw + 3, 7);
           c.fillStyle = tcol.main; c.fillRect(bx - 1.5, by - 4, bw + 3, 2.5); // faixa na cor do slot
           c.fillStyle = f > 0.5 ? '#4cd964' : f > 0.25 ? '#ffcc00' : '#ff3b30'; c.fillRect(bx, by, bw * f, 4);
-          if (sel && e.kind === 'harvester' && mine) { c.fillStyle = '#3fb8ff'; c.fillRect(bx, by + 6, bw * (e.cargo / 300), 2.5); }
+          if (sel && e.kind === 'harvester' && mine) { c.fillStyle = '#d9a441'; c.fillRect(bx, by + 6, bw * (e.cargo / 300), 2.5); }
         }
-        for (let k = 1; k < e.tech; k++) { const px = bx + 4 + (k - 1) * 9, py = by - 5; c.fillStyle = '#7fe6ff'; c.beginPath(); c.moveTo(px, py - 4); c.lineTo(px + 3.5, py); c.lineTo(px, py + 4); c.lineTo(px - 3.5, py); c.closePath(); c.fill(); }
+        for (let k = 1; k < e.tech; k++) { const px = bx + 4 + (k - 1) * 9, py = by - 5; c.fillStyle = '#e0b84a'; c.beginPath(); c.moveTo(px, py - 4); c.lineTo(px + 3.5, py); c.lineTo(px, py + 4); c.lineTo(px - 3.5, py); c.closePath(); c.fill(); }
         if (!e.building) for (let k = 1; k < e.vet; k++) {
           const cx = bx + bw - 5 - (k - 1) * 8, cy = by - 5; c.strokeStyle = '#ffd54a'; c.lineWidth = 2.2;
           c.beginPath(); c.moveTo(cx - 3.5, cy + 2.5); c.lineTo(cx, cy - 1); c.lineTo(cx + 3.5, cy + 2.5); c.stroke();
