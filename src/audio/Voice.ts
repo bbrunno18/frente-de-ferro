@@ -16,29 +16,31 @@ void sfx.loadFiles(groups);
 export const VOICE_MIX = { narrator: 1.0, troops: 0.75 };
 type Line = { pt: string[]; en: string[]; prio: number; cd: number; radio?: boolean };
 const L: Record<string, Line> = {
-  built: { pt: ['Construção concluída.'], en: ['Construction complete.'], prio: 2, cd: 2, radio: true },
-  inf: { pt: ['Unidade pronta.'], en: ['Unit ready.'], prio: 1, cd: 4, radio: true },
-  veh: { pt: ['Veículo pronto.'], en: ['Vehicle ready.'], prio: 1, cd: 4, radio: true },
-  air: { pt: ['Aeronave pronta.'], en: ['Aircraft ready.'], prio: 1, cd: 4, radio: true },
-  attack: { pt: ['Nossa base está sob ataque!', 'Base sob ataque!'], en: ['Our base is under attack!'], prio: 4, cd: 18, radio: true },
+  built: { pt: ['Construção concluída.', 'Obra concluída.'], en: ['Construction complete.'], prio: 2, cd: 2, radio: true },
+  inf: { pt: ['Unidade pronta.', 'Tropas prontas para o combate.', 'Reforços chegaram.'], en: ['Unit ready.', 'Reinforcements have arrived.'], prio: 1, cd: 4, radio: true },
+  veh: { pt: ['Veículo pronto.', 'Blindado pronto para a batalha.'], en: ['Vehicle ready.'], prio: 1, cd: 4, radio: true },
+  air: { pt: ['Aeronave pronta.', 'Esquadrão pronto para decolar.'], en: ['Aircraft ready.'], prio: 1, cd: 4, radio: true },
+  attack: { pt: ['Nossa base está sob ataque!', 'Base sob ataque!', 'O inimigo atacou a base!'], en: ['Our base is under attack!'], prio: 4, cd: 18, radio: true },
+  contact: { pt: ['Tropas sob fogo inimigo!', 'Contato inimigo!'], en: ['Troops under fire!', 'Enemy contact!'], prio: 2, cd: 25, radio: true },
+  harv: { pt: ['Caminhão-tanque sob ataque!'], en: ['Fuel truck under attack!'], prio: 3, cd: 14, radio: true },
   lowpower: { pt: ['Energia baixa.'], en: ['Low power.'], prio: 3, cd: 20, radio: true },
   rank: { pt: ['Unidade promovida.'], en: ['Unit promoted.'], prio: 1, cd: 8, radio: true },
   wave: { pt: ['Forças inimigas se aproximando.'], en: ['Enemy forces approaching.'], prio: 3, cd: 10, radio: true },
   spready: { pt: ['Apoio de fogo pronto.'], en: ['Fire support ready.'], prio: 3, cd: 30, radio: true },
   splaunch: { pt: ['Ataque autorizado.'], en: ['Strike authorized.'], prio: 3, cd: 5, radio: true },
-  lost: { pt: ['Unidade perdida.'], en: ['Unit lost.'], prio: 1, cd: 12, radio: true },
-  bldlost: { pt: ['Construção perdida.'], en: ['Building lost.'], prio: 3, cd: 6, radio: true },
+  lost: { pt: ['Unidade perdida.', 'Perdemos homens.'], en: ['Unit lost.'], prio: 1, cd: 12, radio: true },
+  bldlost: { pt: ['Construção perdida.', 'Perdemos uma construção.'], en: ['Building lost.'], prio: 3, cd: 6, radio: true },
   captured: { pt: ['Construção capturada.'], en: ['Building captured.'], prio: 3, cd: 4, radio: true },
   funds: { pt: ['Créditos insuficientes.'], en: ['Insufficient funds.'], prio: 2, cd: 6, radio: true },
   win: { pt: ['Missão cumprida.', 'Vitória.'], en: ['Mission accomplished.'], prio: 5, cd: 1, radio: true },
   lose: { pt: ['Missão fracassada.'], en: ['Mission failed.'], prio: 5, cd: 1, radio: true },
   airfull: { pt: ['Aeródromo lotado.'], en: ['Airfield full.'], prio: 2, cd: 6, radio: true },
   // respostas das tropas
-  selInf: { pt: ['Às ordens!', 'Pronto, comandante!', 'Na escuta.', 'Fala, comandante.'], en: ['Yes, sir!', 'Ready, commander!', 'Standing by.'], prio: 0, cd: 1.4 },
-  selVeh: { pt: ['Blindado em posição.', 'Motores ligados.', 'Aguardando ordens.'], en: ['Armor in position.', 'Engines running.', 'Awaiting orders.'], prio: 0, cd: 1.4 },
-  selAir: { pt: ['Piloto na escuta.', 'Pronto para decolar.'], en: ['Pilot standing by.', 'Ready for takeoff.'], prio: 0, cd: 1.4 },
-  move: { pt: ['Em movimento!', 'Entendido.', 'Positivo.', 'A caminho.'], en: ['Moving out!', 'Understood.', 'Affirmative.', 'On my way.'], prio: 0, cd: 1.2 },
-  atk: { pt: ['Fogo à vontade!', 'Atacando!', 'Alvo confirmado.'], en: ['Open fire!', 'Attacking!', 'Target confirmed.'], prio: 0, cd: 1.2 },
+  selInf: { pt: ['Às ordens!', 'Pronto, comandante!', 'Na escuta.', 'Fala, comandante.', 'Pelotão em posição.', 'Qual é o alvo?'], en: ['Yes, sir!', 'Ready, commander!', 'Standing by.'], prio: 0, cd: 1.4 },
+  selVeh: { pt: ['Blindado em posição.', 'Motores ligados.', 'Aguardando ordens.', 'Canhão carregado.', 'Tripulação pronta.'], en: ['Armor in position.', 'Engines running.', 'Awaiting orders.'], prio: 0, cd: 1.4 },
+  selAir: { pt: ['Piloto na escuta.', 'Pronto para decolar.', 'Céu limpo, comandante.'], en: ['Pilot standing by.', 'Ready for takeoff.'], prio: 0, cd: 1.4 },
+  move: { pt: ['Em movimento!', 'Entendido.', 'Positivo.', 'A caminho.', 'Avançando!', 'Vamos, vamos!'], en: ['Moving out!', 'Understood.', 'Affirmative.', 'On my way.'], prio: 0, cd: 1.2 },
+  atk: { pt: ['Fogo à vontade!', 'Atacando!', 'Alvo confirmado.', 'Abrir fogo!', 'Acabem com eles!', 'Pela vitória!'], en: ['Open fire!', 'Attacking!', 'Target confirmed.'], prio: 0, cd: 1.2 },
 };
 
 class VoiceImpl {

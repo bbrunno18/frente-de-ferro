@@ -20,7 +20,8 @@ import { tooltip } from '../ui/Tooltip';
 import { drawTerrain, drawTerrainBump, roadPoints } from '../ui/sprites';
 import { buildModel, dispose, mat, setGlbEnabled } from '../ui/models';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { sfx, type Spatial } from '../audio/Sfx';
+import { sfx, type EngineMix, type Spatial } from '../audio/Sfx';
+import type { Loop } from '../audio/soundbank';
 import { Storage } from '../systems/Storage';
 import { music } from '../audio/Music';
 import { voice } from '../audio/Voice';
@@ -222,7 +223,7 @@ export class GameView {
     this.dpr = Math.min(window.devicePixelRatio || 1, this.q === 'high' ? 2 : this.q === 'med' ? 1.5 : 1);
     // Celular: limita os pixels desenhados (~1,3 milhão) para não estourar a memória de vídeo
     if (coarse0) this.dpr = Math.max(0.75, Math.min(this.dpr, Math.sqrt(1.3e6 / Math.max(1, innerWidth * innerHeight))));
-    music.play('battle'); sfx.ambience(true, (MAPS.find(m => m.id === this.opts.mapId)?.biome ?? 'grass') === 'desert');
+    music.play('battle'); sfx.ambience(true, this.windy);
     this.initRenderer();
     this.initScene();
     if (Storage.data.dusk) this.applyDusk();
@@ -704,7 +705,9 @@ export class GameView {
   }
 
   private ambOn = false;
-  unlockAudio() { sfx.unlock(); if (!this.ambOn && sfx.bus) { this.ambOn = true; sfx.ambience(true, (MAPS.find(m => m.id === this.opts.mapId)?.biome ?? 'grass') === 'desert'); } }
+  /** deserto e neve: só vento; campo e bosque: vento com pássaros */
+  private get windy() { const b = MAPS.find(m => m.id === this.opts.mapId)?.biome ?? 'grass'; return b === 'desert' || b === 'snow'; }
+  unlockAudio() { sfx.unlock(); if (!this.over) music.play('battle'); if (!this.ambOn && sfx.bus) { this.ambOn = true; sfx.ambience(true, this.windy); } }
 
   // ---------- rede ----------
   private setupNet() {
@@ -1043,7 +1046,7 @@ export class GameView {
   private repairSelected() {
     const bs = this.selection.filter(e => e.alive && e.building && e.team === this.me);
     if (!bs.length) { this.hud.toast('Selecione uma construção para reparar', 2000); sfx.error(); return; }
-    this.cmd({ c: 'rep', ids: bs.map(b => b.id) }); sfx.ready();
+    this.cmd({ c: 'rep', ids: bs.map(b => b.id) }); sfx.repair();
   }
 
   private toggleAMove(): boolean {
@@ -1275,7 +1278,7 @@ export class GameView {
     for (const m of w.messages.splice(0)) { if (m.team === this.me) this.hud.toast(m.text); else if (this.role === 'host') this.outMsg.push(m); }
     for (const s of w.sounds.splice(0)) {
       if (s.team !== this.me) { if (this.role === 'host') this.outSnd.push(s); continue; }
-      if (s.s === 'alert') sfx.alert(); else if (s.s === 'lowpower') sfx.lowPower(); else if (s.s === 'ready') sfx.ready(); else if (s.s === 'rank') sfx.rank(); else sfx.wave();
+      if (s.s === 'alert') sfx.alert(); else if (s.s === 'lowpower') sfx.lowPower(); else if (s.s === 'ready') { if (s.k && DEFS[s.k].building) sfx.built(); else sfx.ready(); } else if (s.s === 'rank') sfx.rank(); else if (s.s === 'wave') sfx.wave();
       if (s.s === 'rank' && w.entities.some(e => e.team === this.me && e.alive && e.vet >= 3)) Achievements.unlock('elite');
       if (s.s === 'ready' && s.k) { const d = DEFS[s.k]; voice.say(d.building ? 'built' : d.category === 'infantry' ? 'inf' : d.category === 'air' ? 'air' : 'veh'); }
       else voice.say(s.s === 'alert' ? 'attack' : s.s);
@@ -1612,7 +1615,7 @@ export class GameView {
   private syncEntities(dt: number) {
     const w = this.world, seen = new Set<number>();
     if (this.trenchDirty || this.clock - this.trenchT > 1) { this.trenchT = this.clock; this.trenchDirty = false; this.joinTrenches(); }
-    this.engAcc = [0, 0, 0];
+    this.eng = {};
     for (const e of w.entities) {
       if (!e.alive) continue;
       seen.add(e.id);
@@ -1642,7 +1645,13 @@ export class GameView {
       // movimento: poeira, pernas, balanço e recuo
       const mv = Math.hypot(e.x - r.lx, e.y - r.ly) / Math.max(dt, 0.001);
       r.moving += ((mv > 14 ? 1 : 0) - r.moving) * Math.min(1, dt * 8);
-      if (!e.building && r.moving > 0.4 && e.team >= 0 && this.nearCam(e.x, e.y)) { if (e.def.category === 'vehicle') this.engAcc[0]++; else if (air) this.engAcc[2]++; }
+      if (!e.building && e.team >= 0 && r.g.visible && this.nearCam(e.x, e.y)) {
+        if (air) this.hum(e.kind === 'bomber' ? 'bomber' : 'prop', r.g.position.x, r.g.position.z, 0.9);
+        else if (e.def.category === 'vehicle') {
+          const wheels = e.kind === 'buggy' || e.kind === 'raider' || e.kind === 'harvester' || e.kind === 'mlrs', go = 0.22 + 0.78 * r.moving; // parado, o motor fica em marcha lenta
+          this.hum(wheels ? 'truck' : 'tank', e.x, e.y, 0.55 * go); if (!wheels && r.moving > 0.4) this.hum('tracks', e.x, e.y, 0.5 * r.moving);
+        } else if (r.moving > 0.4) this.hum('feet', e.x, e.y, 0.3);
+      }
       if (!e.building && !air && e.def.category === 'vehicle' && r.moving > 0.4) this.stampTrack(e, r);
       if (!e.building && !air) {
         r.phase += dt * Math.min(mv, 70) * 0.22;
@@ -1671,7 +1680,7 @@ export class GameView {
     for (const [id, r] of this.ents) if (!seen.has(id)) {
       const d = r.e, dead = d && d.hp <= 0 && r.g.visible && d.def.armor !== 'air' && (d.building || d.def.category === 'vehicle') && !d.def.line;
       if (d && d.hp <= 0 && r.g.visible && d.def.category === 'infantry') { this.makeBody(r.g); sfx.die(this.spat(d.x, d.y)); if (d.team === this.me) voice.say('lost'); }
-      else if (dead) { this.makeHusk(r.g, d!.building); if (d!.team === this.me) voice.say(d!.building ? 'bldlost' : 'lost'); } else { this.scene.remove(r.g); dispose(r.g); }
+      else if (dead) { this.makeHusk(r.g, d!.building); if (d!.building) sfx.collapse(this.spat(d!.x, d!.y)); if (d!.team === this.me) voice.say(d!.building ? 'bldlost' : 'lost'); } else { this.scene.remove(r.g); dispose(r.g); }
       this.ents.delete(id);
     }
     if (this.dust) {
@@ -1703,6 +1712,7 @@ export class GameView {
           }
         }
       }
+      this.fires = this.wrecks.filter(wk => this.nearCam(wk.x, wk.z)).slice(0, 8);
       for (const wk of this.wrecks) if (Math.random() < 0.35 && this.nearCam(wk.x, wk.z) && this.q !== 'low') this.emit('smoke', wk.x + rnd(-4, 4), 12, wk.z + rnd(-4, 4), { vy: rnd(10, 18), vx: rnd(2, 7), s0: 5, s1: 18, life: 2.4, a: 0.3, color: 0x2e2a26 });
       for (const e of w.entities) {
         if (e.alive && !e.building && e.def.category === 'vehicle' && e.hp < e.maxHp * 0.5 && w.isVisible(e) && this.nearCam(e.x, e.y)) {
@@ -1719,11 +1729,16 @@ export class GameView {
   }
   /** Panorama (esquerda/direita) e volume pela posição na tela: o som de longe é mais baixo. */
   private spat(x: number, y: number): Spatial {
-    const dx = x - this.target.x, dist = Math.hypot(dx, y - this.target.z);
-    return { pan: Math.max(-1, Math.min(1, dx / (this.camDist * 1.1))), gain: Math.max(0.25, Math.min(1, 1.15 - dist / (this.camDist * 1.7))) };
+    const dx = x - this.target.x, R = this.camDist * 1.05;
+    return { pan: Math.max(-1, Math.min(1, dx / R)), dist: Math.hypot(dx, y - this.target.z) / R, zoom: Math.max(0.55, Math.min(1.1, Math.sqrt(420 / this.camDist))) };
+  }
+  /** soma um motor/passo/fogo ao laço contínuo correspondente, com peso pela distância da câmera */
+  private hum(k: Loop, x: number, y: number, w = 1) {
+    const s = this.spat(x, y), g = w * (s.zoom ?? 1) / (1 + (s.dist! * 2) ** 2), a = (this.eng[k] ??= { g: 0, pan: 0 });
+    a.pan = (a.pan * a.g + s.pan! * g) / (a.g + g); a.g += g;
   }
   private ctxKey = '\u0000';
-  private engT = 0; private engH = 0; private engJ = 0; private engAcc = [0, 0, 0];
+  private eng: EngineMix = {}; private fires: { x: number; z: number }[] = [];
   private nearCam(x: number, y: number) { return Math.hypot(x - this.target.x, y - this.target.z) < this.camDist * 1.6; }
 
   // ---------- cristais / névoa ----------
@@ -1804,11 +1819,11 @@ export class GameView {
       if (f.t === 'rank') { this.rankFx(f.x, f.y, f.v); if (near) sfx.rank(); continue; }
       if (!near) continue;
       if (f.t === 'boom') { sfx.boom(f.s, this.spat(f.x, f.y)); this.explosion(f.x, f.y, f.s); this.combat = Math.min(1, this.combat + 0.18 + f.s * 0.08); }
-      else if (f.t === 'muzzle') { this.kickNear(f.x, f.y); sfx.shoot(f.k, this.spat(f.x, f.y), f.u); this.muzzle(f.x, f.y, f.a, f.k); this.combat = Math.min(1, this.combat + 0.012); }
+      else if (f.t === 'muzzle') { this.kickNear(f.x, f.y); sfx.shoot(f.k, this.spat(f.x, f.y), f.u, f.f); this.muzzle(f.x, f.y, f.a, f.k); this.combat = Math.min(1, this.combat + 0.012); }
       else if (f.t === 'blood') this.bloodFx(f.x, f.y, f.s);
-      else if (f.t === 'raid') this.raid(f.x, f.y, f.f);
+      else if (f.t === 'raid') { this.raid(f.x, f.y, f.f); sfx.raid(this.spat(f.x, f.y)); }
       else if (f.t === 'heal') { for (let i = 0; i < 6; i++) this.emit('star', f.x + rnd(-6, 6), 14, f.y + rnd(-6, 6), { vy: rnd(14, 30), s0: 4, s1: 1, life: 0.9, a: 0.95, color: 0x6dff8a }); }
-      else { sfx.hit(this.spat(f.x, f.y)); this.hitSparks(f.x, f.y); this.combat = Math.min(1, this.combat + 0.03); }
+      else { sfx.hit(this.spat(f.x, f.y), f.m); this.hitSparks(f.x, f.y, f.m); this.combat = Math.min(1, this.combat + 0.03); }
     }
   }
 
@@ -1897,9 +1912,15 @@ export class GameView {
       m.position.set(x, 0.5, y); m.renderOrder = 1; this.scene.add(m); this.decals.push({ m, t: 0 });
     }
   }
-  private hitSparks(x: number, y: number) {
-    this.emit('fire', x, 12, y, { s0: 9, s1: 2, life: 0.1, a: 1, color: 0xffffff });
-    for (let i = 0; i < 4; i++) { const a = rnd(0, 6.28), v = rnd(30, 90); this.emit('fire', x, 12, y, { vx: Math.cos(a) * v, vy: rnd(20, 70), vz: Math.sin(a) * v, s0: 3, s1: 1, life: rnd(0.2, 0.4), a: 1, color: 0xffe08a, g: 200 }); }
+  /** impacto: faíscas no aço, pó de tijolo na alvenaria, terra no chão */
+  private hitSparks(x: number, y: number, m?: 'metal' | 'brick') {
+    if (m === 'metal') {
+      this.emit('fire', x, 12, y, { s0: 9, s1: 2, life: 0.1, a: 1, color: 0xffffff });
+      for (let i = 0; i < 4; i++) { const a = rnd(0, 6.28), v = rnd(30, 90); this.emit('fire', x, 12, y, { vx: Math.cos(a) * v, vy: rnd(20, 70), vz: Math.sin(a) * v, s0: 3, s1: 1, life: rnd(0.2, 0.4), a: 1, color: 0xffe08a, g: 200 }); }
+      return;
+    }
+    const c = m === 'brick' ? 0x9a7a66 : 0x7a6a50, h = m === 'brick' ? 14 : 3;
+    for (let i = 0; i < 3; i++) this.emit('smoke', x + rnd(-3, 3), h, y + rnd(-3, 3), { vx: rnd(-8, 8), vy: rnd(18, 42), vz: rnd(-8, 8), s0: 3, s1: 11, life: rnd(0.4, 0.7), a: 0.6, color: c, g: 60 });
   }
   private muzzle(x: number, y: number, ang: number, k: string) {
     if (k === 'flame') {
@@ -1921,8 +1942,8 @@ export class GameView {
     for (const L of this.lights) { if (L.t > 0) { L.t -= dt; L.l.intensity *= Math.pow(0.0008, dt); if (L.t <= 0) L.l.intensity = 0; } }
     this.combat = Math.max(0, this.combat - dt * 0.14);
     music.setIntensity(this.paused || this.over ? 0 : this.combat);
-    this.engT = this.engAcc[0]; this.engH = this.engAcc[1]; this.engJ = this.engAcc[2];
-    if (this.paused || this.over) sfx.quiet(); else sfx.mix(this.engT, this.engH, this.engJ, this.combat);
+    for (const f of this.fires) this.hum('fire', f.x, f.z, 0.4);
+    if (this.paused || this.over) sfx.quiet(); else sfx.mix(this.eng, this.combat);
     if (this.over) return;
     // sequência de abates
     const kills = w.teams[me].kills;

@@ -25,6 +25,8 @@ export interface TeamState {
 }
 /** Superpoder: recarga em segundos; exige Central de Radar. */
 export const SP_CD = 150;
+/** intervalo mínimo entre avisos de ataque (s): base, caminhão-tanque, tropas */
+const WARN_GAP = [12, 14, 25];
 export const SP_START = 60;
 export const SP_RADIUS = 5.5; // tiles
 export interface Strike { t: number; x: number; y: number; dmg: number; r: number; team: Team; big: boolean }
@@ -34,13 +36,13 @@ export interface Projectile {
 }
 export type Fx =
   | { t: 'boom'; x: number; y: number; s: number }
-  | { t: 'muzzle'; x: number; y: number; a: number; k: ProjectileKind | 'flame'; u?: Kind }
-  | { t: 'hit'; x: number; y: number }
+  | { t: 'muzzle'; x: number; y: number; a: number; k: ProjectileKind | 'flame'; u?: Kind; f?: Faction }
+  | { t: 'hit'; x: number; y: number; m?: 'metal' | 'brick' }
   | { t: 'rank'; x: number; y: number; v: number }
   | { t: 'blood'; x: number; y: number; s: number }
   | { t: 'heal'; x: number; y: number }
   | { t: 'raid'; x: number; y: number; f: Faction };
-export type SoundId = 'alert' | 'lowpower' | 'ready' | 'wave' | 'rank';
+export type SoundId = 'alert' | 'contact' | 'harv' | 'lowpower' | 'ready' | 'wave' | 'rank';
 export interface TeamMsg { team: Team; text: string }
 export interface TeamSound { team: Team; s: SoundId; k?: Kind }
 
@@ -133,7 +135,8 @@ export class World {
   private checkT = 0;
   lastAlert: ({ x: number; y: number } | null)[] = [null, null, null, null];
   /** instante do último aviso "Base sob ataque" por time (o minimapa usa para o ping) */
-  lastWarn = [-99, -99, -99, -99];
+  /** hora do último aviso de ataque, por time: [base, caminhão-tanque, tropas] */
+  lastWarn = Array.from({ length: 4 }, () => [-99, -99, -99]);
   private lastLow = [false, false, false, false];
 
   constructor(opts: WorldOpts) {
@@ -874,7 +877,7 @@ export class World {
       target: t, raw: d.damage * e.dmgMul, vs: d.vs, speed: PROJ_SPEED[d.projectile], kind: d.projectile,
       team: e.team, angle: a, owner: e, splash: d.splash,
     });
-    this.fx.push({ t: 'muzzle', x: e.x + Math.cos(a) * e.radius, y: e.y + Math.sin(a) * e.radius, a, k: e.kind === 'flamer' ? 'flame' : d.projectile, u: e.kind });
+    this.fx.push({ t: 'muzzle', x: e.x + Math.cos(a) * e.radius, y: e.y + Math.sin(a) * e.radius, a, k: e.kind === 'flamer' ? 'flame' : d.projectile, u: e.kind, f: e.faction });
     if (d.splash > 0 && (d.projectile === 'rocket' || d.projectile === 'shell')) this.tactics.incoming(e.team, t.x, t.y, d.splash);
   }
 
@@ -884,8 +887,13 @@ export class World {
     t.hp -= amount;
     if (t.def.category === 'infantry' && amount > 2 && Math.random() < 0.6) this.fx.push({ t: 'blood', x: t.x, y: t.y, s: Math.min(1.2, amount / 30) });
     if (from !== t.team) this.lastAlert[t.team] = { x: t.x, y: t.y };
-    if (from !== t.team && this.time - this.lastWarn[t.team] > 12) {
-      this.lastWarn[t.team] = this.time; this.msg('⚠ Base sob ataque!', t.team); this.sound('alert', t.team);
+    // aviso certo para cada caso: a sirene só toca quando a base apanha; tropas e caminhões têm aviso próprio
+    if (from !== t.team) {
+      const w = t.building ? 0 : t.kind === 'harvester' ? 1 : 2, last = this.lastWarn[t.team];
+      if (this.time - last[w] > WARN_GAP[w]) {
+        last[w] = this.time;
+        this.msg(['⚠ Base sob ataque!', '⚠ Caminhão-tanque sob ataque!', 'Tropas sob fogo inimigo'][w], t.team); this.sound((['alert', 'harv', 'contact'] as const)[w], t.team);
+      }
     }
     if (t.hp <= 0 && !t.wounded && this.tactics.tryWound(t, from, owner)) return;
     if (t.hp <= 0) this.destroy(t, from, owner);
@@ -1149,7 +1157,7 @@ export class World {
             if (dd < p.splash) this.damage(o, p.raw * p.vs[o.def.armor] * 0.6 * (1 - dd / p.splash), p.team, p.owner, true);
           }
         }
-        this.fx.push(p.kind === 'rocket' || p.kind === 'shell' ? { t: 'boom', x: t.x, y: t.y, s: p.splash > 30 ? 1 : 0.65 } : { t: 'hit', x: t.x, y: t.y });
+        this.fx.push(p.kind === 'rocket' || p.kind === 'shell' ? { t: 'boom', x: t.x, y: t.y, s: p.splash > 30 ? 1 : 0.65 } : { t: 'hit', x: t.x, y: t.y, m: t.building ? 'brick' : t.def.category === 'infantry' ? undefined : 'metal' });
       } else { p.x += (dx / d) * step; p.y += (dy / d) * step; }
     }
   }

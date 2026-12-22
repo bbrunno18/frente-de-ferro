@@ -73,7 +73,7 @@ export class Minimap {
       else c.fillRect(Math.floor(e.x / TILE) * S - 1, Math.floor(e.y / TILE) * S - 1, 4, 4);
     }
     // ping de ataque: anéis vermelhos pulsando onde a base/unidade foi atingida (alerta dura PING_SECS)
-    const a = w.lastAlert[this.me], age = w.time - w.lastWarn[this.me];
+    const a = w.lastAlert[this.me], age = w.time - Math.max(...w.lastWarn[this.me]);
     if (a && age >= 0 && age < PING_SECS) {
       const px = a.x / WORLD_W * W, py = a.y / WORLD_H * H;
       for (let k = 0; k < 2; k++) {
