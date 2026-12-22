@@ -115,7 +115,7 @@ export class Menu {
       <div class="bf-bg"><div class="bf-glow"></div><div class="bf-city"></div><div class="bf-smoke"></div>${Array.from({ length: 16 }, (_, i) => `<span class="ember" style="--i:${i}"></span>`).join('')}<div class="bf-grain"></div></div>
       <div class="war-wrap">
         <header class="war-head">
-          <div class="war-brand"><div class="war-kicker">⚠ ESTADO DE GUERRA · ANO 34</div><div class="logo"><span>FRENTE DE</span><b>FERRO</b></div></div>
+          <div class="war-brand"><div class="war-kicker">⚠ SEGUNDA GUERRA MUNDIAL · 1945</div><div class="logo"><span>FRENTE DE</span><b>FERRO</b></div></div>
           <div class="war-sub">${FACTIONS[s.faction].name} <i>×</i> ${s.enemy === 'auto' ? 'Inimigo aleatório' : FACTIONS[s.enemy].name}</div>
         </header>
         <div class="war-cols">
@@ -133,7 +133,7 @@ export class Menu {
             <div class="rules">
               <div><small>Créditos iniciais</small><div class="chips">${[2000, 5000, 10000].map(v => `<button data-cr="${v}" class="chip ${s.startCredits === v ? 'on' : ''}">◆ ${v.toLocaleString('pt-BR')}</button>`).join('')}</div></div>
               <div><small>Velocidade</small><div class="chips">${([[0.75, 'Lenta'], [1, 'Normal'], [1.35, 'Rápida']] as const).map(([v, l]) => `<button data-spd="${v}" class="chip ${(s.gameSpeed || 1) === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-              <div><small>Superpoderes</small><div class="chips"><button data-sup="1" class="chip ${s.supers !== false ? 'on' : ''}">Ligados</button><button data-sup="0" class="chip ${s.supers === false ? 'on' : ''}">Desligados</button></div></div>
+              <div><small>Apoio de fogo</small><div class="chips"><button data-sup="1" class="chip ${s.supers !== false ? 'on' : ''}">Ligados</button><button data-sup="0" class="chip ${s.supers === false ? 'on' : ''}">Desligados</button></div></div>
               <div><small>Névoa de guerra</small><div class="chips"><button data-fog="1" class="chip ${s.fogOn !== false ? 'on' : ''}">Ligada</button><button data-fog="0" class="chip ${s.fogOn === false ? 'on' : ''}">Mapa revelado</button></div></div>
             </div>
             ${playersBlock}
@@ -291,7 +291,7 @@ export class Menu {
     const end = () => { Storage.data.prologue = true; Storage.save(); w.remove(); done?.(); };
     const show = () => {
       if (i >= LORE.length) {
-        w.innerHTML = `<div class="panel lore end"><h2>Quem poderia ter evitado?</h2><ul class="blames">${BLAMES.map(b => `<li>${b}</li>`).join('')}</ul>
+        w.innerHTML = `<div class="panel lore end"><h2>O que a guerra ensinou</h2><ul class="blames">${BLAMES.map(b => `<li>${b}</li>`).join('')}</ul>
           <p class="lore-final">A guerra não começou com um tiro. Começou com cada aviso ignorado.</p>
           <div class="btns"><button id="lo-back">Voltar</button><button id="lo-go" class="go">Entrar na campanha</button></div></div>`;
         w.querySelector('#lo-back')!.addEventListener('click', () => { sfx.click(); i = LORE.length - 1; show(); });
@@ -318,7 +318,7 @@ export class Menu {
     w.innerHTML = `<div class="panel pay"><div class="pay-gem">🏁</div><h2>Fim da demo</h2>
       <div class="camp-sub">Obrigado por testar o Frente de Ferro!</div>
       <ul class="pay-list">${rows.map(r => `<li>${r}</li>`).join('')}
-        <li>🎖 O jogo completo terá 8+ missões, superpoderes, online 1x1 e novas campanhas.</li></ul>
+        <li>🎖 O jogo completo terá 8+ missões, apoio de fogo, online 1x1 e novas campanhas.</li></ul>
       <div class="pay-msg">Conte ao Brunno: o que foi divertido? O que travou ou confundiu?</div>
       <div class="btns"><button id="de-copy">📋 Copiar meu resultado</button><button id="de-again">↻ Jogar de novo</button><button id="de-close" class="go">Fechar</button></div></div>`;
     this.el.append(w);

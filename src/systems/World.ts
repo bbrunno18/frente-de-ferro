@@ -723,13 +723,13 @@ export class World {
 
   superpower(team: Team, x: number, y: number): string | undefined {
     const t = this.teams[team];
-    if (this.noSuper) return 'Superpoderes desligados nesta partida';
-    if (!this.hasBuilding(team, 'radar')) return 'O superpoder requer uma Central de Radar';
-    if (t.sp > 0) return `Superpoder recarregando (${Math.ceil(t.sp)}s)`;
+    if (this.noSuper) return 'Apoio de fogo desligado nesta partida';
+    if (!this.hasBuilding(team, 'radar')) return 'O apoio de fogo requer uma Central de Radar';
+    if (t.sp > 0) return `Apoio de fogo recarregando (${Math.ceil(t.sp)}s)`;
     t.sp = SP_CD;
     const solar = FACTIONS[t.faction].power === 'pulse';
     if (solar) {
-      // Pulso Solar: feixe orbital que castiga a área por ~3 s
+      // Bombardeio Aéreo: tapete de bombas que castiga a área por ~3 s
       for (let i = 0; i < 6; i++) this.strikes.push({ t: i * 0.5, x, y, dmg: 90, r: SP_RADIUS * TILE, team, big: true });
       this.tactics.incoming(team, x, y, SP_RADIUS * TILE);
     } else {
@@ -740,7 +740,7 @@ export class World {
         this.tactics.incoming(team, x + Math.cos(a) * d, y + Math.sin(a) * d, 2.6 * TILE);
       }
     }
-    this.msg(solar ? '☀ Pulso Solar lançado!' : '💥 Barragem de Artilharia iniciada!', team);
+    this.msg(solar ? '✈ Bombardeio aéreo a caminho!' : '💥 Barragem de Artilharia iniciada!', team);
     this.sound('wave', team);
     return;
   }

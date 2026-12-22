@@ -24,7 +24,7 @@ const L: Record<string, Line> = {
   lowpower: { pt: ['Energia baixa.'], en: ['Low power.'], prio: 3, cd: 20, radio: true },
   rank: { pt: ['Unidade promovida.'], en: ['Unit promoted.'], prio: 1, cd: 8, radio: true },
   wave: { pt: ['Forças inimigas se aproximando.'], en: ['Enemy forces approaching.'], prio: 3, cd: 10, radio: true },
-  spready: { pt: ['Superpoder pronto.'], en: ['Superweapon ready.'], prio: 3, cd: 30, radio: true },
+  spready: { pt: ['Apoio de fogo pronto.'], en: ['Fire support ready.'], prio: 3, cd: 30, radio: true },
   splaunch: { pt: ['Ataque autorizado.'], en: ['Strike authorized.'], prio: 3, cd: 5, radio: true },
   lost: { pt: ['Unidade perdida.'], en: ['Unit lost.'], prio: 1, cd: 12, radio: true },
   bldlost: { pt: ['Construção perdida.'], en: ['Building lost.'], prio: 3, cd: 6, radio: true },

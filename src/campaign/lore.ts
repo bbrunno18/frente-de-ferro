@@ -2,24 +2,24 @@
 export interface LoreCard { year: string; title: string; text: string; mood: 'calm' | 'warn' | 'dark' | 'fire' }
 
 export const LORE: LoreCard[] = [
-  { year: 'Ano 0', title: 'O Cristal', mood: 'calm',
-    text: 'Na Grande Planície brotou o Cristal de Cobalto: uma pedra azul que guarda energia e a devolve sem fumaça. Em uma geração, as cidades deixaram o carvão para trás. Aurora, a cidade dos painéis solares, prometeu que ninguém mais passaria frio no escuro.' },
-  { year: 'Ano 14', title: 'A Companhia', mood: 'calm',
-    text: 'Quem tinha máquinas para cavar ficou rico. A Companhia Ferro-Cobalto, dona das minas, passou a vender energia a quem pagasse. O Concílio de Aurora, que dependia dessa energia, aceitou fechar os olhos: "A Companhia gera empregos. Um problema por vez."' },
-  { year: 'Ano 31', title: 'O Relatório Arruda', mood: 'warn',
-    text: 'A engenheira Helena Arruda mediu os campos e alertou: a Companhia retirava cristal mais rápido do que a terra o recriava, e o campo central de Meridiana estava instável. Pediu cotas e inspeção. O Concílio engavetou o relatório, pois as campanhas de seus membros eram pagas pela Companhia. A Companhia chamou o laudo de "alarmismo solar" e comprou um laudo contrário.' },
-  { year: 'Ano 33', title: 'O Tratado que não nasceu', mood: 'warn',
-    text: 'Em Rio das Garças, mediadores propuseram um tratado de cotas compartilhadas. Aurora exigiu inspeção total; a Companhia exigiu o controle das minas. Ninguém cedeu. O texto ficou sem assinatura e os dois lados voltaram para casa dizendo que o outro havia abandonado a mesa.' },
-  { year: 'Ano 34', title: 'O Apagão', mood: 'dark',
-    text: 'Meridiana colapsou. Em nove dias, a energia da Planície inteira se apagou. Hospitais, bombas d\'água e fábricas pararam. A Companhia salvou apenas as suas minas e vendeu o resto da energia a preço de resgate. Aurora respondeu requisitando os campos do sul. Cada lado jurava defender o povo; cada lado acusava o outro de ter causado tudo.' },
-  { year: 'Ano 34, dia 41', title: 'O primeiro tiro', mood: 'fire',
-    text: 'Um comboio da Companhia entrou nos Campos da Aurora para "recuperar equipamento". A Guarda Solar bloqueou a estrada. Ninguém sabe quem atirou primeiro, e a verdade nunca mais importou. Naquela noite, nasceram a Vanguarda Solar e o Sindicato Ferro. Você é o comandante que foi chamado para terminar a guerra que todos ajudaram a começar.' },
+  { year: '1939', title: 'O Mundo em Guerra', mood: 'warn',
+    text: 'A Alemanha invade a Polônia e a Europa volta a arder. Dois anos depois, o Japão ataca Pearl Harbor e a guerra se torna mundial: Estados Unidos e União Soviética de um lado, Alemanha e Japão do outro.' },
+  { year: '1942', title: 'O Sangue da Guerra', mood: 'calm',
+    text: 'Fábricas trocam carros por tanques e geladeiras por munição. O petróleo vira o sangue da guerra: quem não tem combustível não move um único blindado.' },
+  { year: '1943', title: 'A Virada', mood: 'warn',
+    text: 'Em Stalingrado e nas ilhas do Pacífico, a maré começa a mudar. Os poços e as refinarias viram alvos tão importantes quanto as capitais.' },
+  { year: '1944', title: 'O Desembarque', mood: 'fire',
+    text: 'Em junho, os Aliados desembarcam na Normandia; a leste, o Exército Vermelho avança. A Alemanha luta em duas frentes e cada campo de petróleo vale uma divisão.' },
+  { year: '1945', title: 'A Última Frente', mood: 'dark',
+    text: 'Cidades em ruínas, pontes cortadas, refinarias bombardeadas. Na Europa e na Manchúria, os comandantes travam as batalhas finais por cada poço, cada ponte, cada quilômetro.' },
+  { year: '1945', title: 'Você no Comando', mood: 'fire',
+    text: 'Você é o comandante chamado para a Frente de Ferro. Escolha seu exército, garanta o petróleo e decida as batalhas que encerram a maior guerra da história.' },
 ];
 
+/** Lições da guerra (tela final do prólogo). */
 export const BLAMES: string[] = [
-  'O Concílio engavetou um alerta técnico para não perder doações.',
-  'A Companhia comprou um laudo falso em vez de reduzir a extração.',
-  'Ninguém assinou o Tratado de Rio das Garças: a desconfiança valeu mais que a água e a luz.',
-  'Os dois lados armaram milícias "só por precaução" antes de a primeira crise chegar.',
+  'Sem combustível, nenhum tanque se movia: o petróleo decidia batalhas.',
+  'Colunas blindadas sem cobertura aérea eram presas fáceis.',
+  'Infantaria em trincheiras resistia a quase tudo, menos à artilharia.',
+  'Uma ponte intacta podia valer mais do que uma cidade inteira.',
 ];
-

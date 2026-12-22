@@ -117,7 +117,7 @@ const fortress = (w: World, kinds: Kind[], tx = 46, ty = 14) => { for (const k o
 export const MISSIONS: Mission[] = [
   {
     id: 'm1', n: 1, title: 'Primeiro Contato', sub: 'Tutorial', ...base, mapId: 'planicie', difficulty: 'easy',
-    briefing: 'Comandante, bem-vindo à Vanguarda Solar. Nossa base na Planície Verde está montada, mas precisa crescer. Aprenda a mover a câmera, comandar tropas, construir e evoluir. Uma patrulha do Sindicato Ferro se aproxima: esteja pronto.',
+    briefing: 'Comandante, bem-vindo ao Exército dos Estados Unidos. Nossa base no Vale Verde está montada, mas precisa crescer. Aprenda a mover a câmera, comandar tropas, construir e evoluir. Uma patrulha alemã se aproxima: esteja pronto.',
     credits: 3500, ai: false, bare: true, custom: true, sequential: true, par: 600,
     setup: w => { w.defaultLayout(0); },
     objectives: [
@@ -141,18 +141,18 @@ export const MISSIONS: Mission[] = [
     },
   },
   {
-    id: 'm2', n: 2, title: 'Cristais da Aurora', sub: 'Economia', ...base, mapId: 'planicie', difficulty: 'easy',
-    briefing: 'Sem cristais não há exército. Os campos ao redor da base estão ricos, mas o Sindicato também os quer. Expanda a coleta e mantenha a base de pé.',
+    id: 'm2', n: 2, title: 'Ouro Negro', sub: 'Economia', ...base, mapId: 'planicie', difficulty: 'easy',
+    briefing: 'Sem petróleo não há exército. Os poços ao redor da base estão cheios, mas os alemães também os querem. Expanda a coleta e mantenha a base de pé.',
     credits: 1200, ai: true, bare: false, custom: true, par: 540,
     setup: () => { /* base padrão */ },
     objectives: [
-      { id: 'col', text: 'Colete 3.500 créditos de cristal', prog: c => `${Math.floor(c.w.harvested[0])}/3500`, done: c => c.w.harvested[0] >= 3500 },
+      { id: 'col', text: 'Colete 3.500 créditos de petróleo', prog: c => `${Math.floor(c.w.harvested[0])}/3500`, done: c => c.w.harvested[0] >= 3500 },
       { id: 'ref', text: 'Tenha 2 Refinarias', hl: 'refinery', done: c => c.w.buildings(0).filter(b => b.kind === 'refinery').length >= 2 },
     ],
   },
   {
     id: 'm3', n: 3, title: 'Posto Avançado', sub: 'Ataque', ...base, mapId: 'crateras', difficulty: 'normal',
-    briefing: 'O Sindicato ergueu um posto avançado a nordeste para vigiar nosso território. Você tem um esquadrão blindado. Elimine o posto antes que chegue reforço.',
+    briefing: 'Os alemães ergueram um posto avançado a nordeste para vigiar nosso território. Você tem um esquadrão blindado. Elimine o posto antes que chegue reforço.',
     credits: 800, ai: false, bare: true, custom: true, par: 420,
     setup: w => {
       w.defaultLayout(0);
@@ -160,7 +160,7 @@ export const MISSIONS: Mission[] = [
       for (const k of ['power', 'power', 'radar', 'barracks', 'turret', 'turret', 'turret', 'turret'] as Kind[]) w.buildAt(1, k, 45 + (Math.random() * 0 | 0), 24);
       squad(w, 1, 'rifle', 6, 40, 28); squad(w, 1, 'rocket', 2, 41, 31); squad(w, 1, 'tank', 2, 44, 30);
     },
-    objectives: [{ id: 'dst', text: 'Destrua o Posto Avançado do Sindicato', prog: c => `${enemyBuildings(c.w)} construções restantes`, done: c => enemyBuildings(c.w) === 0 }],
+    objectives: [{ id: 'dst', text: 'Destrua o Posto Avançado alemão', prog: c => `${enemyBuildings(c.w)} construções restantes`, done: c => enemyBuildings(c.w) === 0 }],
   },
   {
     id: 'm4', n: 4, title: 'A Barragem', sub: 'Defesa', ...base, mapId: 'planicie', difficulty: 'normal',
@@ -191,7 +191,7 @@ export const MISSIONS: Mission[] = [
   },
   {
     id: 'm5', n: 5, title: 'Céus de Ferro', sub: 'Ar', ...base, mapId: 'rio', difficulty: 'normal',
-    briefing: 'Nossa melhor chance é pelo ar. Quatro helicópteros e um heliporto estão à disposição. Derrube as usinas e a refinaria do Sindicato para sufocar a economia deles. Cuidado com as torres antiaéreas.',
+    briefing: 'Nossa melhor chance é pelo ar. Quatro aviões de ataque e um aeródromo estão à disposição. Derrube os geradores e a refinaria alemã para sufocar a economia deles. Cuidado com as baterias antiaéreas.',
     credits: 3000, ai: false, bare: true, custom: true, par: 480,
     setup: w => {
       w.defaultLayout(0); w.buildAt(0, 'helipad', 14, 45); w.buildAt(0, 'helipad', 14, 49);
@@ -200,20 +200,20 @@ export const MISSIONS: Mission[] = [
       squad(w, 1, 'rifle', 6, 44, 18);
     },
     objectives: [
-      { id: 'pow', text: 'Destrua as Usinas de Energia inimigas', done: c => !c.w.entities.some(e => e.team === 1 && e.alive && e.kind === 'power') },
+      { id: 'pow', text: 'Destrua os Geradores inimigos', done: c => !c.w.entities.some(e => e.team === 1 && e.alive && e.kind === 'power') },
       { id: 'ref', text: 'Destrua a Refinaria inimiga', done: c => !c.w.entities.some(e => e.team === 1 && e.alive && e.kind === 'refinery') },
     ],
   },
   {
     id: 'm6', n: 6, title: 'Guerra no Rio', sub: 'Escaramuça', ...base, mapId: 'rio', difficulty: 'normal',
-    briefing: 'O Sindicato aproveita o terreno alagado. Domine as passagens e destrua a base inimiga com todos os recursos de que dispõe.',
+    briefing: 'Os alemães aproveitam o terreno alagado. Domine as passagens e destrua a base inimiga com todos os recursos de que dispõe.',
     credits: 2000, ai: true, bare: false, custom: false, par: 900,
     setup: () => { /* escaramuça padrão */ },
     objectives: [{ id: 'win', text: 'Destrua todas as construções inimigas', done: c => c.w.winner === 0 }],
   },
   {
     id: 'm7', n: 7, title: 'Muralha de Aço', sub: 'Assalto', ...base, mapId: 'dunas', difficulty: 'hard',
-    briefing: 'O quartel-general do Sindicato é uma fortaleza cheia de torres. Tanques Prisma têm alcance e poder para quebrar a muralha, mas precisam de cobertura. Planeje o ataque.',
+    briefing: 'O quartel-general alemão é uma fortaleza cheia de canhões. Os Tanques Pesados têm blindagem e poder para quebrar a muralha, mas precisam de cobertura. Planeje o ataque.',
     credits: 1500, ai: false, bare: true, custom: true, par: 600,
     setup: w => {
       w.defaultLayout(0); squad(w, 0, 'prism', 5, 13, 45); squad(w, 0, 'buggy', 3, 17, 45); squad(w, 0, 'rifle', 4, 13, 49);
@@ -224,7 +224,7 @@ export const MISSIONS: Mission[] = [
   },
   {
     id: 'm8', n: 8, title: 'Frente de Ferro', sub: 'Batalha final', ...base, mapId: 'canions', difficulty: 'hard',
-    briefing: 'Última frente. O Sindicato lança tudo o que tem nos Cânions do Sul. Use economia, defesa e tecnologia: esta batalha decide a guerra.',
+    briefing: 'Última frente. Os alemães lançam tudo o que têm nos Cânions do Sul. Use economia, defesa e tecnologia: esta batalha decide a guerra.',
     credits: 3000, ai: true, bare: false, custom: false, par: 1200,
     setup: () => { /* escaramuça padrão */ },
     objectives: [{ id: 'win', text: 'Destrua todas as construções inimigas', done: c => c.w.winner === 0 }],
@@ -232,7 +232,7 @@ export const MISSIONS: Mission[] = [
   // ---------- Vanguarda Solar: missões 9 a 12 ----------
   {
     id: 'm9', n: 9, title: 'Operação Resgate', sub: 'Captura', ...base, mapId: 'crateras', difficulty: 'normal',
-    briefing: 'O Sindicato tomou uma Central de Radar nossa nas Crateras de Ferro. Leve os Engenheiros no Transporte Blindado, escoltados pelos tanques, e recapture a central e a usina vizinha. Sem engenheiros, a operação fracassa.',
+    briefing: 'Os alemães tomaram uma Central de Radar nossa nas Crateras de Ferro. Leve os Engenheiros na Meia-Lagarta, escoltados pelos tanques, e recapture a central e o gerador vizinho. Sem engenheiros, a operação fracassa.',
     credits: 1500, ai: false, bare: true, custom: true, par: 480,
     setup: w => {
       w.defaultLayout(0); squad(w, 0, 'engineer', 3, 14, 46); squad(w, 0, 'apc', 1, 16, 46); squad(w, 0, 'tank', 4, 13, 43); squad(w, 0, 'rifle', 4, 17, 43);
@@ -241,13 +241,13 @@ export const MISSIONS: Mission[] = [
     },
     objectives: [
       { id: 'rad', text: 'Capture a Central de Radar com um Engenheiro', hl: 'engineer', tip: 'Selecione o Engenheiro e toque na construção inimiga.', done: c => has(c.w, 0, 'radar') },
-      { id: 'pow', text: 'Capture ou destrua a Usina inimiga', done: c => !has(c.w, 1, 'power') },
+      { id: 'pow', text: 'Capture ou destrua o Gerador inimigo', done: c => !has(c.w, 1, 'power') },
     ],
     lose: c => (!has(c.w, 0, 'engineer') && !has(c.w, 0, 'radar') && !c.w.entities.some(e => e.team === 0 && e.kind === 'apc' && e.riders.some(r => r.k === 'engineer')) ? 'Todos os engenheiros caíram.' : null),
   },
   {
     id: 'm10', n: 10, title: 'Tempestade de Aço', sub: 'Defesa aérea', ...base, mapId: 'planicie', difficulty: 'normal',
-    briefing: 'O Sindicato montou uma frota aérea. Ondas de caças e bombardeiros vão castigar nossa base. Construa Torres Antiaéreas e Blindados Antiaéreos e resista.',
+    briefing: 'A Luftwaffe montou uma frota aérea. Ondas de caças e bombardeiros vão castigar nossa base. Construa Baterias Antiaéreas e Antiaéreos Autopropulsados e resista.',
     credits: 4000, ai: false, bare: true, custom: true, par: 560,
     setup: w => { w.defaultLayout(0); w.buildAt(0, 'aa', 15, 46); },
     ...(() => { const wv = waves([[['heli', 2]], [['heli', 3], ['jet', 1]], [['jet', 3]], [['bomber', 2], ['heli', 2]], [['jet', 3], ['bomber', 2]], [['bomber', 3], ['jet', 4]]], 50, 70); return { tick: wv.tick, timer: wv.timer, objectives: [{ id: 'sur', text: 'Resista às 6 ondas aéreas', hl: 'aa' as Kind, prog: wv.prog, done: wv.done }] }; })(),
@@ -255,19 +255,19 @@ export const MISSIONS: Mission[] = [
   },
   {
     id: 'm11', n: 11, title: 'Comboio do Rio', sub: 'Escolta', ...base, mapId: 'rio', difficulty: 'normal',
-    briefing: 'Quatro Transportes Blindados precisam levar suprimentos ao posto do nordeste, atravessando o Rio das Garças. O Sindicato preparou emboscadas: abra caminho com a escolta e depois mande os transportes. Pelo menos dois precisam chegar.',
+    briefing: 'Quatro Meias-Lagartas precisam levar suprimentos ao posto do nordeste, atravessando o Rio das Garças. Os alemães prepararam emboscadas: abra caminho com a escolta e depois mande os transportes. Pelo menos dois precisam chegar.',
     credits: 1500, ai: false, bare: true, custom: true, par: 420,
     setup: w => {
       w.defaultLayout(0); squad(w, 0, 'apc', 4, 15, 48); squad(w, 0, 'tank', 4, 15, 45); squad(w, 0, 'flak', 1, 19, 45); squad(w, 0, 'rocket', 4, 12, 45);
       w.buildAt(0, 'power', 50, 12);
       squad(w, 1, 'rocket', 4, 28, 36); squad(w, 1, 'tank', 3, 34, 30); squad(w, 1, 'rifle', 6, 40, 22); squad(w, 1, 'buggy', 3, 44, 20); w.buildAt(1, 'bunker', 36, 28);
     },
-    objectives: [{ id: 'esc', text: 'Leve 2 Transportes ao posto do nordeste', tip: 'Limpe o caminho com os tanques antes de mandar os transportes: eles são desarmados.', prog: c => `${c.w.entities.filter(e => e.team === 0 && e.alive && e.kind === 'apc' && Math.hypot(e.x - 51 * 32, e.y - 14 * 32) < 160).length}/2 chegaram`, done: c => c.w.entities.filter(e => e.team === 0 && e.alive && e.kind === 'apc' && Math.hypot(e.x - 51 * 32, e.y - 14 * 32) < 160).length >= 2 }],
+    objectives: [{ id: 'esc', text: 'Leve 2 Meias-Lagartas ao posto do nordeste', tip: 'Limpe o caminho com os tanques antes de mandar os transportes: eles são desarmados.', prog: c => `${c.w.entities.filter(e => e.team === 0 && e.alive && e.kind === 'apc' && Math.hypot(e.x - 51 * 32, e.y - 14 * 32) < 160).length}/2 chegaram`, done: c => c.w.entities.filter(e => e.team === 0 && e.alive && e.kind === 'apc' && Math.hypot(e.x - 51 * 32, e.y - 14 * 32) < 160).length >= 2 }],
     lose: c => (c.w.entities.filter(e => e.team === 0 && e.alive && e.kind === 'apc').length < 2 ? 'O comboio foi destruído.' : null),
   },
   {
-    id: 'm12', n: 12, title: 'Coração do Sindicato', sub: 'Batalha final', ...base, mapId: 'dunas', difficulty: 'hard',
-    briefing: 'Encontramos a última fundição do Sindicato no Mar de Dunas. Eles têm mais dinheiro e mais fábricas. Construa uma economia forte, aguente o primeiro assalto e acabe com esta guerra.',
+    id: 'm12', n: 12, title: 'A Última Fortaleza', sub: 'Batalha final', ...base, mapId: 'dunas', difficulty: 'hard',
+    briefing: 'Encontramos a última grande fábrica alemã no Mar de Dunas. Eles têm mais combustível e mais fábricas. Construa uma economia forte, aguente o primeiro assalto e acabe com esta guerra.',
     credits: 3000, enemyCredits: 6000, ai: true, bare: false, custom: false, par: 1300,
     setup: () => { /* escaramuça padrão */ },
     objectives: [{ id: 'win', text: 'Destrua todas as construções inimigas', done: c => c.w.winner === 0 }],
@@ -275,29 +275,29 @@ export const MISSIONS: Mission[] = [
 
   // ---------- Sindicato Ferro: missões 13 a 16 ----------
   {
-    id: 'f1', n: 13, free: true, title: 'A Fundição', sub: 'Economia', ...fer, mapId: 'crateras', difficulty: 'easy',
-    briefing: 'Do lado do Sindicato, a guerra é uma questão de produção. Erga a Fundição, encha os cofres e prove que a Artilharia Pesada decide batalhas antes que a Vanguarda chegue.',
+    id: 'f1', n: 13, free: true, title: 'Reserva de Combustível', sub: 'Economia', ...fer, mapId: 'crateras', difficulty: 'easy',
+    briefing: 'Do lado alemão, a guerra é uma questão de combustível e produção. Encha os tanques de reserva e prove que os Obuseiros Autopropulsados decidem batalhas antes que os americanos cheguem.',
     credits: 2000, ai: true, bare: false, custom: true, par: 600,
     setup: () => { /* base padrão */ },
     objectives: [
-      { id: 'col', text: 'Colete 3.000 créditos de cristal', prog: c => `${Math.floor(c.w.harvested[0])}/3000`, done: c => c.w.harvested[0] >= 3000 },
-      { id: 'art', text: 'Tenha 2 Artilharias Pesadas', hl: 'artillery', prog: c => `${count(c.w, 0, 'artillery')}/2`, done: c => count(c.w, 0, 'artillery') >= 2 },
+      { id: 'col', text: 'Colete 3.000 créditos de petróleo', prog: c => `${Math.floor(c.w.harvested[0])}/3000`, done: c => c.w.harvested[0] >= 3000 },
+      { id: 'art', text: 'Tenha 2 Obuseiros Autopropulsados', hl: 'artillery', prog: c => `${count(c.w, 0, 'artillery')}/2`, done: c => count(c.w, 0, 'artillery') >= 2 },
     ],
   },
   {
     id: 'f2', n: 14, title: 'Martelo e Bigorna', sub: 'Cerco', ...fer, mapId: 'canions', difficulty: 'normal',
-    briefing: 'A Vanguarda fortificou um posto nos Cânions do Sul. Use o alcance da Artilharia para martelar as torres enquanto os tanques seguram a linha.',
+    briefing: 'Os americanos fortificaram um posto nos Cânions do Sul. Use o alcance da artilharia para martelar os canhões enquanto os tanques seguram a linha.',
     credits: 1000, ai: false, bare: true, custom: true, par: 480,
     setup: w => {
       w.defaultLayout(0); squad(w, 0, 'artillery', 4, 13, 44); squad(w, 0, 'tank', 4, 16, 44); squad(w, 0, 'rifle', 4, 13, 48);
       fortress(w, ['power', 'radar', 'barracks', 'turret', 'turret', 'cannon', 'bunker', 'bunker']);
       squad(w, 1, 'prism', 2, 42, 20); squad(w, 1, 'rifle', 6, 40, 24);
     },
-    objectives: [{ id: 'dst', text: 'Destrua o posto da Vanguarda', prog: c => `${enemyBuildings(c.w)} construções restantes`, done: c => enemyBuildings(c.w) === 0 }],
+    objectives: [{ id: 'dst', text: 'Destrua o posto americano', prog: c => `${enemyBuildings(c.w)} construções restantes`, done: c => enemyBuildings(c.w) === 0 }],
   },
   {
     id: 'f3', n: 15, title: 'Noite dos Bombardeiros', sub: 'Ataque aéreo', ...fer, mapId: 'planicie', difficulty: 'normal',
-    briefing: 'Os Tanques Prisma dependem de muita energia. Mande bombardeiros contra as Usinas da Vanguarda, com caças para limpar o céu. Sem energia, as defesas deles apagam.',
+    briefing: 'As defesas americanas dependem de muita energia. Mande bombardeiros contra os Geradores deles, com caças para limpar o céu. Sem energia, os canhões e o radar param.',
     credits: 2500, ai: false, bare: true, custom: true, par: 420,
     setup: w => {
       w.defaultLayout(0); w.buildAt(0, 'helipad', 14, 45); w.buildAt(0, 'radar', 17, 47); w.buildAt(0, 'lab', 18, 50);
@@ -305,11 +305,11 @@ export const MISSIONS: Mission[] = [
       fortress(w, ['power', 'power', 'power', 'refinery', 'aa', 'aa', 'turret', 'barracks']);
       squad(w, 1, 'rocket', 5, 43, 18);
     },
-    objectives: [{ id: 'pow', text: 'Destrua as 3 Usinas da Vanguarda', prog: c => `${3 - count(c.w, 1, 'power')}/3`, done: c => !has(c.w, 1, 'power') }],
+    objectives: [{ id: 'pow', text: 'Destrua os 3 Geradores americanos', prog: c => `${3 - count(c.w, 1, 'power')}/3`, done: c => !has(c.w, 1, 'power') }],
   },
   {
-    id: 'f4', n: 16, title: 'Queda da Vanguarda', sub: 'Batalha final', ...fer, mapId: 'canions', difficulty: 'hard',
-    briefing: 'A Vanguarda Solar recuou para o último bastião. É agora ou nunca: o Sindicato precisa vencer antes que o Pulso Solar seja reconstruído.',
+    id: 'f4', n: 16, title: 'Contra-Ofensiva', sub: 'Batalha final', ...fer, mapId: 'canions', difficulty: 'hard',
+    briefing: 'Os americanos recuaram para o último bastião. É agora ou nunca: a contra-ofensiva precisa vencer antes que os reforços cruzem o oceano.',
     credits: 3000, enemyCredits: 5000, ai: true, bare: false, custom: false, par: 1300,
     setup: () => { /* escaramuça padrão */ },
     objectives: [{ id: 'win', text: 'Destrua todas as construções inimigas', done: c => c.w.winner === 0 }],
@@ -317,38 +317,38 @@ export const MISSIONS: Mission[] = [
 
   // ---------- Guarda Boreal: missões 17 e 18 ----------
   {
-    id: 'b1', n: 17, free: true, title: 'Inverno Eterno', sub: 'Defesa', ...bor, mapId: 'rio', difficulty: 'normal',
-    briefing: 'Os mercenários do Cartel Víbora querem as minas do norte. A Guarda Boreal não recua: use a blindagem pesada e os Tanques Criogênicos para segurar cinco ondas.',
+    id: 'b1', n: 17, free: true, title: 'Fronteira da Manchúria', sub: 'Defesa', ...bor, mapId: 'rio', difficulty: 'normal',
+    briefing: 'Agosto de 1945: o exército japonês tenta segurar a fronteira da Manchúria. O Exército Vermelho não recua: use a blindagem pesada e os Caça-Tanques para segurar cinco ondas de contra-ataque.',
     credits: 3500, ai: false, bare: true, custom: true, par: 520,
     setup: w => { w.defaultLayout(0); w.buildAt(0, 'bunker', 15, 46); w.buildAt(0, 'bunker', 16, 50); },
-    ...(() => { const wv = waves([[['buggy', 3], ['rifle', 4]], [['raider', 3], ['rifle', 4]], [['tank', 3], ['flamer', 4]], [['raider', 4], ['mlrs', 2]], [['tank', 4], ['raider', 4], ['jet', 2]]], 55, 75); return { tick: wv.tick, timer: wv.timer, objectives: [{ id: 'sur', text: 'Resista às 5 ondas do Cartel', prog: wv.prog, done: wv.done }] }; })(),
+    ...(() => { const wv = waves([[['buggy', 3], ['rifle', 4]], [['raider', 3], ['rifle', 4]], [['tank', 3], ['flamer', 4]], [['raider', 4], ['mlrs', 2]], [['tank', 4], ['raider', 4], ['jet', 2]]], 55, 75); return { tick: wv.tick, timer: wv.timer, objectives: [{ id: 'sur', text: 'Resista às 5 ondas japonesas', prog: wv.prog, done: wv.done }] }; })(),
     lose: c => (c.w.hasBuilding(0, 'conyard') ? null : 'O Centro de Comando caiu.'),
   },
   {
     id: 'b2', n: 18, title: 'Avalanche', sub: 'Assalto', ...bor, mapId: 'dunas', difficulty: 'hard',
-    briefing: 'O Cartel se esconde num oásis fortificado. Avance devagar, como uma avalanche: os Tanques Criogênicos aguentam o fogo e esmagam as defesas.',
+    briefing: 'Os japoneses se entrincheiraram numa base fortificada. Avance devagar, como uma avalanche: os Caça-Tanques aguentam o fogo e esmagam as defesas.',
     credits: 1500, ai: false, bare: true, custom: true, par: 600,
     setup: w => {
       w.defaultLayout(0); squad(w, 0, 'cryo', 4, 13, 44); squad(w, 0, 'tank', 3, 17, 44); squad(w, 0, 'flak', 2, 13, 48); squad(w, 0, 'rocket', 4, 16, 48);
       fortress(w, ['conyard', 'power', 'power', 'refinery', 'factory', 'turret', 'turret', 'turret', 'bunker', 'aa']);
       squad(w, 1, 'raider', 4, 40, 22); squad(w, 1, 'rifle', 6, 43, 22); squad(w, 1, 'heli', 2, 46, 20);
     },
-    objectives: [{ id: 'dst', text: 'Destrua o oásis do Cartel', prog: c => `${enemyBuildings(c.w)} construções restantes`, done: c => enemyBuildings(c.w) === 0 }],
+    objectives: [{ id: 'dst', text: 'Destrua a base fortificada japonesa', prog: c => `${enemyBuildings(c.w)} construções restantes`, done: c => enemyBuildings(c.w) === 0 }],
   },
 
   // ---------- Cartel Víbora: missões 19 e 20 ----------
   {
-    id: 'v1', n: 19, free: true, title: 'Contrabando', sub: 'Corrida econômica', ...vib, mapId: 'dunas', difficulty: 'normal',
-    briefing: 'Para o Cartel, guerra é negócio. Junte 5.000 créditos de cristal em 10 minutos, antes que a Guarda Boreal feche as rotas. Proteja seus extratores.',
+    id: 'v1', n: 19, free: true, title: 'Rotas do Petróleo', sub: 'Corrida econômica', ...vib, mapId: 'dunas', difficulty: 'normal',
+    briefing: 'O Japão precisa de combustível para continuar lutando. Junte 5.000 créditos de petróleo em 10 minutos, antes que os soviéticos fechem as rotas. Proteja seus caminhões-tanque.',
     credits: 2000, ai: true, bare: false, custom: true, par: 420,
     setup: () => { /* base padrão */ },
     timer: c => `Tempo: ${fmt(600 - c.t)}`,
     lose: c => (c.t > 600 ? 'O tempo acabou: as rotas foram fechadas.' : null),
-    objectives: [{ id: 'col', text: 'Colete 5.000 créditos de cristal', prog: c => `${Math.floor(c.w.harvested[0])}/5000`, done: c => c.w.harvested[0] >= 5000 }],
+    objectives: [{ id: 'col', text: 'Colete 5.000 créditos de petróleo', prog: c => `${Math.floor(c.w.harvested[0])}/5000`, done: c => c.w.harvested[0] >= 5000 }],
   },
   {
-    id: 'v2', n: 20, title: 'Picada da Víbora', sub: 'Incursão', ...vib, mapId: 'planicie', difficulty: 'hard',
-    briefing: 'Ataque relâmpago: destrua os Extratores e a Refinaria da Guarda Boreal em 6 minutos, usando a velocidade das Vespas. Não pare para lutar com os tanques deles.',
+    id: 'v2', n: 20, title: 'Ataque Relâmpago', sub: 'Incursão', ...vib, mapId: 'planicie', difficulty: 'hard',
+    briefing: 'Ataque relâmpago: destrua os Caminhões-Tanque e a Refinaria soviética em 6 minutos, usando a velocidade dos Carros Blindados. Não pare para lutar com os tanques deles.',
     credits: 800, ai: false, bare: true, custom: true, par: 300,
     setup: w => {
       w.defaultLayout(0); squad(w, 0, 'raider', 6, 13, 44); squad(w, 0, 'buggy', 4, 17, 44);
@@ -356,9 +356,9 @@ export const MISSIONS: Mission[] = [
       squad(w, 1, 'harvester', 3, 38, 18); squad(w, 1, 'tank', 3, 30, 30); squad(w, 1, 'cryo', 1, 44, 18);
     },
     timer: c => `Tempo: ${fmt(360 - c.t)}`,
-    lose: c => (c.t > 360 ? 'A Guarda Boreal reagiu a tempo.' : null),
+    lose: c => (c.t > 360 ? 'Os soviéticos reagiram a tempo.' : null),
     objectives: [
-      { id: 'har', text: 'Destrua os Extratores inimigos', prog: c => `${count(c.w, 1, 'harvester')} restantes`, done: c => !has(c.w, 1, 'harvester') },
+      { id: 'har', text: 'Destrua os Caminhões-Tanque inimigos', prog: c => `${count(c.w, 1, 'harvester')} restantes`, done: c => !has(c.w, 1, 'harvester') },
       { id: 'ref', text: 'Destrua as Refinarias inimigas', done: c => !has(c.w, 1, 'refinery') },
     ],
   },
@@ -367,8 +367,8 @@ export const MISSIONS: Mission[] = [
 
 export const campOf = (m: Mission): Camp => m.camp ?? 'solar';
 export const CAMPS: { id: Camp; name: string; enemy: string }[] = [
-  { id: 'solar', name: 'Vanguarda Solar', enemy: 'Sindicato Ferro' }, { id: 'ferro', name: 'Sindicato Ferro', enemy: 'Vanguarda Solar' },
-  { id: 'boreal', name: 'Guarda Boreal', enemy: 'Cartel Víbora' }, { id: 'viboras', name: 'Cartel Víbora', enemy: 'Guarda Boreal' },
+  { id: 'solar', name: 'Estados Unidos', enemy: 'Alemanha' }, { id: 'ferro', name: 'Alemanha', enemy: 'Estados Unidos' },
+  { id: 'boreal', name: 'União Soviética', enemy: 'Japão' }, { id: 'viboras', name: 'Japão', enemy: 'União Soviética' },
 ];
 /** próxima missão da mesma campanha */
 export const nextMission = (m: Mission): Mission | undefined => {

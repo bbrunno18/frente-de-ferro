@@ -100,7 +100,7 @@ export class Sidebar {
         <button id="sb-patrol" title="Patrulhar: toque no destino, as tropas vão e voltam atacando">↔<i>Patrulha</i></button>
         <button id="sb-hold" title="Guardar posição: não persegue, só atira no que chega perto">🛡<i>Guardar</i></button>
         <button id="sb-unload" title="Descer: desembarca os soldados do transporte selecionado">⬇<i>Descer</i></button>
-        <button id="sb-sp" class="sp" title="Superpoder (exige Central de Radar)">${FACTIONS[f].power === 'pulse' ? '☀' : '💥'}<i>Poder</i></button>
+        <button id="sb-sp" class="sp" title="Apoio de fogo (exige Central de Radar)">${FACTIONS[f].power === 'pulse' ? '✈' : '💥'}<i>${FACTIONS[f].power === 'pulse' ? 'Bombardeio' : 'Barragem'}</i></button>
       </div>`;
     this.credits = root.querySelector('#sb-cr')!;
     this.powerFill = root.querySelector('#sb-pf')!;

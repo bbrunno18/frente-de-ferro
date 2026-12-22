@@ -851,7 +851,7 @@ export class GameView {
       if (m === 'patrol') { const ids = this.movers().filter(u => u.def.damage > 0).map(u => u.id); if (ids.length) { this.cmd({ c: 'patrol', ids, x: g.x, y: g.y }); sfx.order(); this.hud.toast('Patrulhando: as tropas vão e voltam atacando', 1600); } this.marks.push({ x: g.x, y: g.y, t: 0 }); return; }
       this.cmd(m === 'sp' ? { c: 'sp', x: g.x, y: g.y } : { c: 'rally', x: g.x, y: g.y });
       this.marks.push({ x: g.x, y: g.y, t: 0 }); sfx.order();
-      if (m === 'sp') { haptic(true); voice.say('splaunch'); Achievements.unlock('super'); this.shake = Math.min(3.4, this.shake + 0.6); this.banner(FACTIONS[this.world.teams[this.me].faction].power === 'pulse' ? '☀ PULSO ORBITAL' : '💥 BARRAGEM DE ARTILHARIA', 'gold big'); sfx.slam(); }
+      if (m === 'sp') { haptic(true); voice.say('splaunch'); Achievements.unlock('super'); this.shake = Math.min(3.4, this.shake + 0.6); this.banner(FACTIONS[this.world.teams[this.me].faction].power === 'pulse' ? '✈ BOMBARDEIO AÉREO' : '💥 BARRAGEM DE ARTILHARIA', 'gold big'); sfx.slam(); }
       return;
     }
     const hit = this.pick(sx, sy);
@@ -1012,9 +1012,9 @@ export class GameView {
     if (this.tgt === m) { this.tgt = null; this.sidebar.setMode(false, false); return false; }
     if (m === 'sp') {
       const t = this.world.teams[this.me];
-      if (!this.world.hasBuilding(this.me, 'radar')) { this.hud.toast('O superpoder requer uma Central de Radar', 2200); sfx.error(); this.sidebar.setMode(false, false); return false; }
-      if (t.sp > 0) { this.hud.toast(`Superpoder recarregando: ${Math.ceil(t.sp)}s`, 1800); sfx.error(); this.sidebar.setMode(false, false); return false; }
-      this.hud.toast(FACTIONS[t.faction].power === 'pulse' ? 'Toque no alvo do Pulso Orbital' : 'Toque no alvo da Barragem de Artilharia', 2400);
+      if (!this.world.hasBuilding(this.me, 'radar')) { this.hud.toast('O apoio de fogo requer uma Central de Radar', 2200); sfx.error(); this.sidebar.setMode(false, false); return false; }
+      if (t.sp > 0) { this.hud.toast(`Apoio de fogo recarregando: ${Math.ceil(t.sp)}s`, 1800); sfx.error(); this.sidebar.setMode(false, false); return false; }
+      this.hud.toast(FACTIONS[t.faction].power === 'pulse' ? 'Toque no alvo do Bombardeio Aéreo' : 'Toque no alvo da Barragem de Artilharia', 2400);
     } else if (m === 'patrol') {
       if (!this.movers().some(u => u.def.damage > 0)) { this.hud.toast('Selecione tropas armadas para patrulhar', 2000); sfx.error(); this.sidebar.setMode(false, false); return false; }
       this.hud.toast('Toque no destino: a patrulha vai e volta atacando', 2400);
