@@ -280,6 +280,13 @@ function mil(hex: string, k: number): string {
   c.lerp(new THREE.Color('#57574a'), k * 0.35);
   return '#' + c.getHexString();
 }
+/** Materiais PBR (ajuste fino): aço pesado em vez de plástico colorido. */
+export const PBR = {
+  armor: { metal: 0.55, rough: 0.42 },                        // blindagem pintada
+  darkSteel: { color: '#1e2226', metal: 0.85, rough: 0.35 },  // esteiras, canos de canhão, estruturas internas
+  glow: { ei: 1.8 },                                          // faróis, visores e núcleos de energia
+};
+
 /** camuflagem militar por facção: deserto (Vanguarda), verde-oliva (Sindicato), inverno (Guarda Boreal), caqui (Cartel) */
 const CAMO: Record<Faction, { base: string; a: string; b: string; gear: string }> = {
   solar: { base: '#97875f', a: '#76653f', b: '#b5a57e', gear: '#7a6c4c' },
@@ -292,19 +299,19 @@ function body(f: Faction, k = 0.1): string { return '#' + new THREE.Color(BODY[f
 function palette(f: Faction) {
   const P = FACTIONS[f], C = CAMO[f];
   return {
-    main: mat(body(f), { metal: 0.35, rough: 0.72, camo: { a: C.a, b: C.b, s: 0.11 } }),
+    main: mat(body(f), { metal: PBR.armor.metal, rough: PBR.armor.rough, camo: { a: C.a, b: C.b, s: 0.11 } }), // blindagem pintada com desgaste metálico
     light: mat(mil(P.main, 0.35), { metal: 0.3, rough: 0.7 }),
     dark: mat(new THREE.Color(BODY[f]).multiplyScalar(0.55).getStyle(), { metal: 0.45, rough: 0.7 }),
     accent: mat(P.accent, { metal: 0.2, rough: 0.35, emissive: P.accent, ei: 0.55 }),
     mark: mat(mil(P.main, 0.25), { metal: 0.1, rough: 0.8 }),
     steel: mat('#5d6064', { metal: 0.8, rough: 0.5 }),
-    steelD: mat('#33363a', { metal: 0.75, rough: 0.6 }),
+    steelD: mat(PBR.darkSteel.color, { metal: PBR.darkSteel.metal, rough: PBR.darkSteel.rough }), // esteiras, canos, estrutura interna
     black: mat('#17191b', { metal: 0.45, rough: 0.75 }),
     concrete: mat('#7a7a72', { metal: 0.05, rough: 0.95 }),
     sand: mat('#857456', { metal: 0, rough: 1 }),
     hazard: mat('#9c8636', { metal: 0.25, rough: 0.75 }),
     lit: mat('#ffe9a8', { metal: 0, rough: 0.4, emissive: '#ffc94d', ei: 2.2 }),
-    lamp: mat('#d9d3b8', { metal: 0.2, rough: 0.3, emissive: '#8a7a4a', ei: 0.35 }),
+    lamp: mat('#fff1cc', { metal: 0, rough: 0.2, emissive: '#ffd98a', ei: PBR.glow.ei }), // faróis e visores acesos (pegam o bloom)
     red: mat('#b8392c', { metal: 0, rough: 0.5, emissive: '#5a120a', ei: 0.5 }),
     glass: mat('#3c4a50', { metal: 0.85, rough: 0.12, emissive: '#0c1a1f', ei: 0.2, opacity: 0.9 }),
     crystal: mat('#58d6ff', { metal: 0.3, rough: 0.2, emissive: '#2ab8ff', ei: 1.4 }),
@@ -314,7 +321,7 @@ function palette(f: Faction) {
     cloth: mat(C.base, { metal: 0, rough: 0.95, camo: { a: C.a, b: C.b, s: 0.42 } }),
     gear: mat(C.gear, { metal: 0, rough: 0.92 }),
     boot: mat('#2b2620', { metal: 0.05, rough: 0.85 }),
-    gun: mat('#222426', { metal: 0.6, rough: 0.45 }),
+    gun: mat(PBR.darkSteel.color, { metal: PBR.darkSteel.metal, rough: 0.4 }),
     tire: mat('#1d1d1c', { metal: 0, rough: 0.95 }),
     P,
   };

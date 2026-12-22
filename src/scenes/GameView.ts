@@ -1,4 +1,6 @@
 import { fxTex, pick } from '../ui/fxTex';
+import { LIGHTING, BLOOM, setupCinematicLighting } from './Lighting';
+import { applyBattlefieldDetail } from './BattlefieldDetail';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -105,7 +107,7 @@ export class GameView {
     const fps = P.n / P.sum; P.t = 0; P.n = 0; P.sum = 0;
     if (fps >= 40 || P.step >= 4) return;
     P.step++;
-    if (P.step === 1 && this.composer) { this.composer = null; this.bloom = null; this.renderer.domElement.style.filter = 'saturate(.84) contrast(1.24) brightness(1.04)'; this.renderer.toneMappingExposure = 1.06; }
+    if (P.step === 1 && this.composer) { this.composer = null; this.bloom = null; this.renderer.domElement.style.filter = 'saturate(.84) contrast(1.24) brightness(1.04)'; this.renderer.toneMappingExposure = LIGHTING.exposure; }
     else if (P.step <= 2) { this.sun.castShadow = false; P.step = 2; }
     else if (P.step === 3) { this.dpr = Math.max(1, this.dpr * 0.75); this.renderer.setPixelRatio(this.dpr); this.resize(); }
     else { this.partMax = 160; if (this.dust) this.dust.visible = false; }
@@ -179,6 +181,8 @@ export class GameView {
   private mood!: { haze: string; sun: number; sunI: number; hemi: number };
   /** posição do sol em relação à câmera: entardecer = sol baixo e sombras longas */
   private sunOff = new THREE.Vector3(-680, 430, 380);
+  /** posição do sol de dia (vinda do preset de iluminação) */
+  private sunDay = new THREE.Vector3(-680, 430, 380);
   private paused = false;
   private over = false;
   private centered = false;
@@ -191,7 +195,6 @@ export class GameView {
   private fx = fxTex();
   private texRing!: THREE.CanvasTexture;
   private starCache = new Map<number, THREE.CanvasTexture>();
-  private projPool = new Map<string, THREE.Mesh[]>();
   private decals: { m: THREE.Mesh; t: number }[] = [];
   // rede
   private snapT = 0;
@@ -253,12 +256,14 @@ export class GameView {
   private applyDusk() {
     const dusk = !!Storage.data.dusk, m = this.mood, sc = this.scene;
     if (!m) return;
-    this.sunOff.set(dusk ? -1150 : -680, dusk ? 150 : 430, dusk ? 640 : 380);
-    this.sun.color.setHex(dusk ? 0xff6224 : m.sun); this.sun.intensity = m.sunI * (dusk ? 0.85 : 1);
-    this.hemi.intensity = m.hemi * 1.2 * (dusk ? 0.38 : 1);
-    this.hemi.color.setHex(dusk ? 0x6a5a80 : 0xd6c2a4); // céu de crepúsculo arroxeado
-    this.renderer.toneMappingExposure = (this.composer ? 0.98 : 1.06) * (dusk ? 0.82 : 1);
-    const haze = new THREE.Color(m.haze); if (dusk) haze.lerp(new THREE.Color('#5e3c38'), 0.62);
+    const L = LIGHTING;
+    if (dusk) this.sunOff.set(-1150, 150, 640); else this.sunOff.copy(this.sunDay);
+    if (dusk) this.sun.color.setHex(0xff6224); else this.sun.color.setHex(L.sunColor).lerp(new THREE.Color(m.sun), L.sunMoodTint);
+    this.sun.intensity = L.sunIntensity * L.sunScale * (dusk ? 0.85 : 1);
+    this.hemi.intensity = L.hemiIntensity * (dusk ? 0.38 : 1);
+    this.hemi.color.setHex(dusk ? 0x6a5a80 : L.hemiSky); // céu de crepúsculo arroxeado
+    this.renderer.toneMappingExposure = L.exposure * (this.composer ? 0.93 : 1) * (dusk ? 0.82 : 1);
+    const haze = new THREE.Color(m.haze).lerp(new THREE.Color(L.fogColor), L.fogTint); if (dusk) haze.lerp(new THREE.Color('#5e3c38'), 0.62);
     sc.background = haze; if (sc.fog) (sc.fog as THREE.FogExp2).color.copy(haze);
     this.applyCam();
   }
@@ -266,7 +271,7 @@ export class GameView {
     const r = new THREE.WebGLRenderer({ antialias: this.q !== 'low', powerPreference: this.q === 'low' ? 'low-power' : 'high-performance' });
     r.setPixelRatio(this.dpr);
     r.outputColorSpace = THREE.SRGBColorSpace;
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.06;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = LIGHTING.exposure;
     r.shadowMap.enabled = this.q !== 'low'; r.shadowMap.type = THREE.PCFShadowMap; // PCFSoft foi removido do three.js e já caía neste
     r.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
     this.host.append(r.domElement);
@@ -300,7 +305,7 @@ export class GameView {
         const rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: this.q === 'high' ? 4 : 0 });
         const cp = new EffectComposer(r, rt);
         cp.addPass(new RenderPass(this.scene, this.cam));
-        this.bloom = new UnrealBloomPass(new THREE.Vector2(this.q === 'high' ? 512 : 256, this.q === 'high' ? 512 : 256), this.q === 'high' ? 0.55 : 0.42, 0.7, 0.8);
+        this.bloom = new UnrealBloomPass(new THREE.Vector2(this.q === 'high' ? 512 : 256, this.q === 'high' ? 512 : 256), BLOOM.strength * (this.q === 'high' ? 1 : 0.85), BLOOM.radius, BLOOM.threshold); // resolução reduzida: mesmo brilho, bem mais leve que a tela inteira
         cp.addPass(this.bloom); cp.addPass(new OutputPass());
         cp.addPass(new ShaderPass({
           uniforms: { tDiffuse: { value: null } },
@@ -316,7 +321,7 @@ export class GameView {
               g += (n - 0.5) * 0.035;                                      // granulação de filme
               gl_FragColor = vec4(g * mix(0.72, 1.0, v), c.a); }`,
         }));
-        this.composer = cp; r.domElement.style.filter = ''; r.toneMappingExposure = 0.98;
+        this.composer = cp; r.domElement.style.filter = ''; r.toneMappingExposure = LIGHTING.exposure * 0.93;
       } catch { this.composer = null; }
     }
   }
@@ -340,10 +345,11 @@ export class GameView {
     const mood = MOOD[this.opts.mapId] ?? MOOD.planicie, haze = mood.haze;
     const bases0 = w.entities.filter(e => e.kind === 'conyard').sort((a, b) => a.team - b.team).map(e => ({ x: e.x, y: e.y }));
     const road = roadPoints(bases0);
-    sc.background = new THREE.Color(haze);
-    sc.fog = new THREE.FogExp2(haze, 0.00032); // névoa sutil que engole o horizonte
-    this.hemi = new THREE.HemisphereLight(snow ? 0xdde6f0 : 0xd6c2a4, snow ? 0x8f969e : autumn ? 0x4a3a26 : grass ? 0x3c3b2c : 0x4a3e2e, mood.hemi * 1.2); // céu frio x chão quente
-    sc.add(this.hemi); this.mood = mood;
+    // iluminação cinematográfica (parâmetros em Lighting.ts → LIGHTING)
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    const lit = setupCinematicLighting(sc, this.renderer, MAP_W, { mood, shadows: this.q !== 'low', mobile: coarse || this.q !== 'high', snow });
+    this.hemi = lit.hemiLight; this.sun = lit.sunLight; this.sunDay.copy(lit.sunOff); this.sunOff.copy(lit.sunOff); this.mood = mood;
+    if (this.composer) this.renderer.toneMappingExposure = LIGHTING.exposure * 0.93; // a gradação de cor do pós-processamento já clareia
     if (this.q !== 'low') {
       try {
         const pm = new THREE.PMREMGenerator(this.renderer);
@@ -351,12 +357,6 @@ export class GameView {
         sc.environmentIntensity = 0.42; pm.dispose();
       } catch { /* sem reflexos */ }
     }
-    const sun = new THREE.DirectionalLight(mood.sun, mood.sunI);
-    const coarse = matchMedia('(pointer: coarse)').matches;
-    sun.castShadow = this.q !== 'low'; { const ms = this.q === 'high' && !coarse ? 2048 : coarse ? 512 : 1024; sun.shadow.mapSize.set(ms, ms); }
-    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6; sun.shadow.radius = this.q === 'high' ? 1.4 : 1.2;
-    sc.add(sun, sun.target);
-    this.sun = sun;
 
     // terreno
     const tt = new THREE.CanvasTexture(drawTerrain(w.terrain, w.crystalMax, biome, bases0));
@@ -364,6 +364,7 @@ export class GameView {
     let bump: THREE.CanvasTexture | null = null;
     if (this.q !== 'low') { bump = new THREE.CanvasTexture(drawTerrainBump(w.terrain, w.crystalMax, biome, bases0)); bump.anisotropy = 4; }
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W, WORLD_H), new THREE.MeshStandardMaterial({ map: tt, roughness: 0.96, metalness: 0, bumpMap: bump, bumpScale: 2.2, color: snow ? 0xa9b1ba : 0xffffff }));
+    if (this.q !== 'low') applyBattlefieldDetail(ground.material as THREE.MeshStandardMaterial, MAP_W, this.renderer); // granulação, desgaste e grade tática
     if (snow) { if (this.bloom) this.bloom.threshold = 0.98; this.renderer.toneMappingExposure *= 0.88; } // neve clara não pode estourar o brilho
     ground.rotation.x = -Math.PI / 2; ground.position.set(WORLD_W / 2, 0, WORLD_H / 2); ground.receiveShadow = true;
     sc.add(ground);
@@ -1242,7 +1243,9 @@ export class GameView {
     this.applyCam();
     if (this.ctxLost) return;
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.cam);
+    this.selN = 0;
     this.drawOverlay(dt);
+    if (this.selRings) { this.selRings.count = this.selN; this.selRings.instanceMatrix.needsUpdate = true; if (this.selRings.instanceColor) this.selRings.instanceColor.needsUpdate = true; }
   }
 
   private update(dt: number) {
@@ -1945,30 +1948,36 @@ export class GameView {
     this.emit('ring', x, 3, y, { s0: 12, s1: 80, life: 0.7, a: 0.9, color: 0xffd54a });
   }
 
+  /** Projéteis: um InstancedMesh por tipo (1 draw call por tipo, por mais balas que haja na tela). */
+  private projInst = new Map<string, THREE.InstancedMesh>();
+  private projM = new THREE.Matrix4();
+  private projQ = new THREE.Quaternion();
+  private projP = new THREE.Vector3();
+  private projS = new THREE.Vector3(1, 1, 1);
+  private static readonly PROJ_MAX = 600;
   private updateProjectiles() {
-    const used = new Map<string, number>();
+    const used = new Map<string, number>(), up = new THREE.Vector3(0, 1, 0);
     for (const p of this.world.projectiles) {
       const key = p.kind;
-      let pool = this.projPool.get(key); if (!pool) { pool = []; this.projPool.set(key, pool); }
-      const i = used.get(key) ?? 0; used.set(key, i + 1);
-      let m = pool[i];
-      if (!m) {
-        const mk = (g: THREE.BufferGeometry, color: number, ei = 2) => { const mt = new THREE.MeshBasicMaterial({ color }); if (this.composer) mt.color.multiplyScalar(ei); return new THREE.Mesh(g, mt); };
-        m = key === 'laser' ? mk(new THREE.BoxGeometry(34, 1.8, 1.8), 0xa8f1ff)
+      let im = this.projInst.get(key);
+      if (!im) {
+        const mk = (g: THREE.BufferGeometry, color: number, ei = 2) => { const mt = new THREE.MeshBasicMaterial({ color }); if (this.composer) mt.color.multiplyScalar(ei); const m = new THREE.InstancedMesh(g, mt, GameView.PROJ_MAX); m.frustumCulled = false; m.count = 0; return m; };
+        im = key === 'laser' ? mk(new THREE.BoxGeometry(34, 1.8, 1.8), 0xa8f1ff)
           : key === 'bullet' ? mk(new THREE.BoxGeometry(11, 1.1, 1.1), 0xffe28a)
           : key === 'rocket' ? mk(new THREE.CylinderGeometry(1.5, 1.5, 11, 6).rotateZ(Math.PI / 2), 0xe6e9ee)
           : mk(new THREE.SphereGeometry(2.8, 8, 6), 0xffc266);
-        this.scene.add(m); pool.push(m);
+        this.scene.add(im); this.projInst.set(key, im);
       }
-      m.visible = true;
-      m.position.set(p.x, 13, p.y); m.rotation.y = -p.angle;
+      const i = used.get(key) ?? 0; if (i >= GameView.PROJ_MAX) continue; used.set(key, i + 1);
+      this.projQ.setFromAxisAngle(up, -p.angle); this.projP.set(p.x, 13, p.y);
+      im.setMatrixAt(i, this.projM.compose(this.projP, this.projQ, this.projS));
       if (key === 'laser') this.emit('fire', p.x - Math.cos(p.angle) * 14, 13, p.y - Math.sin(p.angle) * 14, { s0: 7, s1: 2, life: 0.16, a: 0.8, color: 0x4fc8ff });
       else if (key === 'bullet' && Math.random() < 0.7) this.emit('fire', p.x - Math.cos(p.angle) * 6, 13, p.y - Math.sin(p.angle) * 6, { s0: 3.5, s1: 1, life: 0.12, a: 0.7, color: 0xffb040 });
       else if (key !== 'rocket' && key !== 'bullet' && Math.random() < 0.7) this.emit('fire', p.x, 13, p.y, { s0: 8, s1: 2, life: 0.2, a: 0.8, color: 0xff7a22 });
       if (key === 'rocket' && Math.random() < 0.6) this.emit('smoke', p.x, 13, p.y, { s0: 4, s1: 10, life: 0.5, a: 0.5, color: 0xdddddd });
       if (key === 'rocket' && Math.random() < 0.5) this.emit('fire', p.x - Math.cos(p.angle) * 6, 13, p.y - Math.sin(p.angle) * 6, { s0: 6, s1: 2, life: 0.12, a: 1, color: 0xff9a3a });
     }
-    for (const [k, pool] of this.projPool) for (let i = used.get(k) ?? 0; i < pool.length; i++) pool[i].visible = false;
+    for (const [k, im] of this.projInst) { im.count = used.get(k) ?? 0; im.instanceMatrix.needsUpdate = true; }
   }
 
   // ---------- sobreposição 2D (barras, seleção, caixa, marcas) ----------
@@ -1993,6 +2002,35 @@ export class GameView {
   }
   private rectPoly(x0: number, z0: number, x1: number, z1: number) {
     return [this.proj(x0, 0.5, z0), this.proj(x1, 0.5, z0), this.proj(x1, 0.5, z1), this.proj(x0, 0.5, z1)];
+  }
+
+  /** Anel de seleção 3D: quatro segmentos que giram devagar e pulsam sob as unidades selecionadas (InstancedMesh: 1 draw call). */
+  private selRings: THREE.InstancedMesh | null = null;
+  private selN = 0;
+  private selM = new THREE.Matrix4();
+  private selC = new THREE.Color();
+  static readonly SEL_RING = { spin: 0.8, pulse: 5, glow: 1.4, size: 1.35, gap: 7, max: 256 };
+  private pushSelRing(x: number, z: number, radius: number, mine: boolean) {
+    const R = GameView.SEL_RING;
+    if (!this.selRings) {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
+      g.strokeStyle = '#fff'; g.lineCap = 'round';
+      g.globalAlpha = 0.35; g.lineWidth = 3; g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2); g.stroke();
+      g.globalAlpha = 1; g.lineWidth = 7;
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.3; g.beginPath(); g.arc(64, 64, 56, a, a + Math.PI / 2 - 0.6); g.stroke(); }
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, toneMapped: false });
+      const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), m, R.max);
+      im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(R.max * 3), 3);
+      im.frustumCulled = false; im.count = 0; im.renderOrder = 3; this.scene.add(im); this.selRings = im;
+    }
+    if (this.selN >= R.max) return;
+    const pulse = 0.5 + 0.5 * Math.sin(this.clock * R.pulse), sc = radius * R.size + R.gap + pulse * 1.5, a = this.clock * R.spin;
+    this.selM.makeRotationY(a).scale(new THREE.Vector3(sc, 1, sc)).setPosition(x, 0.9, z);
+    this.selRings.setMatrixAt(this.selN, this.selM);
+    this.selC.setHex(mine ? 0x7cfc9a : 0xff6b5e).multiplyScalar(R.glow * (0.7 + 0.3 * pulse)); // >1 → pega o bloom
+    this.selRings.setColorAt(this.selN, this.selC);
+    this.selN++;
   }
 
   private drawOverlay(dt: number) {
@@ -2025,7 +2063,7 @@ export class GameView {
       if (sel) {
         const col = mine ? '#7cfc9a' : tcol.light;
         if (e.building) this.brackets(this.rectPoly(e.tx * TILE - 1, e.ty * TILE - 1, (e.tx + e.def.w) * TILE + 1, (e.ty + e.def.h) * TILE + 1), col);
-        else { const pulse = 0.55 + 0.45 * Math.sin(this.clock * 5); this.poly(this.ringPoly(r.fx ?? e.x, r.fz ?? e.y, e.radius + 4), col, 2.4, mine ? 'rgba(124,252,154,.10)' : tcol.main + '33'); this.poly(this.ringPoly(r.fx ?? e.x, r.fz ?? e.y, e.radius + 7 + pulse * 1.5), mine ? `rgba(124,252,154,${0.25 * pulse})` : `rgba(255,107,94,${0.25 * pulse})`, 1.2); }
+        else this.pushSelRing(r.fx ?? e.x, r.fz ?? e.y, e.radius, mine);
       }
       const hurt = e.hp < e.maxHp, hb = Storage.data.hpBars, showBar = hb === 'always' ? (e.building ? hurt || sel : true) : hb === 'sel' ? sel : sel || hurt;
       if (showBar || e.tech > 1 || (!e.building && e.vet > 1)) {
