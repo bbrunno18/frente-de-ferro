@@ -16,6 +16,8 @@ import { Entity } from '../entities/Entity';
 import { Input3D } from './Input3D';
 import { Sidebar } from '../ui/Sidebar';
 import { Hud } from '../ui/Hud';
+import { CAMERA, CameraMotion } from './CameraMotion';
+import { CURSORS, type CursorName } from '../ui/cursors';
 import { tooltip } from '../ui/Tooltip';
 import { drawTerrain, drawTerrainBump, roadPoints } from '../ui/sprites';
 import { buildModel, dispose, mat, setGlbEnabled } from '../ui/models';
@@ -130,7 +132,7 @@ export class GameView {
   private lastT = 0;
   private q: 'low' | 'med' | 'high' = 'high';
   private W = 1; private H = 1; private dpr = 1;
-  private target = new THREE.Vector3();
+  target = new THREE.Vector3();
   private ray = new THREE.Raycaster();
   private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private ents = new Map<number, Rec>();
@@ -146,7 +148,7 @@ export class GameView {
   private ghost: THREE.Group | null = null;
   private ghostKind: Kind | null = null;
   private ghostT = { x: 0, y: 0 };
-  private marks: { x: number; y: number; t: number }[] = [];
+  private marks: { x: number; y: number; t: number; atk?: boolean }[] = [];
   private amove = false;
   private tgt: 'rally' | 'sp' | 'patrol' | null = null;
   private hoverG: { x: number; y: number } | null = null;
@@ -671,7 +673,8 @@ export class GameView {
     this.sun.target.position.set(this.target.x, 0, this.target.z);
     this.sun.position.set(this.target.x + this.sunOff.x, this.sunOff.y, this.target.z + this.sunOff.z);
   }
-  setDist(d: number) { this.camDist = Math.max(240, Math.min(1250, d)); }
+  setDist(d: number) { this.camDist = Math.max(CAMERA.near, Math.min(CAMERA.far, d)); }
+  readonly motion = new CameraMotion(this);
   /** Mantém o ponto sob o cursor/dedo no mesmo lugar durante o zoom, como nos RTS de PC. */
   setDistAt(d: number, sx: number, sy: number) {
     this.applyCam();
@@ -681,8 +684,8 @@ export class GameView {
     const after = this.ground(sx, sy);
     if (before && after) { this.target.x += before.x - after.x; this.target.z += before.y - after.y; this.applyCam(); }
   }
-  zoomBy(f: number, sx = this.W * 0.5, sy = this.H * 0.5) { this.setDistAt(this.camDist * f, sx, sy); }
-  centerOn(x: number, y: number) { this.target.set(x, 0, y + 70); }
+  zoomBy(f: number, sx = this.W * 0.5, sy = this.H * 0.5) { this.motion.zoom(f, sx, sy); }
+  centerOn(x: number, y: number) { this.motion.travel(x, y + 70); }
   ground(sx: number, sy: number): { x: number; y: number } | null {
     this.ray.setFromCamera(new THREE.Vector2((sx / this.W) * 2 - 1, -(sy / this.H) * 2 + 1), this.cam);
     const p = new THREE.Vector3();
@@ -691,7 +694,12 @@ export class GameView {
   grabPan(px: number, py: number, nx: number, ny: number) {
     this.applyCam();
     const a = this.ground(px, py), b = this.ground(nx, ny);
-    if (a && b) { this.target.x += a.x - b.x; this.target.z += a.y - b.y; }
+    if (!a || !b) return;
+    const dx = a.x - b.x, dz = a.y - b.y, now = performance.now();
+    this.target.x += dx; this.target.z += dz; this.motion.drag(dx, dz, (now - this.dragAt) / 1000); this.dragAt = now;
+  }
+  private dragAt = 0;
+  endPan() { this.motion.release(performance.now() - this.dragAt);
   }
   private proj(x: number, y: number, z: number): { x: number; y: number; ok: boolean } {
     const v = new THREE.Vector3(x, y, z).project(this.cam);
@@ -825,9 +833,9 @@ export class GameView {
 
   // ---------- entrada ----------
   onHover(sx: number, sy: number, cx: number, cy: number) {
-    this.hoverG = this.tgt ? this.ground(sx, sy) : null;
-    if (this.placing) { const g = this.ground(sx, sy); if (g) this.setGhost(g.x, g.y); tooltip.hide(); return; }
-    const e = this.pick(sx, sy);
+    this.hoverG = this.tgt ? this.ground(sx, sy) : null; this.hover = null;
+    if (this.placing) { const g = this.ground(sx, sy); if (g) this.setGhost(g.x, g.y); tooltip.hide(); this.cursor('normal'); return; }
+    const e = this.pick(sx, sy); this.hover = e ?? null; this.cursor(this.cursorFor(e ?? null));
     if (!e) { tooltip.hide(); return; }
     const mine = e.team === this.me;
     const stars = '★'.repeat(e.tech) + '<u>' + '★'.repeat(MAX_TECH - e.tech) + '</u>';
@@ -836,7 +844,21 @@ export class GameView {
       <div class="ts"><span>${mine ? 'Aliado' : 'Inimigo'} · ${FACTIONS[e.faction].name}</span><b class="stars">${stars}</b></div>
       <div class="ts"><span>Vida</span><b>${Math.ceil(e.hp)}/${e.maxHp}</b></div>${rank}${!e.building && mine ? `<div class="ts"><span>Abates</span><b>${e.kills}</b></div>` : ''}`, cx, cy);
   }
-  onLeave() { tooltip.hide(); }
+  onLeave() { tooltip.hide(); this.hover = null; }
+  private hover: Entity | null = null;
+  private curName: CursorName | null = null;
+  private cursor(n: CursorName) { if (n !== this.curName) { this.curName = n; this.host.style.cursor = CURSORS[n]; } }
+  /** o ponteiro mostra o efeito do clique direito: mover, atacar, embarcar ou "não alcança" */
+  private cursorFor(e: Entity | null): CursorName {
+    if (this.tgt === 'sp') return 'target'; if (this.amove) return 'attack'; if (this.tgt) return 'move';
+    const ms = this.movers(); if (!ms.length) return e && e.team === this.me ? 'select' : 'normal';
+    if (!e) return 'move';
+    if (this.world.isEnemy(this.me, e.team)) return ms.some(u => (u.def.damage > 0 && this.world.canHit(u, e)) || (u.kind === 'engineer' && e.building)) ? 'attack' : 'noattack';
+    return e.kind === 'apc' && ms.some(u => u.def.category === 'infantry') ? 'board' : 'select';
+  }
+  /** Shift encadeia ordens no mouse */
+  private get chain() { return this.input.keys.has('shift'); }
+  private mark(x: number, y: number, atk = false) { this.marks.push({ x, y, t: 0, atk }); }
 
   onTap(sx: number, sy: number, touch: boolean) {
     tooltip.hide();
@@ -861,8 +883,8 @@ export class GameView {
     const hit = this.pick(sx, sy);
     const movers = this.movers();
     if (this.amove && movers.length) {
-      this.cmd({ c: 'amove', ids: movers.map(m => m.id), x: g.x, y: g.y }); this.marks.push({ x: g.x, y: g.y, t: 0 });
-      this.amove = false; this.sidebar.setAMove(false); sfx.order(); return;
+      this.cmd({ c: 'amove', ids: movers.map(m => m.id), x: g.x, y: g.y, q: this.chain || undefined }); this.mark(g.x, g.y, true);
+      if (!this.chain) { this.amove = false; this.sidebar.setAMove(false); } sfx.order(); return;
     }
     if (hit && hit.team === this.me && hit.kind === 'apc' && movers.some(m => m.def.category === 'infantry')) {
       this.cmd({ c: 'board', ids: movers.filter(m => m.def.category === 'infantry').map(m => m.id), t: hit.id }); sfx.order(); this.marks.push({ x: hit.x, y: hit.y, t: 0 }); return;
@@ -893,7 +915,7 @@ export class GameView {
       return;
     }
     if (movers.length) {
-      if (hit && this.world.isEnemy(this.me, hit.team)) { this.cmd({ c: 'atk', ids: movers.map(m => m.id), t: hit.id }); this.marks.push({ x: hit.x, y: hit.y, t: 0 }); }
+      if (hit && this.world.isEnemy(this.me, hit.team)) { this.cmd({ c: 'atk', ids: movers.map(m => m.id), t: hit.id }); this.mark(hit.x, hit.y, true); }
       else { this.cmd({ c: 'move', ids: movers.map(m => m.id), x: g.x, y: g.y }); this.marks.push({ x: g.x, y: g.y, t: 0 }); }
       sfx.order(); this.ack(hit && this.world.isEnemy(this.me, hit.team) ? 'atk' : 'move'); this.runner?.note(hit && this.world.isEnemy(this.me, hit.team) ? 'attack' : 'move');
     } else if (hit) { this.inspect = hit; this.selection = []; sfx.select(); }
@@ -910,8 +932,8 @@ export class GameView {
     const g = this.ground(sx, sy); if (!g) return;
     const hit = this.pick(sx, sy), ids = movers.map(m => m.id);
     if (hit && hit.team === this.me && hit.kind === 'apc' && movers.some(m => m.def.category === 'infantry')) this.cmd({ c: 'board', ids: movers.filter(m => m.def.category === 'infantry').map(m => m.id), t: hit.id });
-    else if (hit && this.world.isEnemy(this.me, hit.team)) this.cmd({ c: 'atk', ids, t: hit.id }); else this.cmd({ c: 'move', ids, x: g.x, y: g.y });
-    this.marks.push({ x: g.x, y: g.y, t: 0 });
+    else if (hit && this.world.isEnemy(this.me, hit.team)) this.cmd({ c: 'atk', ids, t: hit.id }); else this.cmd({ c: 'move', ids, x: g.x, y: g.y, q: this.chain || undefined });
+    this.mark(g.x, g.y, !!hit && this.world.isEnemy(this.me, hit.team));
     sfx.order(); this.ack(hit && this.world.isEnemy(this.me, hit.team) ? 'atk' : 'move'); this.runner?.note(hit && this.world.isEnemy(this.me, hit.team) ? 'attack' : 'move');
   }
 
@@ -1296,20 +1318,13 @@ export class GameView {
   }
 
   private keyPan(dt: number) {
-    const k = this.input.keys, sp = this.camDist * 1.3 * dt;
-    let dx = 0, dz = 0;
-    if (k.has('arrowleft') || k.has('a') && false) dx -= 1;
-    if (k.has('arrowright')) dx += 1;
-    if (k.has('arrowup')) dz -= 1;
-    if (k.has('arrowdown')) dz += 1;
-    if (k.has('w')) dz -= 1; if (k.has('d')) dx += 1;
-    const m = this.input.mouse;
-    if (!m.touch && m.inside && !this.box) {
-      const e = 8;
-      if (m.x >= 0 && m.x < e) dx -= 1; else if (m.x > this.W - e) dx += 1;
-      if (m.y >= 0 && m.y < e) dz -= 1; else if (m.y > this.H - e) dz += 1;
+    const k = this.input.keys, m = this.input.mouse, E = CAMERA.edge;
+    let dx = (k.has('arrowright') || k.has('d') ? 1 : 0) - (k.has('arrowleft') ? 1 : 0), dz = (k.has('arrowdown') ? 1 : 0) - (k.has('arrowup') || k.has('w') ? 1 : 0);
+    if (!m.touch && m.inside && !this.box) { // quanto mais perto da borda, mais rápido
+      const f = (d: number) => Math.max(0, Math.min(1, 1 - d / E)) ** 0.6;
+      dx += f(this.W - m.x) - f(m.x); dz += f(this.H - m.y) - f(m.y);
     }
-    if (dx || dz) { this.target.x += dx * sp; this.target.z += dz * sp * 1.2; }
+    this.motion.update(dt, Math.max(-1, Math.min(1, dx)), Math.max(-1, Math.min(1, dz)));
   }
 
   private netHost(dt: number) {
@@ -1818,15 +1833,17 @@ export class GameView {
       const near = this.nearCam(f.x, f.y);
       if (f.t === 'rank') { this.rankFx(f.x, f.y, f.v); if (near) sfx.rank(); continue; }
       if (!near) continue;
-      if (f.t === 'boom') { sfx.boom(f.s, this.spat(f.x, f.y)); this.explosion(f.x, f.y, f.s); this.combat = Math.min(1, this.combat + 0.18 + f.s * 0.08); }
-      else if (f.t === 'muzzle') { this.kickNear(f.x, f.y); sfx.shoot(f.k, this.spat(f.x, f.y), f.u, f.f); this.muzzle(f.x, f.y, f.a, f.k); this.combat = Math.min(1, this.combat + 0.012); }
-      else if (f.t === 'blood') this.bloodFx(f.x, f.y, f.s);
+      const seen = this.seesPoint(f.x, f.y);
+      if (f.t === 'boom') { sfx.boom(f.s, this.spat(f.x, f.y)); if (seen) this.explosion(f.x, f.y, f.s); this.combat = Math.min(1, this.combat + 0.18 + f.s * 0.08); }
+      else if (f.t === 'muzzle') { sfx.shoot(f.k, this.spat(f.x, f.y), f.u, f.f); if (seen) { this.kickNear(f.x, f.y); this.muzzle(f.x, f.y, f.a, f.k); } this.combat = Math.min(1, this.combat + 0.012); }
+      else if (f.t === 'blood') { if (seen) this.bloodFx(f.x, f.y, f.s); }
       else if (f.t === 'raid') { this.raid(f.x, f.y, f.f); sfx.raid(this.spat(f.x, f.y)); }
       else if (f.t === 'heal') { for (let i = 0; i < 6; i++) this.emit('star', f.x + rnd(-6, 6), 14, f.y + rnd(-6, 6), { vy: rnd(14, 30), s0: 4, s1: 1, life: 0.9, a: 0.95, color: 0x6dff8a }); }
-      else { sfx.hit(this.spat(f.x, f.y), f.m); this.hitSparks(f.x, f.y, f.m); this.combat = Math.min(1, this.combat + 0.03); }
+      else { sfx.hit(this.spat(f.x, f.y), f.m); if (seen) this.hitSparks(f.x, f.y, f.m); this.combat = Math.min(1, this.combat + 0.03); }
     }
   }
 
+  private seesPoint(x: number, y: number) { const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE); return tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H || !!this.world.visible[ty * MAP_W + tx]; }
   private kickNear(x: number, y: number) {
     let best: Rec | null = null, bd = 34 * 34;
     for (const [id, r] of this.ents) {
@@ -1960,7 +1977,7 @@ export class GameView {
     if (this.hpT > 0.3) {
       this.hpT = 0;
       let hp = 0; for (const b of w.buildings(me)) hp += b.hp;
-      if (this.myHp > 0 && hp < this.myHp - 4) { this.dangerA = Math.min(0.9, this.dangerA + 0.35); if (this.atkBannerT <= 0) { this.atkBannerT = 9; this.banner('⚠ BASE SOB ATAQUE!', 'red'); } }
+      if (this.myHp > 0 && hp < this.myHp - 4) { this.dangerA = Math.min(0.9, this.dangerA + 0.35); if (this.atkBannerT <= 0) { this.atkBannerT = 9; this.banner('⚠ BASE SOB ATAQUE!', 'red', () => { const a = this.world.lastAlert[me]; if (a) this.centerOn(a.x, a.y); }); } }
       this.myHp = hp;
     }
   }
@@ -1970,9 +1987,10 @@ export class GameView {
     if (t) { this.banner(t, n >= 5 ? 'gold big' : 'gold'); this.flashA = Math.min(0.5, this.flashA + 0.1); }
   }
   /** Faixa de anúncio animada no centro da tela. */
-  banner(text: string, cls = 'gold') {
+  banner(text: string, cls = 'gold', go?: () => void) {
     const d = document.createElement('div');
     d.className = 'banner ' + cls; d.textContent = text;
+    if (go) { d.classList.add('go'); d.addEventListener('pointerdown', ev => { ev.stopPropagation(); go(); d.remove(); }); }
     this.bannerHost.append(d);
     while (this.bannerHost.children.length > 3) this.bannerHost.firstElementChild?.remove();
     setTimeout(() => d.remove(), 2100);
@@ -2066,7 +2084,7 @@ export class GameView {
   private selN = 0;
   private selM = new THREE.Matrix4();
   private selC = new THREE.Color();
-  static readonly SEL_RING = { spin: 0.8, pulse: 5, glow: 1.4, size: 1.35, gap: 7, max: 256 };
+  static readonly SEL_RING = { spin: 0.25, pulse: 4, glow: 1.1, size: 1.35, gap: 7, max: 256 };
   private pushSelRing(x: number, z: number, radius: number, mine: boolean) {
     const R = GameView.SEL_RING;
     if (!this.selRings) {
@@ -2105,7 +2123,7 @@ export class GameView {
       const d = DEFS[this.placing], ok = this.placeValid();
       this.ghost!.position.set((this.ghostT.x + d.w / 2) * TILE, 0, (this.ghostT.y + d.h / 2) * TILE);
       this.poly(this.rectPoly(this.ghostT.x * TILE, this.ghostT.y * TILE, (this.ghostT.x + d.w) * TILE, (this.ghostT.y + d.h) * TILE), ok ? '#2ecc71' : '#e74c3c', 2.5, ok ? 'rgba(46,204,113,.22)' : 'rgba(231,76,60,.25)');
-      if (d.range > 0) this.poly(this.ringPoly((this.ghostT.x + d.w / 2) * TILE, (this.ghostT.y + d.h / 2) * TILE, d.range * TILE, 40), 'rgba(102,224,255,.7)', 1.2);
+      if (d.range > 0) this.poly(this.ringPoly((this.ghostT.x + d.w / 2) * TILE, (this.ghostT.y + d.h / 2) * TILE, d.range * TILE, 40), 'rgba(240,205,120,.8)', 1.4);
     }
     if (this.wallMode && this.wallPts.length) {
       const ok = this.wallPreview(); let n = 0;
@@ -2162,13 +2180,24 @@ export class GameView {
       c.setLineDash([]);
       c.fillStyle = isAtk ? '#ff5a46' : '#7cfc9a';
       c.beginPath(); c.arc(p1.x, p1.y, 3.2, 0, Math.PI * 2); c.fill();
+      let pq = p1; for (const q of u.queue) { const p2 = this.proj(q.x, 1, q.y); if (!p2.ok) break; c.setLineDash([3, 5]); c.beginPath(); c.moveTo(pq.x, pq.y); c.lineTo(p2.x, p2.y); c.stroke(); c.beginPath(); c.arc(p2.x, p2.y, 2.6, 0, 6.29); c.fill(); pq = p2; }
       c.restore();
     }
     this.marks = this.marks.filter(m => (m.t += dt) < 0.6);
     if (this.tgt === 'sp' && this.hoverG) this.poly(this.ringPoly(this.hoverG.x, this.hoverG.y, SP_RADIUS * TILE), 'rgba(255,200,80,.95)', 3);
     const rl = this.world.teams[this.me].rally;
     if (rl) { this.poly(this.ringPoly(rl.x, rl.y, 9), 'rgba(124,252,154,.7)', 2); this.poly(this.ringPoly(rl.x, rl.y, 3), 'rgba(124,252,154,.9)', 3); }
-    for (const m of this.marks) this.poly(this.ringPoly(m.x, m.y, 6 + m.t * 34), `rgba(124,252,154,${1 - m.t / 0.6})`, 2);
+    // ordem dada: setas que fecham sobre o ponto (verde = ir, vermelho = atacar)
+    for (const m of this.marks) {
+      const k = 1 - m.t / 0.6, col = m.atk ? `rgba(255,96,72,${k})` : `rgba(150,226,130,${k})`, R = 8 + k * 20;
+      this.poly(this.ringPoly(m.x, m.y, 5 + (1 - k) * 12), col, 2);
+      for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.785, q = (r: number, o: number) => this.proj(m.x + Math.cos(a + o) * r, 0.5, m.y + Math.sin(a + o) * r); this.poly([q(R, 0), q(R + 9, 0.28), q(R + 9, -0.28)], col, 1, col); }
+    }
+    // alcance de tiro: defesas selecionadas ou sob o mouse, e a unidade única selecionada
+    { const one = this.selection.length === 1 ? this.selection[0] : null, L = new Set<Entity>(this.selection.filter(e => e.building && e.def.range > 0 && e.alive)); if (one?.alive && one.def.range > 0) L.add(one); if (this.hover?.alive && this.hover.building && this.hover.def.range > 0) L.add(this.hover);
+      for (const e of L) { const foe = w.isEnemy(me, e.team); this.poly(this.ringPoly(e.x, e.y, e.range * TILE + (e.building ? 0 : e.radius), 48), foe ? 'rgba(255,110,84,.55)' : 'rgba(226,196,110,.45)', 1.4); } }
+    // alvo sob o mouse: contorno vermelho em quem pode ser atacado
+    if (this.hover?.alive && w.isEnemy(me, this.hover.team) && w.isVisible(this.hover)) { const h = this.hover, hr = this.ents.get(h.id); this.poly(h.building ? this.rectPoly(h.tx * TILE - 2, h.ty * TILE - 2, (h.tx + h.def.w) * TILE + 2, (h.ty + h.def.h) * TILE + 2) : this.ringPoly(hr?.fx ?? h.x, hr?.fz ?? h.y, h.radius + 5), 'rgba(255,96,72,.9)', 2); }
     if (this.box) {
       const b = this.box;
       c.fillStyle = 'rgba(124,252,154,.12)'; c.fillRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0));

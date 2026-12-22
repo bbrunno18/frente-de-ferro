@@ -1,3 +1,4 @@
+import type { Waypoint } from '../systems/Squad';
 import { DEFS, Def, Kind, Team, Faction, FACTIONS, VET_KILLS } from '../config';
 
 export type Order =
@@ -38,6 +39,14 @@ export class Entity {
   scan = Math.random() * 0.3;
   repath = 0;
   cargo = 0;
+  // ---- pelotão (systems/Squad.ts) ----
+  squad = 0;
+  /** destinos encadeados com Shift */
+  queue: Waypoint[] = [];
+  /** lugar que a tropa defende e para onde volta depois de revidar */
+  post: { x: number; y: number } | null = null;
+  chase: Entity | null = null;
+  calmT = 0;
   /** soldados dentro de um transporte */
   riders: Rider[] = [];
   hs: HState = 'idle';

@@ -5,6 +5,7 @@ import { Entity } from '../entities/Entity';
 import { findPath, Pt } from './Pathfinding';
 import { BASE_CENTERS, generateMap, MapData } from './MapGen';
 import { AI } from './AI';
+import { Squads } from './Squad';
 import { Tactics, TACTICS } from './Tactics';
 
 export interface QueueItem { kind: Kind; progress: number; notified?: boolean }
@@ -50,7 +51,7 @@ export type Cmd =
   | { c: 'prod'; k: Kind }
   | { c: 'cancel'; k: Kind }
   | { c: 'place'; k: Kind; x: number; y: number }
-  | { c: 'move' | 'amove'; ids: number[]; x: number; y: number }
+  | { c: 'move' | 'amove'; ids: number[]; x: number; y: number; /** entra na fila (Shift) */ q?: boolean }
   | { c: 'atk'; ids: number[]; t: number }
   | { c: 'stop' | 'sell' | 'up' | 'rep'; ids: number[] }
   | { c: 'sp'; x: number; y: number }
@@ -218,6 +219,7 @@ export class World {
   }
   /** comportamento tático da infantaria: cobertura, mergulho, feridos e resgate */
   tactics = new Tactics(this);
+  squads = new Squads(this);
   repairLock = new Map<number, number>();
   msg(text: string, team: Team) { this.messages.push({ team, text }); }
   sound(s: SoundId, team: Team, k?: Kind) { this.sounds.push({ team, s, k }); }
@@ -566,59 +568,27 @@ export class World {
   stopUnits(units: Entity[]) {
     for (const u of units) {
       if (u.building) continue;
-      u.order = { t: 'idle' }; u.path = []; u.auto = null; u.needPath = false;
+      this.fresh(u); u.order = { t: 'idle' }; u.path = []; u.auto = null; u.needPath = false;
       if (u.kind === 'harvester') u.hs = 'idle';
     }
   }
+  /** ordem nova: apaga a fila, o posto e qualquer socorro em andamento */
+  private fresh(u: Entity) { this.tactics.cancel(u); u.queue = []; u.post = null; u.chase = null; u.squad = 0; }
   orderMove(units: Entity[], x: number, y: number) {
-    for (const u of units) this.tactics.cancel(u);
     if (!units.length) return;
-    if (units.length === 1) {
-      const u = units[0];
-      u.order = { t: 'move', x: Math.max(16, Math.min(MAP_W * TILE - 16, x)), y: Math.max(16, Math.min(MAP_H * TILE - 16, y)) };
-      u.needPath = true; u.auto = null; u.path = [];
-      return;
-    }
-
-    const cx0 = units.reduce((s, u) => s + u.x, 0) / units.length;
-    const cy0 = units.reduce((s, u) => s + u.y, 0) / units.length;
-    const ang = Math.atan2(y - cy0, x - cx0);
-    const cos = Math.cos(ang), sin = Math.sin(ang);
-
-    // Formação tática: blindados na frente, infantaria no meio, artilharia/snipers atrás
-    const sorted = [...units].sort((a, b) => {
-      const score = (e: Entity) => (e.def.range >= 8 ? 2 : e.def.category === 'vehicle' ? 0 : 1);
-      return score(a) - score(b);
-    });
-
-    const cols = Math.ceil(Math.sqrt(sorted.length));
-    const rows = Math.ceil(sorted.length / cols);
-
-    sorted.forEach((u, i) => {
-      const col = (i % cols) - (cols - 1) / 2;
-      const row = Math.floor(i / cols) - (rows - 1) / 2;
-      const lx = -row * 28;
-      const ly = col * 28;
-      const gx = x + lx * cos - ly * sin;
-      const gy = y + lx * sin + ly * cos;
-
-      u.order = {
-        t: 'move',
-        x: Math.max(16, Math.min(MAP_W * TILE - 16, gx)),
-        y: Math.max(16, Math.min(MAP_H * TILE - 16, gy)),
-      };
-      u.needPath = true; u.auto = null; u.path = [];
-    });
+    for (const u of units) this.fresh(u);
+    const at = this.squads.form(units, x, y, false);
+    units.forEach((u, i) => { u.order = { t: 'move', ...at[i] }; u.needPath = true; u.auto = null; u.path = []; });
   }
-  orderAMove(units: Entity[], x: number, y: number) {
-    for (const u of units) this.tactics.cancel(u);
-    for (const u of units) {
-      if (u.def.damage <= 0) continue;
-      u.order = { t: 'amove', x, y }; u.needPath = true; u.auto = null; u.path = [];
-    }
+  /** avançar atacando: o grupo marcha em formação e chega junto */
+  orderAMove(all: Entity[], x: number, y: number) {
+    const units = all.filter(u => u.def.damage > 0); if (!units.length) return;
+    for (const u of units) this.fresh(u);
+    const at = this.squads.form(units, x, y, true);
+    units.forEach((u, i) => { u.order = { t: 'amove', ...at[i] }; u.needPath = true; u.auto = null; u.path = []; });
   }
   orderAttack(units: Entity[], target: Entity) {
-    for (const u of units) this.tactics.cancel(u);
+    for (const u of units) this.fresh(u);
     for (const u of units) {
       if (u.def.damage <= 0 || u.building || !this.canHit(u, target)) continue;
       u.order = { t: 'attack', target }; u.path = []; u.repath = 0; u.auto = null;
@@ -627,13 +597,18 @@ export class World {
 
   /** Executa um comando de um jogador (local, IA remota ou amigo online). Retorna uma mensagem de erro, se houver. */
   applyCommand(team: Team, c: Cmd): string | undefined {
+    if ('ids' in c && !('q' in c && c.q) && !['up', 'rep', 'sell'].includes(c.c)) for (const u of this.byIds(team, c.ids)) u.queue = [];
     switch (c.c) {
       case 'prod': { const r = this.startProduction(team, c.k); return r.ok ? undefined : r.msg; }
       case 'cancel': this.cancelProduction(team, c.k); return;
       case 'place': return this.placeBuilding(team, c.k, c.x, c.y) ? undefined : 'Local inválido';
       case 'wall': return this.buildWallLine(team, c.pts, c.k ?? 'wall');
-      case 'move': this.orderMove(this.byIds(team, c.ids).filter(e => !e.building), c.x, c.y); return;
-      case 'amove': this.orderAMove(this.byIds(team, c.ids).filter(e => !e.building), c.x, c.y); return;
+      case 'move': case 'amove': {
+        let us = this.byIds(team, c.ids).filter(e => !e.building);
+        if (c.q) us = this.squads.enqueue(us, { t: c.c, x: c.x, y: c.y });
+        if (c.c === 'move') this.orderMove(us, c.x, c.y); else this.orderAMove(us, c.x, c.y);
+        return;
+      }
       case 'atk': {
         const t = this.entities.find(e => e.id === c.t && e.alive && this.isEnemy(team, e.team));
         const us = this.byIds(team, c.ids).filter(e => !e.building);
@@ -807,7 +782,7 @@ export class World {
     const step = turn * dt;
     e.angle += Math.abs(diff) <= step ? diff : Math.sign(diff) * step;
     const slow = Math.abs(diff) > 1.4 && e.def.category !== 'infantry' && e.def.armor !== 'air';
-    const sp = e.speed * dt * (slow ? 0.35 : 1) * (e.def.armor === 'air' ? 1 : this.fieldEffect(e));
+    const sp = e.speed * dt * (slow ? 0.35 : 1) * (e.def.armor === 'air' ? 1 : this.fieldEffect(e) * this.squads.speed(e));
     if (d <= sp) { e.x = w.x; e.y = w.y; e.path.shift(); }
     else { e.x += (dx / d) * sp; e.y += (dy / d) * sp; }
   }
@@ -885,6 +860,7 @@ export class World {
     if (!t.alive) return;
     amount = this.tactics.mitigate(t, amount, splash);
     t.hp -= amount;
+    if (amount > 0) this.squads.hurt(t, owner);
     if (t.def.category === 'infantry' && amount > 2 && Math.random() < 0.6) this.fx.push({ t: 'blood', x: t.x, y: t.y, s: Math.min(1.2, amount / 30) });
     if (from !== t.team) this.lastAlert[t.team] = { x: t.x, y: t.y };
     // aviso certo para cada caso: a sirene só toca quando a base apanha; tropas e caminhões têm aviso próprio
@@ -1207,6 +1183,7 @@ export class World {
     this.updateStrikes(dt);
     this.rebuildGrid();
     this.tactics.tick(dt);
+    this.squads.tick(dt);
     for (const ai of this.ais) ai.update(dt);
     for (const e of this.entities.slice()) {
       if (!e.alive) continue;

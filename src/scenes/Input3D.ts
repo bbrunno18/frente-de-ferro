@@ -30,7 +30,7 @@ export class Input3D {
     on('pointerup', e => this.up(e));
     on('pointercancel', e => this.up(e));
     on('pointerleave', () => { this.mouse.inside = false; v.onLeave(); });
-    on('wheel', e => { e.preventDefault(); const p = this.pos(e); v.zoomBy(e.deltaY > 0 ? 1.1 : 0.9, p.x, p.y); }, el, { passive: false });
+    on('wheel', e => { e.preventDefault(); const p = this.pos(e); v.zoomBy(Math.exp(Math.max(-1, Math.min(1, e.deltaY / 100)) * 0.16), p.x, p.y); }, el, { passive: false });
     on('contextmenu', e => e.preventDefault());
     on('keydown', e => this.key(e, true), window);
     on('keyup', e => this.key(e, false), window);
@@ -56,7 +56,7 @@ export class Input3D {
     const p = this.pos(e), touch = e.pointerType === 'touch' || e.pointerType === 'pen';
     this.el.setPointerCapture(e.pointerId);
     this.ptrs.set(e.pointerId, { x: p.x, y: p.y, touch });
-    this.mouse.touch = touch;
+    this.mouse.touch = touch; if (touch) this.v.motion.halt();
     if (!touch && e.button === 2) { this.v.onRight(p.x, p.y); return; }
     if (!touch && e.button === 1) { this.mid = true; this.mode = 'pan'; this.lx = p.x; this.ly = p.y; e.preventDefault(); return; }
     const t = this.touches();
@@ -105,6 +105,7 @@ export class Input3D {
 
   private up(e: PointerEvent) {
     const p = this.pos(e), rec = this.ptrs.get(e.pointerId);
+    if (this.mode === 'pan' || (this.mode === 'multi' && this.touches().length <= 1)) this.v.endPan();
     this.ptrs.delete(e.pointerId);
     if (!rec) return;
     if (this.mid) { this.mid = false; this.mode = 'none'; return; }

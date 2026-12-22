@@ -29,10 +29,10 @@ interface ItemRef {
 }
 type TabId = 'structure' | 'infantry' | 'vehicle' | 'air';
 const TABS: { id: TabId; label: string; ico: string; kinds: Kind[] }[] = [
-  { id: 'structure', label: 'Base', ico: '🏗', kinds: STRUCTURES },
-  { id: 'infantry', label: 'Infantaria', ico: '🪖', kinds: INFANTRY },
-  { id: 'vehicle', label: 'Veículos', ico: '🛞', kinds: VEHICLES },
-  { id: 'air', label: 'Aéreo', ico: '🚁', kinds: AIRCRAFT },
+  { id: 'structure', label: 'Base', ico: "<svg viewBox='0 0 24 24' fill='currentColor' aria-hidden='true'><path d='M3 21V11l5 3v-3l5 3v-3l5 3V4h3v17z'/><path d='M6 17h2v2H6zm5 0h2v2h-2zm5 0h2v2h-2z' fill='#1b1c17'/></svg>", kinds: STRUCTURES },
+  { id: 'infantry', label: 'Infantaria', ico: "<svg viewBox='0 0 24 24' fill='currentColor' aria-hidden='true'><path d='M4.5 13.5C4 7.5 7.4 4 12 4s8 3.500 7.500 9.500l1.500 1.300v1.200H3v-1.200z'/><path d='M7 17h10l-1.500 4h-7z' opacity='.75'/></svg>", kinds: INFANTRY },
+  { id: 'vehicle', label: 'Veículos', ico: "<svg viewBox='0 0 24 24' fill='currentColor' aria-hidden='true'><path d='M8 8h7l1.500 3H22v1.600h-5.500V14H6v-3z'/><path d='M3 14.500h17.500a3 3 0 0 1 0 6h-17a3 3 0 0 1 0-6z'/><path d='M6 16.300a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400zm6 0a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400zm6 0a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400z' fill='#1b1c17'/></svg>", kinds: VEHICLES },
+  { id: 'air', label: 'Aéreo', ico: "<svg viewBox='0 0 24 24' fill='currentColor' aria-hidden='true'><path d='M12 1.500c.9 0 1.400 1.600 1.500 3.500L22 9.500v2.600l-8.600-1.300-.5 6 3 2.200V21L12 20l-3.900 1v-2l3-2.200-.5-6L2 12.100V9.500L10.500 5c.1-1.900.6-3.500 1.500-3.500z'/><path d='M7.500 1.600h9v1h-9z' opacity='.7'/></svg>", kinds: AIRCRAFT },
 ];
 
 const stat = (k: string, v: string) => `<div class="ts"><span>${k}</span><b>${v}</b></div>`;

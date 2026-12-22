@@ -483,7 +483,12 @@ Object.assign(D, {"Os soviéticos reagiram a tempo.": "The Soviets reacted in ti
 
 Object.assign(D, {"Resista às 5 ondas japonesas": "Hold out against 5 Japanese waves", "Campanha · Estados Unidos": "Campaign · United States", "Campanha concluída! Estados Unidos venceu a guerra.": "Campaign complete! United States won the war.", "Campanha · Alemanha": "Campaign · Germany", "Campanha concluída! Alemanha venceu a guerra.": "Campaign complete! Germany won the war.", "Campanha · União Soviética": "Campaign · Soviet Union", "Campanha concluída! União Soviética venceu a guerra.": "Campaign complete! Soviet Union won the war.", "Campanha · Japão": "Campaign · Japan", "Campanha concluída! Japão venceu a guerra.": "Campaign complete! Japan won the war."});
 
+Object.assign(D, {
+  '⚠ Caminhão-tanque sob ataque!': '⚠ Fuel truck under attack!', 'Tropas sob fogo inimigo': 'Troops under enemy fire',
+  'Contato inimigo!': 'Enemy contact!',
+});
 const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Aeródromo lotado \((\d+)\/(\d+)\) — evolua o Aeródromo para abrir mais vagas$/, m => `Airfield full (${m[1]}/${m[2]}) — upgrade the Airfield to open more slots`],
   [/^🌅 Hora do dia: (Dia|Entardecer)$/, m => `🌅 Time of day: ${m[1] === 'Dia' ? 'Day' : 'Dusk'}`],
   [/^Créditos acabaram: (\d+) trecho\(s\) construído\(s\)$/, m => `Out of credits: ${m[1]} segment(s) built`],
   [/^🔒 (\d+) vitórias?$/, m => `🔒 ${m[1]} win${+m[1] > 1 ? 's' : ''}`],

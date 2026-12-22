@@ -182,6 +182,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---- impacto / faixas ---- */
 .banners { position: absolute; left: 0; right: 0; top: 22%; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 30; }
 .banner { font-weight: 900; letter-spacing: 3px; text-transform: uppercase; font-size: clamp(16px, 3.4vw, 30px); padding: 6px 26px; color: #ffe08a; text-shadow: 0 2px 0 #3a2400, 0 0 18px rgba(255,170,40,.8); background: linear-gradient(90deg, transparent, rgba(10,16,28,.82) 20%, rgba(10,16,28,.82) 80%, transparent); animation: bnr 2.1s cubic-bezier(.2,.9,.2,1) forwards; }
+.banner.go { pointer-events: auto; cursor: pointer; }
 .banner.big { font-size: clamp(24px, 6vw, 54px); letter-spacing: 6px; }
 .banner.red { color: #ff7b72; text-shadow: 0 2px 0 #4a0505, 0 0 18px rgba(255,40,40,.9); animation: bnr 2.1s cubic-bezier(.2,.9,.2,1) forwards, pulse .5s 3; }
 .banner.ok { color: #8dffb0; text-shadow: 0 2px 0 #053a1a, 0 0 18px rgba(60,255,140,.7); }
@@ -578,3 +579,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .info .ib button:disabled { opacity: .45; }
 .info .note { font-size: 10px; }
 .desel { display: none !important; }
+
+/* ícones das abas em estêncil militar */
+.tabs button span svg { width: 1.45em; height: 1.45em; display: block; }
+html[lang^='en'] .wfac.on::after { content: '✔ IN THE FIELD'; }
