@@ -2,6 +2,7 @@ import { initDevice } from './device';
 import { DEMO, DEMO_IDS } from './demo';
 import { Purchases } from './systems/Purchases';
 import './style.css';
+import './menu.css';
 import { Capacitor } from '@capacitor/core';
 import { setupNative } from './native';
 import { initBilling } from './systems/billing-native';
@@ -54,7 +55,7 @@ async function boot() {
   if (!DEMO) initBilling();
   await setupNative({
     game: () => game,
-    closeTop: () => { const all = document.querySelectorAll('.audio-modal:not(.hidden)'), m = all[all.length - 1]; if (m) { if (m.id === 'm-audiomodal') m.classList.add('hidden'); else m.remove(); return true; } return false; },
+    closeTop: () => menu.back(),
     toast: t => { const d = document.createElement('div'); d.className = 'os-toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 1900); },
   });
   // bloqueia gestos de zoom/menu do navegador

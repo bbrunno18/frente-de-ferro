@@ -11,6 +11,18 @@ export function detectLang(pref: string | undefined): Lang {
 }
 
 const D: Record<string, string> = {
+  // menu principal (tela inicial, escaramuça, mais regras, configurações)
+  'Captura': 'Capture', 'Comboio do Rio': 'River Convoy', 'Escolta': 'Escort', 'Campanha completa': 'Full campaign', 'Todos os próximos capítulos e missões, sem pagar de novo': 'All future chapters and missions, no extra payment',
+  'Recompensas de 3 estrelas em todas as fases': '3-star rewards on every mission', 'Vale no seu aparelho; restaure em outro com 1 toque': 'Works on your device; restore on another with 1 tap',
+  'Frente de': 'Iron', 'Ferro': 'Front', 'Começar campanha': 'Start campaign', 'Continuar campanha': 'Continue campaign', 'Campanha': 'Campaign', 'Ver todas as missões': 'See all missions',
+  'Uma batalha rápida contra o computador': 'A quick battle against the computer', 'Jogar online': 'Play online', 'Com até 3 amigos, por convite': 'With up to 3 friends, by invite',
+  'Configurações': 'Settings', 'Seu exército': 'Your army', 'EUA': 'USA', 'URSS': 'USSR', 'Dificuldade': 'Difficulty', 'Jogar': 'Play', 'Mais regras': 'More rules',
+  'Todos estão na mesma equipe': 'Everyone is on the same team', '1 contra 1': '1 vs 1', 'Inimigo': 'Enemy', 'Sorteado': 'Random', 'Equipes': 'Teams', 'Cada um por si': 'Free for all', '2 contra 2': '2 vs 2', 'Montar': 'Custom', 'Você': 'You',
+  'Quem tem a mesma letra luta junto.': 'Same letter fights together.', 'Escolha ao menos duas letras diferentes.': 'Pick at least two different letters.', 'Grande': 'Large', 'Enorme': 'Huge', 
+  'Apoio de fogo': 'Fire support', 'Voltar ao padrão': 'Reset to default', 'Pronto': 'Done',
+  'Créditos': 'Credits', 'Alto': 'High', 'Ver missões': 'See missions', 'Iniciar missão': 'Start mission', 'A origem da guerra': 'The origin of the war', 'fácil': 'easy', 'dificuldade normal': 'normal difficulty', 'difícil': 'hard',
+  'Duas missões para você experimentar.': 'Two missions for you to try.', 'Termine rápido para ganhar até 3 estrelas.': 'Finish fast to earn up to 3 stars.', 'Terminar': 'Finish', 'Continuar': 'Continue', 'Carregando…': 'Loading…',
+  'Criar sala e convidar': 'Create room and invite', 'Enviar convite': 'Send invite', 'Copiar link': 'Copy link', 'Iniciar Partida': 'Start match',
   // menu
   'Guarda Boreal': 'Boreal Guard', 'Cartel Víbora': 'Viper Cartel', 'ESTADO DE GUERRA · ANO 34': 'STATE OF WAR · YEAR 34', '⚠ ESTADO DE GUERRA · ANO 34': '⚠ STATE OF WAR · YEAR 34',
   'Exército inimigo': 'Enemy army', 'EXÉRCITO INIMIGO': 'ENEMY ARMY', '🎲 Aleatório': '🎲 Random', 'Inimigo aleatório': 'Random enemy', 'Configure a partida': 'Set up the match', 'Teatro de operações': 'Theater of operations', 'TEATRO DE OPERAÇÕES': 'THEATER OF OPERATIONS',
@@ -488,6 +500,14 @@ Object.assign(D, {
   'Contato inimigo!': 'Enemy contact!',
 });
 const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^: missões (\d+) a (\d+) com batalhas maiores$/, m => `: missions ${m[1]} to ${m[2]} with bigger battles`],
+  [/^(\d+) vitórias?$/, m => `${m[1]} win${+m[1] > 1 ? 's' : ''}`],
+  [/^(1 contra 1|(\d) jogadores), ([\d.]+) créditos$/, m => `${m[2] ? `${m[2]} players` : '1 vs 1'}, ${m[3].replace('.', ',')} credits`],
+  [/^(\d) jogadores$/, m => `${m[1]} players`],
+  [/^Computador (\d)$/, m => `Computer ${m[1]}`],
+  [/^Missões 1 a (\d+) grátis, mais a primeira de cada exército\.$/, m => `Missions 1 to ${m[1]} free, plus the first of each army.`],
+  [/^Desbloquear por (.+)$/, m => `Unlock for ${m[1]}`],
+  [/^(.+)\. Vença (\d+) escaramuças? para liberar$/, m => `${tr(m[1])}. Win ${m[2]} skirmish${+m[2] > 1 ? 'es' : ''} to unlock`],
   [/^Aeródromo lotado \((\d+)\/(\d+)\) — evolua o Aeródromo para abrir mais vagas$/, m => `Airfield full (${m[1]}/${m[2]}) — upgrade the Airfield to open more slots`],
   [/^🌅 Hora do dia: (Dia|Entardecer)$/, m => `🌅 Time of day: ${m[1] === 'Dia' ? 'Day' : 'Dusk'}`],
   [/^Créditos acabaram: (\d+) trecho\(s\) construído\(s\)$/, m => `Out of credits: ${m[1]} segment(s) built`],
