@@ -37,6 +37,8 @@ export class Entity {
   auto: Entity | null = null;
   cooldown = 0;
   scan = Math.random() * 0.3;
+  /** anti-engarrafamento: posição há um segundo e tempo restante atravessando os colegas (World.separate) */
+  jamX = 0; jamY = 0; ghost = 0;
   repath = 0;
   cargo = 0;
   // ---- pelotão (systems/Squad.ts) ----
@@ -47,6 +49,8 @@ export class Entity {
   post: { x: number; y: number } | null = null;
   chase: Entity | null = null;
   calmT = 0;
+  /** ninguém atira nela por conta própria, só com ordem direta (alvos de captura e hospitais das missões) */
+  spare = false;
   /** soldados dentro de um transporte */
   riders: Rider[] = [];
   hs: HState = 'idle';

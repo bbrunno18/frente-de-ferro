@@ -1,4 +1,5 @@
 import { plain } from './ui/glyphs';
+import { FULL_EN, FULL_RULES } from './i18n-full';
 /**
  * Tradução PT → EN em tempo de execução. O código-fonte permanece em português (idioma-base);
  * quando o idioma é inglês, todo texto que aparece na tela (nós de texto e atributos title) passa
@@ -451,10 +452,10 @@ Object.assign(D, {
  "RESISTÊNCIA · DEFESA": "ENDURANCE · DEFENSE",
  "Exclusivo · Caça-Tanques · Bombardeio Aéreo": "Exclusive · Tank Destroyer · Air Raid",
  "Japão": "Japan",
- "Ataques rápidos: +25% de petróleo, tropas rápidas e leves. Carro Blindado exclusivo.": "Fast strikes: +25% oil, quick and light troops. Exclusive Armored Car.",
+ "Ataques rápidos: +15% de petróleo, tropas rápidas e leves. Carro Blindado exclusivo.": "Fast strikes: +15% oil, quick and light troops. Exclusive Armored Car.",
  "ECONOMIA · EMBOSCADA": "ECONOMY · AMBUSH",
  "Exclusivo · Carro Blindado · Barragem": "Exclusive · Armored Car · Barrage",
- "+25% petróleo · +10% velocidade e alcance": "+25% oil · +10% speed and range",
+ "+15% petróleo · +10% velocidade e alcance": "+15% oil · +10% speed and range",
  "Quartel-General": "Headquarters",
  "Coração da base: constrói as demais estruturas. Não pode ser vendido.": "Heart of the base: builds every other structure. Cannot be sold.",
  "Gerador": "Generator",
@@ -587,7 +588,9 @@ Object.assign(D, {
   '⚠ Caminhão-tanque sob ataque!': '⚠ Fuel truck under attack!', 'Tropas sob fogo inimigo': 'Troops under enemy fire',
   'Contato inimigo!': 'Enemy contact!',
 });
+for (const [k, v] of Object.entries(FULL_EN)) if (!(k in D)) D[k] = v;
 const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
+  ...FULL_RULES.map(([r, f]): [RegExp, (m: RegExpMatchArray) => string] => [r, m => f(m, tr)]),
   [/^([\d.,]+)º lugar$/, m => `#${m[1]}`], [/^([\d.,]+) pontos$/, m => `${m[1]} points`], [/^\+(\d+) pontos no ranking$/, m => `+${m[1]} leaderboard points`],
   [/^Faltam ([\d.,]+) pontos para (.+)$/, m => `${m[1]} points to ${tr(m[2])}`], [/^(\d+) V, (\d+) D$/, m => `${m[1]} W, ${m[2]} L`], [/^nível (.+)$/, m => `${tr(m[1])} level`],
   [/^Nível (.+): o inimigo ataca quando reunir tropas\. Fique atento!$/, m => `${tr(m[1])} level: the enemy attacks once it gathers troops. Stay alert!`],

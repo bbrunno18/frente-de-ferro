@@ -4,8 +4,11 @@ import { Storage } from '../systems/Storage';
 import { Rank, rankOf, esc, Card, Row, Board } from '../systems/Rank';
 import { currentLang } from '../i18n';
 import { insignia } from './insignia';
+import { License } from '../premium/License';
+import { isFullFaction } from '../premium/catalogo';
 
 const FACS = Object.keys(FACTIONS) as Faction[];
+const mine = () => FACS.filter(f => License.full || !isFullFaction(f));
 const num = (n: number) => n.toLocaleString(currentLang() === 'en' ? 'en-US' : 'pt-BR');
 const hours = (s: number) => (s < 3600 ? `${Math.round(s / 60)} min` : `${num(Math.round(s / 360) / 10)} h`);
 const nm = (s: string) => `<span translate="no">${esc(s)}</span>`;
@@ -46,7 +49,7 @@ export function openProfile(host: HTMLElement, done: () => void) {
     w.innerHTML = `<form class="panel sheet"><h2>${me ? 'Editar perfil' : 'Criar perfil'}</h2>
       ${me ? '' : `<p class="hint">${Rank.on ? 'Seu nome aparece no ranking e para os amigos nas partidas online.' : 'Seu nome aparece para os amigos nas partidas online.'}</p>`}
       <label class="mm-row"><h3>Nome</h3><input id="pf-name" maxlength="16" autocomplete="off" spellcheck="false" value="${esc(me?.name ?? '')}"></label>
-      <div class="mm-row"><h3>Emblema</h3><div class="mm-facs">${FACS.map(f => `<button type="button" data-f="${f}" class="${f === fac ? 'on' : ''}" title="${FACTIONS[f].name}">${insignia(f)}</button>`).join('')}</div></div>
+      <div class="mm-row"><h3>Emblema</h3><div class="mm-facs">${mine().map(f => `<button type="button" data-f="${f}" class="${f === fac ? 'on' : ''}" title="${FACTIONS[f].name}">${insignia(f)}</button>`).join('')}</div></div>
       <p class="pf-msg" role="alert"></p>
       ${me ? '<button type="button" id="pf-del" class="pf-link">Excluir perfil</button>' : ''}
       <div class="btns"><button type="submit" class="go">${me ? 'Salvar' : 'Criar perfil'}</button><button type="button" id="pf-no">Voltar</button></div></form>`;

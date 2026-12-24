@@ -5,12 +5,14 @@ const URL_ = import.meta.glob('../assets/ground/*.webp', { eager: true, query: '
 const url = (n: string) => URL_[`../assets/ground/${n}.webp`];
 
 /** camadas de cada bioma: [base, variação, terra batida, estrada] e a cor média (enquanto a foto carrega) */
-export const LAYERS: Record<Biome | 'town', string[]> = {
+export type GroundSet = Biome | 'town' | 'city';
+export const LAYERS: Record<GroundSet, string[]> = {
   grass: ['grama', 'grama2', 'terra', 'pedra'],
   autumn: ['folhas', 'folhas2', 'solo', 'trilha'],
   snow: ['neve', 'neve2', 'lama', 'solo'],
   desert: ['areia', 'areia2', 'cascalho', 'estrada'],
   town: ['areia', 'areia2', 'cascalho', 'calcamento'],
+  city: ['terra', 'solo', 'pedra', 'calcamento'],
 };
 const MEAN: Record<string, [number, number, number]> = {
   grama: [98, 97, 61], grama2: [116, 104, 68], terra: [104, 84, 60], pedra: [94, 87, 76], areia: [160, 134, 96], areia2: [142, 120, 90], cascalho: [138, 114, 84], estrada: [126, 106, 80],
@@ -23,11 +25,11 @@ const load = (n: string) => {
   return p;
 };
 /** adianta o download do chão enquanto o jogador ainda está no menu */
-export const preloadGround = (set: Biome | 'town') => { for (const n of LAYERS[set]) { load(n).catch(() => {}); load(n + '_n').catch(() => {}); } };
+export const preloadGround = (set: GroundSet) => { for (const n of LAYERS[set]) { load(n).catch(() => {}); load(n + '_n').catch(() => {}); } };
 
 export interface GroundTex { col: THREE.DataArrayTexture; nor: THREE.DataArrayTexture; mean: THREE.Vector3[]; dispose(): void }
 /** duas texturas em camadas: cor (sRGB) e relevo (normal X, normal Y, altura) */
-export function groundTextures(set: Biome | 'town', low: boolean, aniso: number): GroundTex {
+export function groundTextures(set: GroundSet, low: boolean, aniso: number): GroundTex {
   const names = LAYERS[set], S = low ? 512 : 768, N = low ? 256 : 512;
   const mk = (s: number, srgb: boolean) => {
     const d = new Uint8Array(s * s * 4 * 4), t = new THREE.DataArrayTexture(d, s, s, 4);

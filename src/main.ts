@@ -16,6 +16,7 @@ import { missionOpts } from './campaign/missions';
 import { Storage } from './systems/Storage';
 import { sfx } from './audio/Sfx';
 import { voice } from './audio/Voice';
+import { License, check } from './premium/License';
 
 let game: GameView | null = null;
 let menu: Menu;
@@ -46,6 +47,7 @@ function startMatch(o: Omit<MatchOpts, 'onExit'>) {
 async function boot() {
   initDevice();
   await Storage.load();
+  License.init();
   initI18n(Storage.data.lang);
   await preloadModels(); // modelos .glb (se falhar, o jogo usa os procedurais)
   sfx.setVolume(Storage.data.volume);
@@ -53,6 +55,14 @@ async function boot() {
   sfx.setMuted(Storage.data.muted);
   voice.prepare();
   menu = new Menu(document.getElementById('app')!, startMatch);
+  // link de ativação recebido depois do pagamento: …/jogar/#ativar=FF1…
+  const activate = () => {
+    const m = location.hash.match(/^#ativar=(.*)$/); if (!m) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    if (check(m[1])) { License.activate(m[1]); menu.openFull(undefined, { justBought: true }); }
+    else menu.openFull(undefined, { error: 'O link veio incompleto. Copie o código inteiro da mensagem e cole aqui.' });
+  };
+  activate(); window.addEventListener('hashchange', activate);
   requestAnimationFrame(() => document.getElementById('boot-screen')?.classList.add('gone'));
   void Rank.flush(); // resultados de partidas jogadas sem internet
   await setupNative({

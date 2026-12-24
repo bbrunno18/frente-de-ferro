@@ -232,6 +232,11 @@ export class Tactics {
       this.release(e, null);
     }
   }
+  /** o médico alcançou o ferido: levanta na hora */
+  standUp(wd: Entity) {
+    wd.wounded = false; wd.dragBy = 0; wd.posture = 0; wd.hp = Math.max(wd.hp, wd.maxHp * TACTICS.reviveHp); wd.order = { t: 'idle' };
+    this.w.fx.push({ t: 'heal', x: wd.x, y: wd.y });
+  }
   /** o jogador deu nova ordem: larga o socorro e sai do abrigo */
   cancel(e: Entity) {
     if (e.rescue) this.release(e, this.w.entities.find(o => o.id === e.rescue));

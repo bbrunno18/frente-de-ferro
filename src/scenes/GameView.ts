@@ -35,6 +35,9 @@ import { DEMO } from '../demo';
 import { Rank } from '../systems/Rank';
 import { SP_RADIUS } from '../systems/World';
 import { TACTICS } from '../systems/Tactics';
+import { License } from '../premium/License';
+import { SaveGames, AUTO_EVERY, describe, type SavedGame } from '../premium/SaveGame';
+import { canSell, openSite } from '../ui/Full';
 import { MissionRunner, nextMission } from '../campaign/missions';
 import type { NetMsg } from '../systems/Net';
 import { tr } from '../i18n';
@@ -89,6 +92,8 @@ function chevronTex(n: number): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+/** veículos de pneus: rastro fino e som de motor leve */
+const WHEELS: Kind[] = ['buggy', 'raider', 'mlrs', 'harvester', 'moto'];
 export class GameView {
   world!: World;
   me: Team = 0;
@@ -223,11 +228,12 @@ export class GameView {
     const o = opts;
     const ms = o.mission;
     this.world = ms
-      ? new World({ mapId: ms.mapId, difficulty: ms.difficulty, faction: ms.faction, enemyFaction: ms.enemy, vsAI: ms.ai, bare: ms.bare, customWin: ms.custom, startCredits: ms.credits, enemyCredits: ms.enemyCredits })
+      ? new World({ mapId: ms.mapId, difficulty: ms.difficulty, faction: ms.faction, enemyFaction: ms.enemy, vsAI: ms.ai, bare: ms.bare, customWin: ms.custom, startCredits: ms.credits, enemyCredits: ms.enemyCredits, full: ms.full })
       : this.role === 'guest'
-      ? new World({ mapId: o.mapId, difficulty: o.difficulty, faction: o.enemyFaction ?? 'ferro', enemyFaction: o.faction, vsAI: false, mirror: true, viewTeam: this.me, slots: o.slots, mapSize: o.mapSize })
-      : new World({ mapId: o.mapId, difficulty: o.difficulty, faction: o.faction, enemyFaction: o.enemyFaction, vsAI: this.role === 'solo' || (this.role === 'host' && !!o.slots), startCredits: o.credits, enemyCredits: o.credits, noSuper: o.noSuper, noFog: o.noFog, slots: o.slots, mapSize: o.mapSize });
+      ? new World({ mapId: o.mapId, difficulty: o.difficulty, faction: o.enemyFaction ?? 'ferro', enemyFaction: o.faction, vsAI: false, mirror: true, viewTeam: this.me, slots: o.slots, mapSize: o.mapSize, full: o.full })
+      : new World({ mapId: o.mapId, difficulty: o.difficulty, faction: o.faction, enemyFaction: o.enemyFaction, vsAI: this.role === 'solo' || (this.role === 'host' && !!o.slots), startCredits: o.credits, enemyCredits: o.credits, noSuper: o.noSuper, noFog: o.noFog, slots: o.slots, mapSize: o.mapSize, full: o.full });
     if (ms) { ms.setup(this.world); this.world.updatePower(); this.world.updateFog(); this.runner = new MissionRunner(ms, this.world); }
+    if (o.resume) { this.world.load(o.resume.world); if (this.runner && o.resume.run) this.runner.restore(o.resume.run); }
     const q = Storage.data.quality, coarse0 = matchMedia('(pointer: coarse)').matches;
     const mem = (navigator as unknown as { deviceMemory?: number }).deviceMemory ?? 4; // GB aproximados; aparelhos fracos começam no modo leve
     this.q = q === 'auto' ? (coarse0 ? (mem <= 3 ? 'low' : 'med') : 'high') : q;
@@ -243,6 +249,7 @@ export class GameView {
     const base = w.entities.find(e => e.team === me && e.kind === 'conyard');
     if (base) { { const cn = w.corner(me); this.target.set(base.x + (cn.fx ? -90 : 90), 0, base.y + (cn.fy ? 50 : -50)); } this.centered = true; }
     else this.target.set(WORLD_W / 2, 0, WORLD_H / 2);
+    if (o.resume) { this.target.set(o.resume.cam.x, 0, o.resume.cam.z); this.setDist(o.resume.cam.dist); this.centered = true; }
     this.startTarget.copy(this.target);
     setGlbEnabled(this.q !== 'low');
     Achievements.onUnlock(t => { this.banner(t, 'gold'); sfx.objective(); });
@@ -342,7 +349,7 @@ export class GameView {
   private initScene() {
     const sc = this.scene, w = this.world;
     const mapDef = MAPS.find(m => m.id === this.opts.mapId), biome = mapDef?.biome ?? 'grass';
-    const grass = biome !== 'desert', snow = biome === 'snow', autumn = biome === 'autumn', town = !!mapDef?.town;
+    const grass = biome !== 'desert', snow = biome === 'snow', autumn = biome === 'autumn', town = !!mapDef?.town, city = mapDef?.id === 'cidade';
     this.weather = snow ? 'snow' : autumn ? 'leaf' : 'dust';
     // clima/hora do dia por mapa
     const MOOD: Record<string, { haze: string; sun: number; sunI: number; hemi: number }> = {
@@ -354,6 +361,9 @@ export class GameView {
       neve: { haze: '#b4bec8', sun: 0xe4ecff, sunI: 3.1, hemi: 0.72 },        // inverno: luz fria e difusa
       outono: { haze: '#a38c6c', sun: 0xffb478, sunI: 3.5, hemi: 0.55 },      // tarde de outono, ar com poeira de folhas
       vilarejo: { haze: '#c0a27c', sun: 0xffc47c, sunI: 4.1, hemi: 0.5 },     // sol forte sobre casas de barro
+      costa: { haze: '#9aa6ab', sun: 0xe9dcc4, sunI: 3.2, hemi: 0.74 },       // manhã encoberta do canal
+      alpes: { haze: '#a9b4c6', sun: 0xffd9b0, sunI: 3.4, hemi: 0.66 },       // sol baixo entre as montanhas
+      cidade: { haze: '#8d857b', sun: 0xffb27a, sunI: 3.3, hemi: 0.56 },      // fumaça e poeira de tijolo
     };
     const mood = MOOD[this.opts.mapId] ?? MOOD.planicie, haze = mood.haze;
     const bases0 = w.entities.filter(e => e.kind === 'conyard').sort((a, b) => a.team - b.team).map(e => ({ x: e.x, y: e.y }));
@@ -373,7 +383,7 @@ export class GameView {
 
     // terreno
     this.fow = new FogOfWar(MAP_W, MAP_H, TILE, !!this.composer);
-    this.land = buildGround({ terrain: w.terrain, oil: w.crystalMax, biome, town, bases: bases0, road, low: this.q === 'low', aniso: Math.min(this.q === 'high' ? 8 : 4, this.renderer.capabilities.getMaxAnisotropy()), sky: new THREE.Color(haze).lerp(new THREE.Color('#8fa6b4'), 0.5) });
+    this.land = buildGround({ terrain: w.terrain, oil: w.crystalMax, biome, town, city, bases: bases0, road, low: this.q === 'low', aniso: Math.min(this.q === 'high' ? 8 : 4, this.renderer.capabilities.getMaxAnisotropy()), sky: new THREE.Color(haze).lerp(new THREE.Color('#8fa6b4'), 0.5) });
     if (snow) { if (this.bloom) this.bloom.threshold = 1.6; this.renderer.toneMappingExposure *= 0.8; } // neve clara não pode estourar o brilho
     const pits: { x: number; z: number; r: number }[] = [], inPit = (x: number, z: number) => pits.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < p.r * p.r);
     sc.add(this.land.mesh, ...oldCraters(this.land.splat, bases0, this.q === 'low' ? 30 : 84, pits));
@@ -398,7 +408,7 @@ export class GameView {
         if (town) {
           const hgt = 0.75 + hash(x * 2.1, y * 1.3) * 0.7;
           houses.push(new THREE.Matrix4().compose(new THREE.Vector3(cx, 0, cz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.floor(hash(x, y) * 4) * Math.PI / 2, 0)), new THREE.Vector3(1, hgt, 1)));
-          houseCol.push(new THREE.Color().setHSL(0.075 + hash(y, x) * 0.035, 0.26 + hash(x * 3, y) * 0.16, 0.24 + hash(x, y * 3) * 0.14));
+          houseCol.push(city ? new THREE.Color().setHSL(0.02 + hash(y, x) * 0.045, 0.3 + hash(x * 3, y) * 0.24, 0.045 + hash(x, y * 3) * 0.055) : new THREE.Color().setHSL(0.075 + hash(y, x) * 0.035, 0.26 + hash(x * 3, y) * 0.16, 0.13 + hash(x, y * 3) * 0.1));
         } else {
           const n = 2 + Math.floor(hash(x, y) * 2);
           for (let k = 0; k < n; k++) {
@@ -474,11 +484,24 @@ export class GameView {
       if (houses.length) {
         // casa de barro: corpo, mureta no telhado; vigas de madeira saindo da parede, porta e janelas escuras
         const Bx = (w2: number, h2: number, d2: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w2, h2, d2).translate(x, y, z);
+        if (city) {
+          // sobrados bombardeados: paredes de tijolo quebradas, andares pendurados, vigas e entulho na base (3 formas alternadas)
+          const wall = (x: number, z: number, along: 'x' | 'z', hs: number[]) => hs.map((h, i) => { const w = 28 / hs.length, o = -14 + w * (i + 0.5); return along === 'x' ? Bx(w, h, 2.4, x + o, h / 2, z) : Bx(2.4, h, w, x, h / 2, z + o); });
+          const rub = (seed: number, n: number) => Array.from({ length: n }, (_, i) => { const a = hash(seed, i) * 6.28, r = 5 + hash(i, seed) * 14, s = 2 + hash(i * 3, seed) * 4.5; return new THREE.BoxGeometry(s * 1.5, s * 0.8, s).rotateY(a).rotateZ(0.3 * hash(i, 7)).translate(Math.cos(a) * r, s * 0.3, Math.sin(a) * r); });
+          const hole = (pts: [number, number, number, 'x' | 'z'][]) => pts.map(([a, y, c2, d2]) => (d2 === 'x' ? Bx(4, 5.4, 3, a, y, c2) : Bx(3, 5.4, 4, a, y, c2)));
+          const S = [
+            { b: [...wall(0, -13, 'x', [31, 34, 29, 24, 13]), ...wall(-13, 0, 'z', [33, 27, 19, 22, 9]), ...wall(13, 0, 'z', [16, 9, 5, 3, 2]), ...wall(0, 13, 'x', [8, 4, 2.4, 3, 2]), Bx(17, 1.2, 15, -5, 13, -6), Bx(9, 1.2, 9, -9, 24, -9), ...rub(3, 16)], d: hole([[-8, 8, -13, 'x'], [1, 8, -13, 'x'], [-8, 19, -13, 'x'], [1, 19, -13, 'x'], [-13, 8, -7, 'z'], [-13, 19, -8, 'z'], [-13, 8, 3, 'z']]) },
+            { b: [...wall(0, -13, 'x', [12, 21, 36, 36, 30]), ...wall(13, 0, 'z', [34, 30, 25, 14, 7]), ...wall(-13, 0, 'z', [9, 5, 3, 2, 2]), ...wall(0, 13, 'x', [2, 3, 5, 9, 6]), Bx(14, 1.2, 17, 6, 13, -5), Bx(12, 1.2, 8, 7, 24, -9), Bx(5, 42, 5, 10, 21, -10), ...rub(9, 14)], d: hole([[-1, 8, -13, 'x'], [6, 19, -13, 'x'], [-1, 19, -13, 'x'], [13, 8, -5, 'z'], [13, 19, -5, 'z'], [13, 8, 4, 'z']]) },
+            { b: [...wall(0, -13, 'x', [18, 25, 25, 25, 20]), ...wall(0, 13, 'x', [22, 25, 11, 6, 14]), ...wall(-13, 0, 'z', [20, 23, 25, 25, 23]), ...wall(13, 0, 'z', [19, 14, 5, 4, 12]), Bx(24, 1.2, 12, 0, 13, -7), new THREE.BoxGeometry(1.6, 1.6, 26).rotateX(0.5).translate(4, 16, 2), new THREE.BoxGeometry(1.6, 1.6, 24).rotateX(0.42).translate(-5, 17, 1), ...rub(5, 12)], d: hole([[-8, 8, 13, 'x'], [-8, 19, 13, 'x'], [-13, 8, -6, 'z'], [-13, 8, 5, 'z'], [-13, 19, -6, 'z'], [-13, 19, 5, 'z'], [0, 8, -13, 'x']]) }];
+          const brick = weather(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.4 }), 0.95), soot = new THREE.MeshStandardMaterial({ color: '#17130f', roughness: 1 });
+          S.forEach((sh, k) => { const ids = houses.map((_, i) => i).filter(i => i % 3 === k); instC(flat(sh.b), brick, ids.map(i => houses[i]), ids.map(i => houseCol[i])); instC(flat(sh.d), soot, ids.map(i => houses[i])); });
+        } else {
         const body = flat([Bx(28, 18, 28, 0, 9, 0), Bx(29, 2.4, 2, 0, 19.2, 13.5), Bx(29, 2.4, 2, 0, 19.2, -13.5), Bx(2, 2.4, 29, 13.5, 19.2, 0), Bx(2, 2.4, 29, -13.5, 19.2, 0), Bx(9, 6, 9, -7, 21, -7)]);
         const dark = flat([Bx(6, 10, 0.8, -5, 5, 14.2), Bx(4.5, 4.5, 0.8, 7, 11, 14.2), Bx(0.8, 4.5, 4.5, 14.2, 11, -4), Bx(0.8, 4.5, 4.5, 14.2, 11, 6),
           ...[-9, -3, 3, 9].map(z => new THREE.CylinderGeometry(0.8, 0.8, 6, 5).rotateZ(Math.PI / 2).translate(15.5, 16, z)), ...[-8, 0, 8].map(x => new THREE.CylinderGeometry(0.8, 0.8, 6, 5).rotateX(Math.PI / 2).translate(x, 16, -15.5))]);
         instC(body, weather(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0, flatShading: true, envMapIntensity: 0.4 }), 0.9), houses, houseCol);
         instC(dark, new THREE.MeshStandardMaterial({ color: '#2e2218', roughness: 0.9 }), houses);
+        }
       }
     }
     if (rocks.length) plant(rocks, rockCol.map(c => c.multiply(new THREE.Color(snow ? '#d4dae2' : biome === 'desert' ? '#d8b88c' : autumn ? '#b3a48e' : '#b0aa9a'))), [0, 1, 2].map(rockGeometry), rockMaterial());
@@ -1162,10 +1185,33 @@ export class GameView {
   get isPaused() { return this.paused; }
   pauseFromOS() { if (!this.paused && !this.over) this.pause(); }
   togglePause() { if (this.over) return; if (this.paused) { this.paused = false; this.hud.hidePanel(); } else this.pause(); }
+  // ---------- partida salva (Edição Completa) ----------
+  private saveId = '';
+  private autoT = 0;
+  private saveKey() { return this.opts.resume && !this.opts.resume.auto ? this.opts.resume.id : `s${Date.now().toString(36)}`; }
+  private snapshot(auto: boolean): SavedGame {
+    const o = this.opts, r = this.runner, base = { difficulty: o.difficulty, faction: o.faction, enemyFaction: o.enemyFaction, mapId: o.mapId, credits: o.credits, noSuper: o.noSuper, noFog: o.noFog, slots: o.slots, mapSize: o.mapSize, full: o.full };
+    return { v: 1, id: auto ? 'auto' : (this.saveId ||= this.saveKey()), auto, when: Date.now(), ...describe(base, o.mission), secs: this.world.time, base, mission: o.mission?.id, world: this.world.save(), run: r?.state === 'run' ? { t: r.c.t, ev: [...r.c.ev], done: [...r.c.done], flags: { ...r.c.flags } } : undefined, cam: { x: Math.round(this.target.x), z: Math.round(this.target.z), dist: Math.round(this.camDist) } };
+  }
+  private async saveMatch() {
+    if (!License.full) {
+      this.hud.showPanel('Salvar partida', 'Guardar a batalha e continuar depois faz parte da Edição Completa.', [
+        { label: 'Voltar ao jogo', fn: () => { this.paused = false; this.hud.hidePanel(); } },
+        ...(canSell() ? [{ label: 'Conhecer a Edição Completa', fn: () => openSite() }] : []),
+      ]); return;
+    }
+    const ok = await SaveGames.put(this.snapshot(false));
+    this.hud.showPanel(ok ? 'Partida salva' : 'Não deu para salvar', ok ? 'Para continuar outro dia, abra Partidas salvas na tela inicial.' : 'O aparelho está sem espaço para guardar a partida. Apague uma das partidas salvas e tente de novo.', [
+      { label: 'Continuar jogando', fn: () => { this.paused = false; this.hud.hidePanel(); } },
+      { label: 'Sair da partida', cls: 'danger', fn: () => this.exit() },
+    ]);
+  }
   private pause() {
+    tooltip.hide();
     if (this.role === 'solo') this.paused = true;
     this.hud.showPanel(this.role === 'solo' ? 'Pausado' : 'Menu', this.role === 'solo' ? 'A partida está em pausa.' : 'A partida online continua em andamento.', [
       { label: '▶ Continuar', fn: () => { this.paused = false; this.hud.hidePanel(); } },
+      ...(this.role === 'solo' && !DEMO ? [{ label: 'Salvar partida', fn: () => void this.saveMatch() }] : []),
       { label: '⚙ Opções', fn: () => this.options() },
       { label: '⟲ Sair da partida', cls: 'danger', fn: () => this.exit() },
     ]);
@@ -1203,6 +1249,7 @@ export class GameView {
   }
   private finish() {
     this.over = true;
+    if (this.role === 'solo' && License.full) void SaveGames.remove('auto'); // a partida acabou: nada para retomar
     const win = this.world.winner !== null && this.world.isAlly(this.me, this.world.winner);
     voice.say(win ? 'win' : 'lose');
     if (this.role === 'solo' && !this.opts.mission) { Storage.recordResult(win, this.opts.difficulty); Achievements.skirmishEnd(win, this.world.teams[this.me].faction, this.opts.difficulty, this.opts.mapId, this.world.time, this.world.teams[this.me].kills); }
@@ -1246,7 +1293,7 @@ export class GameView {
   private frame(t: number) {
     if (this.cleaned) return;
     this.raf = requestAnimationFrame(n => this.frame(n));
-    const raw = (t - this.lastT) / 1000, dt = Math.min(raw, 0.05);
+    const raw = (t - this.lastT) / 1000, dt = Math.max(0, Math.min(raw, 0.05));
     this.lastT = t;
     this.clock += dt;
     this.autoQuality(raw);
@@ -1266,6 +1313,7 @@ export class GameView {
     const sdt = this.role === 'solo' ? dt * (Storage.data.gameSpeed || 1) : dt;
     if (this.role === 'guest') { /* espelho */ }
     else if (!this.paused && !this.over) w.update(sdt);
+    if (this.role === 'solo' && License.full && !DEMO && !this.paused && !this.over && (this.autoT += dt) > AUTO_EVERY) { this.autoT = 0; void SaveGames.put(this.snapshot(true)); }
     if (this.runner && !this.paused && !this.over) {
       this.runner.update(sdt);
       if (!this.runner.c.ev.has('pan') && Math.hypot(this.target.x - this.startTarget.x, this.target.z - this.startTarget.z) > 120) this.runner.note('pan');
@@ -1369,7 +1417,7 @@ export class GameView {
     if (r.tsx === undefined) { r.tsx = e.x; r.tsz = e.y; return; }
     if (Math.hypot(e.x - r.tsx, e.y - r.tsz!) < 7) return;
     r.tsx = e.x; r.tsz = e.y;
-    const k = 1024 / WORLD_W, half = e.radius * 0.6, wheels = e.kind === 'buggy' || e.kind === 'raider' || e.kind === 'mlrs' || e.kind === 'harvester';
+    const k = 1024 / WORLD_W, half = e.radius * 0.6, wheels = WHEELS.includes(e.kind);
     c.save(); c.translate(e.x * k, e.y * k); c.rotate(e.angle); c.fillStyle = wheels ? 'rgba(34,28,20,0.16)' : 'rgba(30,24,16,0.24)';
     for (const sd of [-1, 1]) { c.fillRect(-3.5 * k, (sd * half - (wheels ? 1 : 2)) * k, 7 * k, (wheels ? 2 : 4) * k); if (!wheels) { c.fillStyle = 'rgba(18,14,10,0.18)'; c.fillRect(-1 * k, (sd * half - 2) * k, 1.4 * k, 4 * k); c.fillStyle = 'rgba(30,24,16,0.24)'; } }
     c.restore(); this.trackDirty = true;
@@ -1652,7 +1700,7 @@ export class GameView {
       if (!e.building && e.team >= 0 && r.g.visible && this.nearCam(e.x, e.y)) {
         if (air) this.hum(e.kind === 'bomber' ? 'bomber' : 'prop', r.g.position.x, r.g.position.z, 0.9);
         else if (e.def.category === 'vehicle') {
-          const wheels = e.kind === 'buggy' || e.kind === 'raider' || e.kind === 'harvester' || e.kind === 'mlrs', go = 0.22 + 0.78 * r.moving; // parado, o motor fica em marcha lenta
+          const wheels = WHEELS.includes(e.kind), go = 0.22 + 0.78 * r.moving; // parado, o motor fica em marcha lenta
           this.hum(wheels ? 'truck' : 'tank', e.x, e.y, 0.55 * go); if (!wheels && r.moving > 0.4) this.hum('tracks', e.x, e.y, 0.5 * r.moving);
         } else if (r.moving > 0.4) this.hum('feet', e.x, e.y, 0.3);
       }

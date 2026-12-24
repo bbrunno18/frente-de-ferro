@@ -32,26 +32,28 @@ export const SND: Record<string, Snd> = {
 };
 export const sndOf = (group: string): Snd => SND[group] ?? SND[group.replace(/(US|DE|SU|JP)$/, '')] ?? s('misc', 0.7, 1, 0.1, 40);
 
-export const NAT: Record<Faction, string> = { solar: 'US', ferro: 'DE', boreal: 'SU', viboras: 'JP' };
+export const NAT: Record<Faction, string> = { solar: 'US', ferro: 'DE', boreal: 'SU', viboras: 'JP', uk: 'UK', italia: 'IT' };
 /** chance de um fuzileiro soltar uma rajada de submetralhadora (MP40, PPSh…) em vez do tiro de fuzil */
-const SMG_MIX: Record<Faction, number> = { solar: 0.15, ferro: 0.28, boreal: 0.35, viboras: 0.08 };
+const SMG_MIX: Record<Faction, number> = { solar: 0.15, ferro: 0.28, boreal: 0.35, viboras: 0.08, uk: 0.2, italia: 0.18 };
 
+/** nações sem gravação própria usam a arma mais parecida: Lee-Enfield, Sten e Bren; Carcano, Beretta e Breda */
+const GUNS: Record<string, { rifle: string; smg: string; mg: string }> = { UK: { rifle: 'SU', smg: 'DE', mg: 'JP' }, IT: { rifle: 'JP', smg: 'US', mg: 'DE' } };
 /** Que gravação toca quando `unit`, da nação `f`, dispara. */
 export function gunFor(k: ProjectileKind | 'flame', unit?: Kind, f: Faction = 'solar'): string {
-  const n = NAT[f];
+  const nat = NAT[f], n = (w: 'rifle' | 'smg' | 'mg') => w + (GUNS[nat]?.[w] ?? nat);
   switch (unit) {
-    case 'rifle': return (Math.random() < SMG_MIX[f] ? 'smg' : 'rifle') + n;
-    case 'commando': return 'smg' + n;
+    case 'rifle': return n(Math.random() < SMG_MIX[f] ? 'smg' : 'rifle');
+    case 'commando': return n('smg');
     case 'sniper': return 'sniper';
-    case 'buggy': case 'bunker': case 'heli': return 'mg' + n;
+    case 'buggy': case 'moto': case 'bunker': case 'heli': return n('mg');
     case 'flak': return 'flak';
     case 'aa': return 'bofors';
-    case 'tank': case 'turret': return 'shell';
-    case 'prism': case 'cryo': return 'heavy';
-    case 'artillery': case 'cannon': return 'howitzer';
+    case 'tank': case 'turret': case 'semovente': case 'mortar': return 'shell';
+    case 'prism': case 'cryo': case 'titan': return 'heavy';
+    case 'artillery': case 'cannon': case 'fortress': return 'howitzer';
     case 'mlrs': return 'katyusha';
     case 'bomber': return 'whistle';
-    default: return k === 'bullet' ? 'rifle' + n : k === 'laser' ? 'shell' : k;
+    default: return k === 'bullet' ? n('rifle') : k === 'laser' ? 'shell' : k;
   }
 }
 export const LOOPS = ['tank', 'truck', 'tracks', 'prop', 'bomber', 'feet', 'fire', 'war', 'ambfield', 'ambwind'] as const;

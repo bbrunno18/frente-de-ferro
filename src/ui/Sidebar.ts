@@ -138,7 +138,7 @@ export class Sidebar {
       listsEl.append(list); this.lists.set(t.id, list);
       for (const kind of t.kinds) {
         const d = DEFS[kind];
-        if (d.only && d.only !== f) continue;
+        if ((d.full && !world.full) || (d.only && d.only !== f)) continue;
         const el = document.createElement('button');
         el.className = 'item';
         const ic = icon(kind, f, 76, 56); ic.className = 'icon';

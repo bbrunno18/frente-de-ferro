@@ -82,8 +82,8 @@ function marks(bases: Pt2[], oil: Uint16Array, road: Pt2[], bump: boolean) {
 
 export interface Ground { mesh: THREE.Mesh; splat: Splat; tick(t: number): void; dispose(): void }
 
-export function buildGround(o: { terrain: Uint8Array; oil: Uint16Array; biome: Biome; town: boolean; bases: Pt2[]; road: Pt2[]; low: boolean; aniso: number; sky: THREE.Color }): Ground {
-  const G = groundTextures(o.town ? 'town' : o.biome, o.low, o.aniso), sp = buildSplat(o.terrain, o.oil, o.bases, o.road, o.low);
+export function buildGround(o: { terrain: Uint8Array; oil: Uint16Array; biome: Biome; town: boolean; city?: boolean; bases: Pt2[]; road: Pt2[]; low: boolean; aniso: number; sky: THREE.Color }): Ground {
+  const G = groundTextures(o.city ? 'city' : o.town ? 'town' : o.biome, o.low, o.aniso), sp = buildSplat(o.terrain, o.oil, o.bases, o.road, o.low);
   const map = marks(o.bases, o.oil, o.road, false), bump = o.low ? null : marks(o.bases, o.oil, o.road, true);
   const time = { value: 0 };
   const m = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 1.6, roughness: 0.95, metalness: 0, envMapIntensity: 0.5, color: o.biome === 'snow' ? 0xc4ccd8 : 0xffffff });

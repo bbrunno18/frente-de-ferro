@@ -33,7 +33,9 @@ export function defaultSlots(f0: Faction, f1: Faction, d: Difficulty = 'normal')
   ];
 }
 export type Armor = 'inf' | 'veh' | 'bld' | 'air';
-export type Faction = 'solar' | 'ferro' | 'boreal' | 'viboras';
+export type Faction = 'solar' | 'ferro' | 'boreal' | 'viboras' | 'uk' | 'italia';
+/** exércitos da versão gratuita; os demais são da Edição Completa (src/premium/catalogo.ts) */
+export const FREE_FACTIONS: Faction[] = ['solar', 'ferro', 'boreal', 'viboras'];
 /** níveis com nome de patente: Soldado, Sargento, Capitão e General */
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'death';
 export type Category = 'structure' | 'infantry' | 'vehicle' | 'air';
@@ -44,14 +46,17 @@ export type Kind =
   | 'rifle' | 'rocket' | 'sniper' | 'buggy' | 'tank' | 'artillery' | 'prism' | 'heli' | 'harvester'
   | 'engineer' | 'apc' | 'cryo' | 'raider'
   | 'bunker' | 'cannon' | 'flamer' | 'commando' | 'flak' | 'mlrs' | 'jet' | 'bomber'
-  | 'trench' | 'wire' | 'tanktrap' | 'mine';
+  | 'trench' | 'wire' | 'tanktrap' | 'mine'
+  // Edição Completa
+  | 'mortar' | 'medic' | 'moto' | 'titan' | 'croc' | 'semovente' | 'hospital' | 'workshop' | 'depot' | 'fortress';
 
 export const KINDS: Kind[] = [
   'conyard', 'power', 'refinery', 'barracks', 'factory', 'turret', 'aa', 'radar', 'lab', 'helipad', 'wall',
   'rifle', 'rocket', 'sniper', 'buggy', 'tank', 'artillery', 'prism', 'heli', 'harvester',
   'engineer', 'apc', 'cryo', 'raider',
   'bunker', 'cannon', 'flamer', 'commando', 'flak', 'mlrs', 'jet', 'bomber',
-  'trench', 'wire', 'tanktrap', 'mine', // sempre no fim: o índice vai na rede
+  'trench', 'wire', 'tanktrap', 'mine',
+  'mortar', 'medic', 'moto', 'titan', 'croc', 'semovente', 'hospital', 'workshop', 'depot', 'fortress', // novos sempre no fim: o índice vai na rede
 ];
 export const CATEGORIES: Category[] = ['structure', 'infantry', 'vehicle', 'air'];
 
@@ -86,6 +91,14 @@ export interface Def {
   vblock?: boolean;
   /** construída em linha, arrastando o dedo (como o muro) */
   line?: boolean;
+  /** só existe em partidas com a Edição Completa ligada (World.full) */
+  full?: boolean;
+  /** limite por exército ao mesmo tempo */
+  max?: number;
+  /** cura quem estiver perto: raio em tiles e vida por segundo */
+  aura?: { r: number; hp: number; who: 'infantry' | 'vehicle' };
+  /** créditos por segundo enquanto estiver de pé e com energia */
+  trickle?: number;
 }
 
 const V = (inf: number, veh: number, bld: number, air = 0): Record<Armor, number> => ({ inf, veh, bld, air });
@@ -133,16 +146,27 @@ export const DEFS: Record<Kind, Def> = {
   mlrs: def({ kind: 'mlrs', name: 'Lança-Foguetes Múltiplo', desc: 'Caminhão com trilhos de foguetes: salvas de longo alcance que arrasam construções e tropas agrupadas.', building: false, category: 'vehicle', armor: 'veh', hp: 260, cost: 800, buildTime: 14, producer: 'factory', req: ['factory', 'radar'], speed: 58, sight: 7, range: 9.5, damage: 40, cooldown: 2.1, radius: 14, projectile: 'rocket', splash: 30, vs: V(1.1, 1, 1.5, 0) }),
   jet: def({ kind: 'jet', name: 'Caça a Hélice', desc: 'Caça monomotor muito rápido com metralhadoras e foguetes. Caça blindados e outras aeronaves.', building: false, category: 'air', armor: 'air', hp: 140, cost: 1200, buildTime: 18, producer: 'helipad', req: ['helipad', 'radar'], speed: 190, sight: 9, range: 6, damage: 33, cooldown: 1.4, radius: 14, projectile: 'rocket', splash: 12, targets: 'both', vs: V(0.35, 1.5, 0.8, 1.4) }),
   bomber: def({ kind: 'bomber', name: 'Bombardeiro', desc: 'Quadrimotor pesado que despeja bombas em área. Devastador contra bases; indefeso contra caças.', building: false, category: 'air', armor: 'air', hp: 420, cost: 1600, buildTime: 26, producer: 'helipad', req: ['helipad', 'lab'], speed: 85, sight: 8, range: 3, damage: 120, cooldown: 3.5, radius: 18, projectile: 'shell', splash: 60, vs: V(0.45, 0.6, 2.4, 0) }),
+  // ---------- Edição Completa ----------
+  mortar: def({ kind: 'mortar', name: 'Morteiro', desc: 'Dupla com morteiro de 81 mm: granadas em arco que castigam tropas agrupadas e trincheiras. Indefeso de perto.', building: false, full: true, category: 'infantry', armor: 'inf', hp: 70, cost: 320, buildTime: 10, producer: 'barracks', req: ['barracks', 'factory'], speed: 56, sight: 7, range: 9, damage: 34, cooldown: 2.6, radius: 8, projectile: 'shell', splash: 40, vs: V(1.35, 0.45, 1.1, 0) }),
+  medic: def({ kind: 'medic', name: 'Médico', desc: 'Desarmado. Procura sozinho os soldados feridos por perto, estanca o sangramento e devolve a vida deles.', building: false, full: true, category: 'infantry', armor: 'inf', hp: 70, cost: 250, buildTime: 9, producer: 'barracks', req: ['barracks'], speed: 80, sight: 6, radius: 8, max: 4, aura: { r: 2.2, hp: 7, who: 'infantry' }, vs: V(0, 0, 0, 0) }),
+  moto: def({ kind: 'moto', name: 'Moto com Sidecar', desc: 'Motocicleta com metralhadora no carrinho lateral: a tropa mais rápida em terra. Ótima para reconhecer e caçar caminhões-tanque.', building: false, full: true, category: 'vehicle', armor: 'veh', hp: 115, cost: 250, buildTime: 5, producer: 'factory', req: ['factory'], speed: 165, sight: 9, range: 4.5, damage: 7, cooldown: 0.3, radius: 10, targets: 'ground', vs: V(1.5, 0.3, 0.25, 0.4) }),
+  titan: def({ kind: 'titan', name: 'Tanque Superpesado', desc: 'Protótipo de mais de cem toneladas com canhão de 128 mm. Quase imparável de frente e muito lento. No máximo 2 por exército.', building: false, full: true, category: 'vehicle', armor: 'veh', hp: 1350, cost: 2400, buildTime: 34, producer: 'factory', req: ['factory', 'lab'], max: 2, speed: 34, sight: 7, range: 7.5, damage: 95, cooldown: 2.3, radius: 19, projectile: 'shell', splash: 36, vs: V(0.9, 1.45, 1.4, 0) }),
+  croc: def({ kind: 'croc', name: 'Tanque Lança-Chamas', desc: 'Exclusivo do Reino Unido. Tanque de infantaria com lança-chamas no casco: limpa casamatas e trincheiras de perto.', building: false, full: true, category: 'vehicle', armor: 'veh', hp: 600, cost: 1100, buildTime: 19, producer: 'factory', req: ['factory', 'lab'], only: 'uk', speed: 50, sight: 6.5, range: 4.2, damage: 16, cooldown: 0.35, radius: 15, splash: 30, vs: V(1.9, 0.75, 1.6, 0) }),
+  semovente: def({ kind: 'semovente', name: 'Canhão de Assalto', desc: 'Exclusivo da Itália. Blindado baixo e veloz com obus de 75 mm no casco: embosca tanques e recua antes da resposta.', building: false, full: true, category: 'vehicle', armor: 'veh', hp: 270, cost: 650, buildTime: 12, producer: 'factory', req: ['factory', 'radar'], only: 'italia', speed: 92, sight: 7, range: 6.4, damage: 42, cooldown: 1.5, radius: 13, projectile: 'shell', splash: 16, vs: V(0.75, 1.35, 1, 0) }),
+  hospital: def({ kind: 'hospital', name: 'Hospital de Campanha', desc: 'Barracas da saúde: trata os feridos e devolve a vida da infantaria que estiver por perto.', building: true, full: true, category: 'structure', armor: 'bld', hp: 550, w: 2, h: 2, cost: 500, buildTime: 11, power: -15, req: ['barracks'], sight: 6, max: 2, aura: { r: 6.5, hp: 8, who: 'infantry' } }),
+  workshop: def({ kind: 'workshop', name: 'Oficina', desc: 'Pátio com guindaste: conserta de graça os veículos que pararem por perto.', building: true, full: true, category: 'structure', armor: 'bld', hp: 700, w: 2, h: 2, cost: 700, buildTime: 13, power: -20, req: ['factory'], sight: 6, max: 2, aura: { r: 6, hp: 14, who: 'vehicle' } }),
+  depot: def({ kind: 'depot', name: 'Depósito de Suprimentos', desc: 'Recebe comboios da retaguarda: rende 4 créditos por segundo, sem precisar de petróleo. Até 3 por exército.', building: true, full: true, category: 'structure', armor: 'bld', hp: 600, w: 2, h: 2, cost: 900, buildTime: 15, power: -25, req: ['refinery', 'radar'], sight: 5, max: 3, trickle: 4 }),
+  fortress: def({ kind: 'fortress', name: 'Fortaleza Costeira', desc: 'Casamata de concreto com dois canhões de 152 mm. Alcança muito longe e aguenta bombardeio pesado. Até 2 por exército.', building: true, full: true, category: 'structure', armor: 'bld', hp: 1700, w: 2, h: 2, cost: 2200, buildTime: 28, power: -60, req: ['lab'], sight: 13, range: 13, damage: 90, cooldown: 4.4, projectile: 'shell', splash: 52, max: 2, vs: V(1, 1.15, 1.3, 0) }),
   harvester: def({ kind: 'harvester', name: 'Caminhão-Tanque', desc: 'Bombeia petróleo dos poços sozinho e leva à Refinaria.', building: false, category: 'vehicle', armor: 'veh', hp: 300, cost: 700, buildTime: 15, producer: 'factory', req: ['factory'], speed: 50, sight: 5, radius: 15 }),
 };
 
-export const STRUCTURES: Kind[] = ['power', 'refinery', 'barracks', 'factory', 'radar', 'turret', 'bunker', 'aa', 'cannon', 'wall', 'trench', 'wire', 'tanktrap', 'mine', 'lab', 'helipad'];
+export const STRUCTURES: Kind[] = ['power', 'refinery', 'barracks', 'factory', 'radar', 'turret', 'bunker', 'aa', 'cannon', 'wall', 'trench', 'wire', 'tanktrap', 'mine', 'lab', 'helipad', 'hospital', 'workshop', 'depot', 'fortress'];
 /** defesas de campo (não contam para manter um jogador vivo nem viram alvo automático) */
 export const FIELD: Kind[] = ['trench', 'wire', 'tanktrap', 'mine'];
-export const INFANTRY: Kind[] = ['rifle', 'rocket', 'flamer', 'sniper', 'engineer', 'commando'];
-export const VEHICLES: Kind[] = ['harvester', 'buggy', 'apc', 'flak', 'tank', 'mlrs', 'artillery', 'prism', 'cryo', 'raider'];
+export const INFANTRY: Kind[] = ['rifle', 'rocket', 'flamer', 'sniper', 'engineer', 'commando', 'mortar', 'medic'];
+export const VEHICLES: Kind[] = ['harvester', 'buggy', 'apc', 'flak', 'tank', 'mlrs', 'artillery', 'prism', 'cryo', 'raider', 'croc', 'semovente', 'moto', 'titan'];
 export const AIRCRAFT: Kind[] = ['heli', 'jet', 'bomber'];
-export const COMBAT: Kind[] = ['rifle', 'rocket', 'sniper', 'buggy', 'tank', 'artillery', 'prism', 'heli', 'cryo', 'raider', 'flamer', 'commando', 'flak', 'mlrs', 'jet', 'bomber'];
+export const COMBAT: Kind[] = ['rifle', 'rocket', 'sniper', 'buggy', 'tank', 'artillery', 'prism', 'heli', 'cryo', 'raider', 'flamer', 'commando', 'flak', 'mlrs', 'jet', 'bomber', 'mortar', 'medic', 'moto', 'titan', 'croc', 'semovente'];
 
 export const HARVEST_CAP = 300;
 export const HARVEST_RATE = 30;
@@ -165,7 +189,7 @@ export interface FactionDef {
 export const FACTIONS: Record<Faction, FactionDef> = {
   solar: {
     id: 'solar', name: 'Estados Unidos', tagline: 'Indústria e blindagem: +20% blindagem, +30% energia e o Tanque Pesado exclusivo.',
-    hpMul: 1.2, speedMul: 0.92, rangeMul: 1, powerMul: 1.3, inc: 1, power: 'pulse', role: 'INDÚSTRIA · BLINDAGEM', perk: '+20% blindagem · +30% energia', excl: 'Exclusivo · Tanque Pesado · Bombardeio Aéreo',
+    hpMul: 1.2, speedMul: 0.92, rangeMul: 1, powerMul: 1.3, inc: 1.05, power: 'pulse', role: 'INDÚSTRIA · BLINDAGEM', perk: '+20% blindagem · +30% energia', excl: 'Exclusivo · Tanque Pesado · Bombardeio Aéreo',
     main: '#5d6238', light: '#8f9268', dark: '#2d301c', accent: '#ececdf',
   },
   ferro: {
@@ -175,13 +199,24 @@ export const FACTIONS: Record<Faction, FactionDef> = {
   },
   boreal: {
     id: 'boreal', name: 'União Soviética', tagline: 'Massa e resistência: +35% blindagem e +10% energia, porém lenta. Caça-Tanques exclusivo.',
-    hpMul: 1.35, speedMul: 0.85, rangeMul: 1.05, powerMul: 1.1, inc: 1, power: 'pulse', role: 'RESISTÊNCIA · DEFESA', perk: '+35% blindagem · −15% velocidade', excl: 'Exclusivo · Caça-Tanques · Bombardeio Aéreo',
+    hpMul: 1.35, speedMul: 0.85, rangeMul: 1.05, powerMul: 1.1, inc: 1.05, power: 'pulse', role: 'RESISTÊNCIA · DEFESA', perk: '+35% blindagem · −15% velocidade', excl: 'Exclusivo · Caça-Tanques · Bombardeio Aéreo',
     main: '#4e5a36', light: '#7c8a5c', dark: '#232a18', accent: '#c8302a',
   },
   viboras: {
-    id: 'viboras', name: 'Japão', tagline: 'Ataques rápidos: +25% de petróleo, tropas rápidas e leves. Carro Blindado exclusivo.',
-    hpMul: 0.85, speedMul: 1.1, rangeMul: 1.1, powerMul: 1, inc: 1.25, power: 'barrage', role: 'ECONOMIA · EMBOSCADA', perk: '+25% petróleo · +10% velocidade e alcance', excl: 'Exclusivo · Carro Blindado · Barragem',
+    id: 'viboras', name: 'Japão', tagline: 'Ataques rápidos: +15% de petróleo, tropas rápidas e leves. Carro Blindado exclusivo.',
+    hpMul: 0.85, speedMul: 1.1, rangeMul: 1.1, powerMul: 1, inc: 1.15, power: 'barrage', role: 'ECONOMIA · EMBOSCADA', perk: '+15% petróleo · +10% velocidade e alcance', excl: 'Exclusivo · Carro Blindado · Barragem',
     main: '#86744a', light: '#b0a074', dark: '#3a3120', accent: '#c8302a',
+  },
+  // ---------- Edição Completa ----------
+  uk: {
+    id: 'uk', name: 'Reino Unido', tagline: 'Disciplina e pontaria: +15% blindagem e +15% alcance. Tanque Lança-Chamas exclusivo.',
+    hpMul: 1.15, speedMul: 1, rangeMul: 1.15, powerMul: 1.1, inc: 1, power: 'pulse', role: 'DISCIPLINA · ALCANCE', perk: '+15% blindagem · +15% alcance', excl: 'Exclusivo · Tanque Lança-Chamas · Bombardeio Aéreo',
+    main: '#5a5636', light: '#8c8760', dark: '#2b2918', accent: '#e8e2cf',
+  },
+  italia: {
+    id: 'italia', name: 'Itália', tagline: 'Velocidade e improviso: +25% velocidade, com blindagem mais leve. Canhão de Assalto exclusivo.',
+    hpMul: 0.9, speedMul: 1.25, rangeMul: 1, powerMul: 1, inc: 1, power: 'barrage', role: 'VELOCIDADE · IMPROVISO', perk: '+25% velocidade · −10% blindagem', excl: 'Exclusivo · Canhão de Assalto · Barragem',
+    main: '#93865a', light: '#beb189', dark: '#39331f', accent: '#ece8dc',
   },
 };
 
@@ -197,7 +232,7 @@ export const DIFFS: Record<Difficulty, DiffDef> = {
 
 /** grama, deserto, neve (pinheiros) e outono (bosque); `town` troca os obstáculos por casas de barro */
 export type Biome = 'grass' | 'desert' | 'snow' | 'autumn';
-export interface MapDef { id: string; name: string; seed: number; rocks: number; unlockWins: number; desc: string; biome: Biome; water?: number; town?: boolean }
+export interface MapDef { id: string; name: string; seed: number; rocks: number; unlockWins: number; desc: string; biome: Biome; water?: number; town?: boolean; /** só na Edição Completa */ full?: boolean }
 export const MAPS: MapDef[] = [
   { id: 'planicie', name: 'Vale Verde', seed: 11, rocks: 40, unlockWins: 0, biome: 'grass', desc: 'Campos verdes com estrada central, ideal para começar.' },
   { id: 'crateras', name: 'Crateras de Ferro', seed: 23, rocks: 75, unlockWins: 1, biome: 'desert', desc: 'Obstáculos densos e rotas estreitas.' },
@@ -207,6 +242,9 @@ export const MAPS: MapDef[] = [
   { id: 'neve', name: 'Frente Gelada', seed: 77, rocks: 90, unlockWins: 0, biome: 'snow', water: 0.5, desc: 'Inverno no norte: pinheiros dão abrigo e o campo aberto mata.' },
   { id: 'outono', name: 'Bosque de Outono', seed: 88, rocks: 105, unlockWins: 0, biome: 'autumn', desc: 'Mata densa de folhas secas: emboscadas a cada clareira.' },
   { id: 'vilarejo', name: 'Vilarejo do Deserto', seed: 99, rocks: 95, unlockWins: 0, biome: 'desert', water: 0, town: true, desc: 'Casas de barro e becos estreitos: luta de rua, casa por casa.' },
+  { id: 'costa', name: 'Costa da Normandia', seed: 144, rocks: 80, unlockWins: 0, biome: 'grass', water: 0.95, full: true, desc: 'Charcos e canais atrás da praia: quem segura as passagens segura o front.' },
+  { id: 'alpes', name: 'Passo dos Alpes', seed: 131, rocks: 140, unlockWins: 0, biome: 'snow', water: 0.12, full: true, desc: 'Desfiladeiros gelados entre pinheiros: caminhos estreitos e muita emboscada.' },
+  { id: 'cidade', name: 'Cidade em Ruínas', seed: 207, rocks: 120, unlockWins: 0, biome: 'autumn', water: 0, town: true, full: true, desc: 'Quarteirões bombardeados: cada esquina é uma trincheira.' },
 ];
 
 export type Role = 'solo' | 'host' | 'guest';
@@ -215,6 +253,10 @@ export interface MatchOpts {
   faction: Faction;          // facção do jogador local
   enemyFaction?: Faction;    // exército inimigo (escolhido no menu ou online)
   credits?: number; noSuper?: boolean; noFog?: boolean;
+  /** conteúdo da Edição Completa liberado para todos na partida (vale o que o anfitrião tem) */
+  full?: boolean;
+  /** partida salva a retomar */
+  resume?: import('./premium/SaveGame').SavedGame;
   mapId: string;
   role: Role;
   /** 4 slots (ativos ou não). Ausente = partida clássica de 2 jogadores. */

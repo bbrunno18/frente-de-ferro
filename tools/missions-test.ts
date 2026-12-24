@@ -3,7 +3,7 @@ import { World } from '../src/systems/World';
 import { MISSIONS, MissionRunner } from '../src/campaign/missions';
 import { AI } from '../src/systems/AI';
 for (const ms of MISSIONS) {
-  const w = new World({ mapId: ms.mapId, difficulty: ms.difficulty, faction: ms.faction, enemyFaction: ms.enemy, vsAI: ms.ai, bare: ms.bare, customWin: ms.custom, startCredits: ms.credits, enemyCredits: ms.enemyCredits });
+  const w = new World({ mapId: ms.mapId, difficulty: ms.difficulty, faction: ms.faction, enemyFaction: ms.enemy, vsAI: ms.ai, bare: ms.bare, customWin: ms.custom, startCredits: ms.credits, enemyCredits: ms.enemyCredits, full: ms.full });
   ms.setup(w); w.updatePower(); w.updateFog();
   const r = new MissionRunner(ms, w), ai = null as AI | null;
   const u0 = w.entities.filter(e => e.team === 0).length, u1 = w.entities.filter(e => e.team === 1).length;

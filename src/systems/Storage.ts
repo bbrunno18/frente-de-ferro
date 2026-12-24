@@ -13,11 +13,13 @@ export interface SaveData {
   musicVolume: number;
   /** perfil do ranking (ausente = ainda não criou) */
   prof?: import('./Rank').Prof;
+  /** código da Edição Completa (src/premium/License.ts) */
+  license?: string;
   prologue: boolean;
   gameSpeed: number;
   lang: 'auto' | 'pt' | 'en';
   quality: 'auto' | 'low' | 'med' | 'high';
-  enemy: 'auto' | 'solar' | 'ferro' | 'boreal' | 'viboras';
+  enemy: 'auto' | Faction;
   startCredits: number; supers: boolean; fogOn: boolean; hpBars: 'hurt' | 'always' | 'sel'; shake: boolean; dusk: boolean; detailModels: boolean; voice: boolean; /** tropas falam a língua do exército ou a do menu */ troopLang: 'army' | 'mine'; ach: Record<string, number>; stats: Record<string, number>;
   campaign: Record<string, number>; // id da missão -> estrelas (0 = não concluída)
   /** escaramuça multijogador: nº de jogadores (2–4), tamanho do mapa, aliança de cada slot (mesma letra = aliados) e facção das IAs dos slots 2 e 3 */

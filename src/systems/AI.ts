@@ -17,6 +17,10 @@ export class AI {
 
   constructor(private w: World, private team: Team) {}
 
+  /** contadores que precisam sobreviver a uma partida salva */
+  save(): Record<string, number> { const { t, attacks, upT, raidT, engT, fortT, fortStep, lastAttackAt } = this; return { t, attacks, upT, raidT, engT, fortT, fortStep, lastAttackAt }; }
+  load(s: Record<string, number>) { Object.assign(this, s); }
+
   private count(k: Kind) { return this.w.entities.filter(e => e.team === this.team && e.kind === k && e.alive).length; }
   private get ts() { return this.w.teams[this.team]; }
   private army(): Entity[] {
@@ -36,7 +40,7 @@ export class AI {
     const saving = this.count('factory') > 0 && harvs < wantHarv;
 
     if (harvs === 0 && this.count('refinery') > 0 && this.count('factory') > 0 && this.ts.credits < DEFS.harvester.cost) {
-      const sell = this.w.buildings(this.team).find(b => ['wall', 'bunker', 'turret', 'aa', 'cannon', 'helipad', 'lab'].includes(b.kind));
+      const sell = this.w.buildings(this.team).find(b => ['wall', 'bunker', 'turret', 'aa', 'cannon', 'helipad', 'lab', 'fortress', 'hospital', 'workshop', 'depot'].includes(b.kind));
       if (sell) this.w.sellBuilding(this.team, sell);
     }
 
@@ -120,7 +124,7 @@ export class AI {
   private raid() {
     this.raidT += 1;
     if (this.raidT < 22) return;
-    const fast = this.army().filter(u => (u.kind === 'buggy' || u.kind === 'raider' || u.kind === 'heli' || u.kind === 'jet') && u.order.t === 'idle');
+    const fast = this.army().filter(u => (u.kind === 'buggy' || u.kind === 'moto' || u.kind === 'raider' || u.kind === 'heli' || u.kind === 'jet') && u.order.t === 'idle');
     const foeH = this.w.entities.filter(e => e.alive && this.w.isEnemy(this.team, e.team) && e.kind === 'harvester');
     if (fast.length < 2 || !foeH.length) return;
     this.raidT = 0;
@@ -196,12 +200,20 @@ export class AI {
     if (this.count('barracks') < 2) order.push('barracks');
     if (this.count('aa') < 1 && this.humanHasAir()) order.push('aa');
     if (this.count('factory') < 2) order.push('factory');
+    if (w.full && this.count('depot') < 1) order.push('depot'); // Edição Completa: renda que não depende dos poços
     if (this.count('lab') < 1) order.push('lab');
     if (this.count('helipad') < 1) order.push('helipad');
     if (this.count('bunker') < 2) order.push('bunker');
     if (this.count('cannon') < 1 && this.count('turret') >= 2) order.push('cannon');
     if (this.count('turret') < 5) order.push('turret');
     if (this.count('power') < 5) order.push('power');
+    if (w.full) { // Edição Completa: apoio, renda extra e a fortaleza no fim do jogo
+      if (this.count('depot') < 2) order.push('depot');
+      if (this.count('hospital') < 1) order.push('hospital');
+      if (this.count('workshop') < 1) order.push('workshop');
+      if (this.count('fortress') < 1) order.push('fortress');
+      if (this.count('power') < 7) order.push('power');
+    }
 
     for (const k of order) {
       if (saving && !(k === 'power' && ts.low)) continue;
@@ -252,7 +264,13 @@ export class AI {
     }
 
     const f = ts.faction;
-    const elite: Kind = f === 'ferro' ? 'artillery' : f === 'solar' ? 'prism' : f === 'viboras' ? 'raider' : 'cryo';
+    const elite: Kind = f === 'ferro' ? 'artillery' : f === 'solar' ? 'prism' : f === 'viboras' ? 'raider' : f === 'uk' ? 'croc' : f === 'italia' ? 'semovente' : 'cryo';
+    if (w.full) {
+      if (this.army().length > 8 && ts.credits > 3200 && tryProd('titan')) return;
+      if (this.count('medic') < 2 && this.army().length > 6 && tryProd('medic')) return;
+      if (foeInf >= 3 && Math.random() < 0.4) tryProd('mortar');
+      if (this.count('moto') < 2 && Math.random() < 0.3) tryProd('moto');
+    }
     if (foeVeh >= 2 && tryProd(elite)) return;
     if (!tryProd('tank')) tryProd('buggy');
 

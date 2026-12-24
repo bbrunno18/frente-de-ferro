@@ -1,44 +1,9 @@
 import { DEMO, DEMO_IDS } from '../demo';
 import type { World } from '../systems/World';
-import type { Difficulty, Faction, Kind, MatchOpts } from '../config';
-import { TILE } from '../config';
-
-/** Contexto avaliado pelas missões a cada instante. */
-export interface Ctx { w: World; t: number; ev: Set<string>; done: Set<string>; flags: Record<string, number> }
-export interface Objective {
-  id: string;
-  text: string;
-  done: (c: Ctx) => boolean;
-  /** progresso mostrado ao lado do texto, ex.: "1200/3500" */
-  prog?: (c: Ctx) => string;
-  /** dica didática (tutorial) */
-  tip?: string;
-  /** item da barra lateral que deve pulsar */
-  hl?: Kind;
-}
-export type Camp = 'solar' | 'ferro' | 'boreal' | 'viboras';
-export interface Mission {
-  /** campanha (facção do jogador) */ camp?: Camp;
-  /** liberada mesmo sem a Edição Completa (primeira missão de cada campanha extra) */ free?: boolean;
-  id: string; n: number; title: string; sub: string; briefing: string;
-  mapId: string; faction: Faction; enemy: Faction; difficulty: Difficulty;
-  credits: number; enemyCredits?: number;
-  /** IA inimiga ativa (comportamento de escaramuça) */
-  ai: boolean;
-  /** não cria as bases padrão; o setup monta o cenário */
-  bare: boolean;
-  /** vitória/derrota decididas pelos objetivos */
-  custom: boolean;
-  /** objetivos em sequência (tutorial) */
-  sequential?: boolean;
-  /** tempo de referência (s) para 3 estrelas */
-  par: number;
-  objectives: Objective[];
-  setup: (w: World) => void;
-  tick?: (c: Ctx, dt: number) => void;
-  lose?: (c: Ctx) => string | null;
-  timer?: (c: Ctx) => string | null;
-}
+import type { Faction, Kind, MatchOpts } from '../config';
+import { squad, count, alive, enemyBuildings, has, fmt, waves, fortress, spared, type Ctx, type Camp, type Mission, type Objective } from './kit';
+import { PREMIUM } from './premium';
+export type { Ctx, Camp, Mission, Objective };
 
 export class MissionRunner {
   c: Ctx;
@@ -47,6 +12,8 @@ export class MissionRunner {
   constructor(public m: Mission, public w: World) {
     this.c = { w, t: 0, ev: new Set(), done: new Set(), flags: {} };
   }
+  /** volta ao ponto guardado numa partida salva */
+  restore(s: { t: number; ev: string[]; done: string[]; flags: Record<string, number> }) { Object.assign(this.c, { t: s.t, ev: new Set(s.ev), done: new Set(s.done), flags: { ...s.flags } }); }
   note(e: string) { this.c.ev.add(e); }
   current(): Objective | undefined { return this.m.objectives.find(o => !this.c.done.has(o.id)); }
   update(dt: number) {
@@ -72,48 +39,14 @@ export class MissionRunner {
 }
 
 export function missionOpts(m: Mission): Omit<MatchOpts, 'onExit'> {
-  return { difficulty: m.difficulty, faction: m.faction, enemyFaction: m.enemy, mapId: m.mapId, role: 'solo', mission: m };
+  return { difficulty: m.difficulty, faction: m.faction, enemyFaction: m.enemy, mapId: m.mapId, role: 'solo', mission: m, full: m.full };
 }
-
-// ---------- utilidades de cenário ----------
-const squad = (w: World, team: 0 | 1, kind: Kind, n: number, tx: number, ty: number) => {
-  for (let i = 0; i < n; i++) w.unitAt(team, kind, tx + (i % 4), ty + Math.floor(i / 4));
-};
-const count = (w: World, team: 0 | 1, kind: Kind) => w.entities.filter(e => e.team === team && e.alive && e.kind === kind).length;
-const alive = (w: World, team: 0 | 1) => w.entities.filter(e => e.team === team && e.alive).length;
-const enemyBuildings = (w: World) => w.buildings(1).length;
-const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`;
 
 const base = { faction: 'solar' as Faction, enemy: 'ferro' as Faction, camp: 'solar' as Camp };
 const fer = { faction: 'ferro' as Faction, enemy: 'solar' as Faction, camp: 'ferro' as Camp };
 const bor = { faction: 'boreal' as Faction, enemy: 'viboras' as Faction, camp: 'boreal' as Camp };
 const vib = { faction: 'viboras' as Faction, enemy: 'boreal' as Faction, camp: 'viboras' as Camp };
-const has = (w: World, team: 0 | 1, kind: Kind) => w.entities.some(e => e.team === team && e.alive && e.kind === kind);
 
-/** ondas de ataque contra a base do jogador: [tipo, quantidade][] por onda */
-function waves(list: [Kind, number][][], first: number, gap: number, from: [number, number] = [52, 8]) {
-  return {
-    tick: (c: Ctx) => {
-      const w = c.w, n = c.flags.wave ?? 0;
-      if (n < list.length && c.t >= first + n * gap) {
-        c.flags.wave = n + 1;
-        const ids: number[] = []; let i = 0;
-        for (const [k, q] of list[n]) for (let j = 0; j < q; j++) { const u = w.unitAt(1, k, from[0] + (i % 5), from[1] + Math.floor(i / 5)); if (u) ids.push(u.id); i++; }
-        const cy = w.entities.find(e => e.team === 0 && e.kind === 'conyard') ?? w.buildings(0)[0];
-        if (cy && ids.length) w.applyCommand(1, { c: 'amove', ids, x: cy.x, y: cy.y });
-        w.msg(`Onda ${n + 1} de ${list.length} a caminho!`, 0); w.sound('wave', 0);
-      }
-    },
-    timer: (c: Ctx) => ((c.flags.wave ?? 0) >= list.length ? 'Última onda!' : `Onda ${(c.flags.wave ?? 0) + 1}/${list.length} em ${fmt(first + (c.flags.wave ?? 0) * gap - c.t)}`),
-    done: (c: Ctx) => (c.flags.wave ?? 0) >= list.length && alive(c.w, 1) === 0,
-    prog: (c: Ctx) => `onda ${c.flags.wave ?? 0}/${list.length}`,
-  };
-}
-/** fortaleza inimiga no canto nordeste */
-const fortress = (w: World, kinds: Kind[], tx = 46, ty = 14) => { for (const k of kinds) w.buildAt(1, k, tx, ty); };
-
-
-// ---------- as 8 missões ----------
 export const MISSIONS: Mission[] = [
   {
     id: 'm1', n: 1, title: 'Primeiro Contato', sub: 'Tutorial', ...base, mapId: 'planicie', difficulty: 'easy',
@@ -236,7 +169,7 @@ export const MISSIONS: Mission[] = [
     credits: 1500, ai: false, bare: true, custom: true, par: 480,
     setup: w => {
       w.defaultLayout(0); squad(w, 0, 'engineer', 3, 14, 46); squad(w, 0, 'apc', 1, 16, 46); squad(w, 0, 'tank', 4, 13, 43); squad(w, 0, 'rifle', 4, 17, 43);
-      fortress(w, ['radar', 'power', 'barracks', 'turret', 'bunker', 'bunker'], 40, 24);
+      spared(w, 1, 'radar', 40, 24); fortress(w, ['power', 'barracks', 'turret', 'bunker', 'bunker'], 40, 24);
       squad(w, 1, 'rifle', 6, 36, 27); squad(w, 1, 'flamer', 3, 38, 30); squad(w, 1, 'tank', 2, 41, 28);
     },
     objectives: [
@@ -275,7 +208,7 @@ export const MISSIONS: Mission[] = [
 
   // ---------- Sindicato Ferro: missões 13 a 16 ----------
   {
-    id: 'f1', n: 13, free: true, title: 'Reserva de Combustível', sub: 'Economia', ...fer, mapId: 'crateras', difficulty: 'easy',
+    id: 'f1', n: 13, title: 'Reserva de Combustível', sub: 'Economia', ...fer, mapId: 'crateras', difficulty: 'easy',
     briefing: 'Do lado alemão, a guerra é uma questão de combustível e produção. Encha os tanques de reserva e prove que os Obuseiros Autopropulsados decidem batalhas antes que os americanos cheguem.',
     credits: 2000, ai: true, bare: false, custom: true, par: 600,
     setup: () => { /* base padrão */ },
@@ -317,7 +250,7 @@ export const MISSIONS: Mission[] = [
 
   // ---------- Guarda Boreal: missões 17 e 18 ----------
   {
-    id: 'b1', n: 17, free: true, title: 'Fronteira da Manchúria', sub: 'Defesa', ...bor, mapId: 'rio', difficulty: 'normal',
+    id: 'b1', n: 17, title: 'Fronteira da Manchúria', sub: 'Defesa', ...bor, mapId: 'rio', difficulty: 'normal',
     briefing: 'Agosto de 1945: o exército japonês tenta segurar a fronteira da Manchúria. O Exército Vermelho não recua: use a blindagem pesada e os Caça-Tanques para segurar cinco ondas de contra-ataque.',
     credits: 3500, ai: false, bare: true, custom: true, par: 520,
     setup: w => { w.defaultLayout(0); w.buildAt(0, 'bunker', 15, 46); w.buildAt(0, 'bunker', 16, 50); },
@@ -338,7 +271,7 @@ export const MISSIONS: Mission[] = [
 
   // ---------- Cartel Víbora: missões 19 e 20 ----------
   {
-    id: 'v1', n: 19, free: true, title: 'Rotas do Petróleo', sub: 'Corrida econômica', ...vib, mapId: 'dunas', difficulty: 'normal',
+    id: 'v1', n: 19, title: 'Rotas do Petróleo', sub: 'Corrida econômica', ...vib, mapId: 'dunas', difficulty: 'normal',
     briefing: 'O Japão precisa de combustível para continuar lutando. Junte 5.000 créditos de petróleo em 10 minutos, antes que os soviéticos fechem as rotas. Proteja seus caminhões-tanque.',
     credits: 2000, ai: true, bare: false, custom: true, par: 420,
     setup: () => { /* base padrão */ },
@@ -362,6 +295,9 @@ export const MISSIONS: Mission[] = [
       { id: 'ref', text: 'Destrua as Refinarias inimigas', done: c => !has(c.w, 1, 'refinery') },
     ],
   },
+
+  // ---------- Edição Completa: Reino Unido e Itália, missões 21 a 30 ----------
+  ...PREMIUM,
 ];
 
 
@@ -369,6 +305,7 @@ export const campOf = (m: Mission): Camp => m.camp ?? 'solar';
 export const CAMPS: { id: Camp; name: string; enemy: string }[] = [
   { id: 'solar', name: 'Estados Unidos', enemy: 'Alemanha' }, { id: 'ferro', name: 'Alemanha', enemy: 'Estados Unidos' },
   { id: 'boreal', name: 'União Soviética', enemy: 'Japão' }, { id: 'viboras', name: 'Japão', enemy: 'União Soviética' },
+  { id: 'uk', name: 'Reino Unido', enemy: 'Alemanha' }, { id: 'italia', name: 'Itália', enemy: 'Alemanha' },
 ];
 /** próxima missão da mesma campanha */
 export const nextMission = (m: Mission): Mission | undefined => {
@@ -376,5 +313,4 @@ export const nextMission = (m: Mission): Mission | undefined => {
   const list = MISSIONS.filter(x => campOf(x) === campOf(m));
   return list[list.indexOf(m) + 1];
 };
-void TILE;
 

@@ -2,18 +2,18 @@ import Peer, { DataConnection, PeerOptions } from 'peerjs';
 import { Capacitor } from '@capacitor/core';
 
 /** endereço público da versão web: convites feitos no app nativo apontam para cá (o endereço do app só existe no celular) */
-export const WEB_URL = 'https://bbrunno18.github.io/frente-de-ferro/';
+export const WEB_URL = 'https://bbrunno18.github.io/frente-de-ferro/jogar/';
 import type { Cmd, Snapshot } from './World';
 import type { Faction, Difficulty, Slot, Team, MapSize } from '../config';
 
 export type NetMsg =
   | { t: 'hello'; name: string }
   /** host → todos: estado da sala (4 slots). `you` = slot de quem recebe. */
-  | { t: 'lobby'; slots: Slot[]; you: Team; mapId: string; mapSize: MapSize }
+  | { t: 'lobby'; slots: Slot[]; you: Team; mapId: string; mapSize: MapSize; full?: boolean }
   /** convidado → host: escolhe a própria facção e aliança */
   | { t: 'pick'; faction: Faction; alliance: number }
   /** host → cada convidado: inicia a partida (cada um recebe o seu `you`) */
-  | { t: 'start'; mid?: string; mapId: string; mapSize: MapSize; slots: Slot[]; you: Team; credits?: number; noSuper?: boolean; noFog?: boolean }
+  | { t: 'start'; mid?: string; mapId: string; mapSize: MapSize; slots: Slot[]; you: Team; credits?: number; noSuper?: boolean; noFog?: boolean; /** Edição Completa do anfitrião: vale para todos na sala */ full?: boolean }
   | { t: 'full' }
   | { t: 'cmd'; c: Cmd }
   | { t: 'snap'; s: Snapshot }

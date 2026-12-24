@@ -10,7 +10,7 @@ create table ffr.players (
   key_hash bytea not null unique,
   name text not null,
   name_key text not null unique,
-  faction text not null check (faction in ('solar', 'ferro', 'boreal', 'viboras')),
+  faction text not null check (faction in ('solar', 'ferro', 'boreal', 'viboras', 'uk', 'italia')),
   points int not null default 0,
   wins int not null default 0, losses int not null default 0,
   online_wins int not null default 0, online_losses int not null default 0,

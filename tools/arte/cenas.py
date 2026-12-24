@@ -7,7 +7,8 @@ SRC, A = sys.argv[1], sys.argv[2]
 P = [Image.open(f'{A}/fx/smoke_{n}.png').convert('RGBA').getchannel('A') for n in ('01', '02', '04', '07', '10')]
 # colunas de fumaça: (x, y da base, altura, largura inicial, força), em fração da imagem
 SMOKE = {'campanha': [(.40, .575, .52, .02, .62), (.63, .56, .30, .012, .4)], 'online': [(.10, .56, .4, .016, .5), (.86, .55, .5, .02, .5)], 'planicie': [(.34, .5, .3, .012, .4)], 'crateras': [(.3, .56, .45, .02, .55), (.52, .55, .28, .012, .4)],
-         'rio': [(.46, .47, .28, .012, .35)], 'dunas': [(.42, .56, .42, .016, .5)], 'canions': [(.38, .56, .5, .02, .6)], 'neve': [(.36, .56, .45, .018, .5)], 'outono': [(.4, .55, .42, .016, .45)], 'vilarejo': [(.44, .55, .48, .018, .6)]}
+         'rio': [(.46, .47, .28, .012, .35)], 'dunas': [(.42, .56, .42, .016, .5)], 'canions': [(.38, .56, .5, .02, .6)], 'neve': [(.36, .56, .45, .018, .5)], 'outono': [(.4, .55, .42, .016, .45)], 'vilarejo': [(.44, .55, .48, .018, .6)],
+         'costa': [(.52, .56, .42, .016, .45)], 'alpes': [(.4, .55, .36, .014, .4)], 'cidade': [(.3, .5, .5, .02, .6), (.62, .5, .36, .014, .45)]}
 for f in sorted(glob.glob(SRC + '/art_*.png')):
     n = os.path.basename(f)[4:-4]; rng = np.random.default_rng(len(n) * 7 + ord(n[0])); im = Image.open(f).convert('RGB'); W, H = im.size
     sky = np.asarray(im)[int(H * .3), int(W * .3)].astype(float); dark = tuple(int(v) for v in sky * .22 + np.array([20, 18, 16]))

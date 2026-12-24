@@ -15,20 +15,36 @@
 
 ![Frente de Ferro](store/graficos/banner-1024x500.png)
 
-**[Jogar agora no navegador](https://bbrunno18.github.io/frente-de-ferro/)**
+**[Site do jogo](https://bbrunno18.github.io/frente-de-ferro/)** · **[Jogar agora no navegador](https://bbrunno18.github.io/frente-de-ferro/jogar/)**
 
 ## O jogo
 
-Estratégia em tempo real ambientada em 1945, feita para o toque. Você ergue a base, toma poços de petróleo, treina tropas e destrói o inimigo em partidas de 10 a 20 minutos. É gratuito, sem anúncios e sem compras.
+Estratégia em tempo real ambientada em 1945, feita para o toque. Você ergue a base, toma poços de petróleo, treina tropas e destrói o inimigo em partidas de 10 a 20 minutos. É grátis e sem anúncios. A Edição Completa, vendida no site por Pix, abre mais dois exércitos, dez missões, três mapas, tropas e construções novas, salas online e partidas salvas.
 
-- **Quatro exércitos:** Estados Unidos, Alemanha, União Soviética e Japão, cada um com veículo exclusivo e tropas que falam a própria língua.
-- **20 missões** com tutorial e **escaramuça** em 8 mapas.
+| | Grátis | Completa |
+|---|:-:|:-:|
+| Exércitos | 4 | 6 |
+| Missões | 20 | 30 |
+| Mapas | 8 | 11 |
+| Tropas, veículos e aviões | 19 | 25 |
+| Construções e defesas | 17 | 21 |
+| Entrar na sala de um amigo | sim | sim |
+| Criar salas e salvar a partida | não | sim |
+
 - **Quatro níveis:** Soldado, Sargento, Capitão e General.
 - **Online** com até 4 jogadores, por convite.
 - **Perfil do jogador** e ranking (o ranking aparece quando há servidor configurado, veja abaixo).
 - **Teste do aparelho e da conexão** nas configurações.
 
 ![Batalha](store/graficos/tela-3-batalha.png)
+
+## Site e Edição Completa
+
+- `site/` é a página de apresentação e venda. Preço, chave Pix e contato ficam em `site/config.ts`.
+- `npm run build:site` monta tudo em `dist-site/`: o site na raiz e o jogo em `/jogar`. É isso que o GitHub Actions publica.
+- `src/premium/catalogo.ts` lista o que é pago, `src/campaign/premium.ts` traz as missões e `src/premium/License.ts` confere o código de ativação.
+- O código é assinado (ECDSA P-256) e conferido no aparelho, sem servidor. **A chave que assina não está aqui e não pode ser colocada neste repositório.**
+- Nos apps das lojas o jogo não mostra preço nem pagamento: só dá para ativar um código já comprado.
 
 ## Ranking
 
@@ -53,6 +69,8 @@ npm run open:android   # abre no Android Studio
 npm run open:ios       # abre no Xcode (precisa de macOS)
 npm run sim -- normal 12   # simula IA contra IA e mostra economia e exército
 npm run test:missions
+npx tsx tools/save-test.ts   # guarda e retoma partidas
+npm run build:site         # site + jogo em dist-site/
 npm run test:balance
 ```
 

@@ -2,6 +2,8 @@
 const URLS = import.meta.glob('../assets/menu/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export type SceneId = 'campanha' | 'online' | string; // ou o id do mapa
 export const sceneUrl = (id: SceneId) => URLS[`../assets/menu/${id}.webp`] ?? URLS['../assets/menu/campanha.webp'] ?? '';
+/** miniatura do mapa; se ainda não houver foto, usa a cena da campanha */
+export const THUMB = (id: string) => thumbUrl(id) || sceneUrl(id);
 export const thumbUrl = (id: string) => URLS[`../assets/menu/${id}-mini.webp`] ?? '';
 
 export class MenuScene {

@@ -13,5 +13,5 @@
     "isolatedModules": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/**/*.ts", "tools/**/*.ts", "capacitor.config.ts", "vite.config.ts"]
+  "include": ["src/**/*.ts", "tools/**/*.ts", "site/**/*.ts", "capacitor.config.ts", "vite.config.ts", "vite.site.config.ts"]
 }

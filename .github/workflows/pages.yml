@@ -1,9 +1,9 @@
-name: Jogo online (GitHub Pages)
+name: Site e jogo online (GitHub Pages)
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/**', 'public/**', 'index.html', 'vite.config.*', 'package.json', '.github/workflows/pages.yml']
+    paths: ['src/**', 'public/**', 'site/**', 'scripts/site.mjs', 'index.html', 'vite.*', 'package.json', '.github/workflows/pages.yml']
 permissions:
   contents: read
   pages: write
@@ -17,10 +17,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx vite build
-      - run: cp -r dist _site && ls -la _site
+      - run: npm run build:site # página do jogo na raiz, jogo em /jogar
+      - run: ls -la dist-site dist-site/jogar
       - uses: actions/upload-pages-artifact@v3
-        with: { path: _site }
+        with: { path: dist-site }
   deploy:
     needs: build
     runs-on: ubuntu-latest

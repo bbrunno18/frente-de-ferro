@@ -72,6 +72,15 @@ export interface Snapshot {
   s: TeamSound[];
 }
 
+/** Tudo o que é preciso para retomar uma partida solo (o terreno renasce da semente do mapa). */
+export interface EntState {
+  i: number; k: number; tm: Team; x: number; y: number; a: number; hp: number; te: number; ve: number; ki: number; tx: number; ty: number; cd?: number; cg?: number; hs?: Entity['hs']; ht?: number;
+  o?: { t: string; x?: number; y?: number; ox?: number; oy?: number; g?: number }; q?: Entity['queue']; p?: { x: number; y: number } | null; r?: Entity['riders']; w?: number; sp?: 1;
+}
+export interface WorldState {
+  time: number; teams: TeamState[]; kindTech: World['kindTech']; harvested: number[]; strikes: Strike[]; crystal: number[]; seen: string; ents: EntState[]; ais: Record<string, number>[]; noAI: boolean;
+}
+
 export interface WorldOpts {
   mapId: string;
   difficulty: Difficulty;
@@ -89,6 +98,8 @@ export interface WorldOpts {
   seed?: number;
   noSuper?: boolean;
   noFog?: boolean;
+  /** libera as tropas e construções da Edição Completa para todos os times */
+  full?: boolean;
 }
 
 const clampTile = (v: number, max: number) => Math.max(0, Math.min(max - 1, Math.floor(v)));
@@ -161,7 +172,7 @@ export class World {
     this.occ = new Uint8Array(this.N); this.vocc = new Uint8Array(this.N); this.bocc = new Uint8Array(this.N); this.explored = new Uint8Array(this.N); this.visible = new Uint8Array(this.N);
     const rocks = Math.round(map.rocks * (this.mapSize / 64) ** 2);
     const md: MapData = generateMap(opts.seed ?? map.seed, rocks, map.water ?? 0.4, this.mapSize, this.active);
-    this.customWin = !!opts.customWin; this.noFog = !!opts.noFog; this.noSuper = !!opts.noSuper;
+    this.full = !!opts.full; this.customWin = !!opts.customWin; this.noFog = !!opts.noFog; this.noSuper = !!opts.noSuper;
     this.terrain = md.terrain; this.crystal = md.crystal; this.crystalMax = md.crystalMax;
     const mk = (f: Faction, speedMul: number, incomeMul: number, cr: number): TeamState => ({
       faction: f, credits: cr, power: 0, usage: 0, low: false, speedMul, incomeMul,
@@ -340,6 +351,7 @@ export class World {
   canBuild(team: Team, kind: Kind): boolean {
     const d = DEFS[kind];
     if (d.cost <= 0) return false;
+    if (d.full && !this.full) return false;
     if (d.only && d.only !== this.teams[team].faction) return false;
     return d.req.every(r => this.hasBuilding(team, r));
   }
@@ -351,10 +363,13 @@ export class World {
     if (!this.canBuild(team, kind)) return 'Requisito não atendido';
     if (d.category === 'structure' && q.length > 0) return 'Já há uma construção em andamento';
     if (q.length >= 5) return 'Fila cheia';
+    if (d.max && this.countKind(team, kind) + q.filter(i => i.kind === kind).length >= d.max) return `Limite de ${d.max} por exército`;
     if (d.category === 'air') { const v = this.airSlots(team); if (v.used >= v.max) return `Aeródromo lotado (${v.used}/${v.max}) — evolua o Aeródromo para abrir mais vagas`; }
     if (t.credits < d.cost) return 'Créditos insuficientes';
     return undefined;
   }
+
+  countKind(team: Team, kind: Kind): number { let n = 0; for (const e of this.entities) if (e.alive && e.team === team && e.kind === kind) n++; return n; }
 
   /** Vagas de aeronave do time: aeronaves vivas + na fila de produção contra a capacidade somada dos Aeródromos. */
   airSlots(team: Team): { used: number; max: number } {
@@ -434,6 +449,42 @@ export class World {
       if (t.low && !this.lastLow[team]) { this.msg('⚠ Energia baixa! Construa ou evolua um Gerador.', team); this.sound('lowpower', team); }
       this.lastLow[team] = t.low;
     }
+  }
+
+  /** apoio da Edição Completa: médicos, hospital e oficina curam quem está perto; depósitos rendem créditos */
+  private supT = 0;
+  private support(dt: number) {
+    if ((this.supT += dt) < 0.5) return;
+    const step = this.supT; this.supT = 0;
+    for (const s of this.entities) {
+      if (!s.alive || s.wounded) continue;
+      const d = s.def, on = !s.building || !this.teams[s.team].low; // sem energia, a construção para
+      if (d.trickle && on) this.teams[s.team].credits += d.trickle * (1 + 0.25 * (s.tech - 1)) * step;
+      if (!d.aura || !on) continue;
+      const r = (d.aura.r + (s.building ? s.def.w / 2 : 0)) * TILE, heal = d.aura.hp * (1 + 0.25 * (s.tech - 1)) * step; let left = s.building ? 8 : 2;
+      for (const u of this.entities) {
+        if (!left || u === s || !u.alive || u.building || u.def.category !== d.aura.who || !this.isAlly(s.team, u.team)) continue;
+        if ((u.hp >= u.maxHp && !u.wounded) || Math.hypot(u.x - s.x, u.y - s.y) > r) continue;
+        left--;
+        if (u.wounded) { this.tactics.standUp(u); continue; }
+        u.hp = Math.min(u.maxHp, u.hp + heal);
+        if (Math.random() < 0.35) this.fx.push({ t: 'heal', x: u.x, y: u.y });
+      }
+    }
+  }
+  /** há tropa ou canhão inimigo a menos de `r` casas? */
+  private danger(team: Team, x: number, y: number, r: number) { return this.entities.some(o => o.alive && !o.wounded && o.def.damage > 0 && this.isEnemy(team, o.team) && Math.hypot(o.x - x, o.y - y) < r * TILE); }
+  /** médico parado procura sozinho o ferido mais próximo e vai até ele */
+  private medicThink(e: Entity) {
+    if (e.order.t !== 'idle' || e.scan > 0) return;
+    e.scan = 0.8;
+    let best: Entity | null = null, bd = 8 * TILE;
+    for (const u of this.entities) {
+      if (!u.alive || u === e || u.building || u.def.category !== 'infantry' || !this.isAlly(e.team, u.team) || (u.hp > u.maxHp * 0.85 && !u.wounded)) continue;
+      const d = Math.hypot(u.x - e.x, u.y - e.y) - (u.wounded ? 2 * TILE : 0);
+      if (d < bd && !this.danger(e.team, u.x, u.y, 6)) { bd = d; best = u; }
+    }
+    if (best && Math.hypot(best.x - e.x, best.y - e.y) > 1.2 * TILE) { e.path = this.pathTo(e, best.x, best.y, true) ?? []; e.order = { t: 'move', x: best.x, y: best.y }; }
   }
 
   private prodMul(team: Team, cat: Category): number {
@@ -831,7 +882,7 @@ export class World {
   nearestEnemy(e: Entity, maxDist: number): Entity | null {
     let best: Entity | null = null, bd = maxDist;
     const consider = (o: Entity) => {
-      if (!o.alive || o.wounded || o.def.walk || o.def.vblock || !this.isEnemy(e.team, o.team) || !this.canHit(e, o)) return;
+      if (!o.alive || o.wounded || o.spare || o.def.walk || o.def.vblock || !this.isEnemy(e.team, o.team) || !this.canHit(e, o)) return;
       const d = this.distTo(e, o);
       if (d < bd) { bd = d; best = o; }
     };
@@ -853,7 +904,7 @@ export class World {
       target: t, raw: d.damage * e.dmgMul, vs: d.vs, speed: PROJ_SPEED[d.projectile], kind: d.projectile,
       team: e.team, angle: a, owner: e, splash: d.splash,
     });
-    this.fx.push({ t: 'muzzle', x: e.x + Math.cos(a) * e.radius, y: e.y + Math.sin(a) * e.radius, a, k: e.kind === 'flamer' ? 'flame' : d.projectile, u: e.kind, f: e.faction });
+    this.fx.push({ t: 'muzzle', x: e.x + Math.cos(a) * e.radius, y: e.y + Math.sin(a) * e.radius, a, k: e.kind === 'flamer' || e.kind === 'croc' ? 'flame' : d.projectile, u: e.kind, f: e.faction });
     if (d.splash > 0 && (d.projectile === 'rocket' || d.projectile === 'shell')) this.tactics.incoming(e.team, t.x, t.y, d.splash);
   }
 
@@ -910,6 +961,7 @@ export class World {
     if (e.wounded) return;
     if (e.rescue) { this.tactics.rescueThink(e, dt); return; }
     if (e.order.t === 'capture' || e.order.t === 'board') { this.serviceOrder(e, dt); return; }
+    if (e.kind === 'medic') this.medicThink(e);
     if (e.def.damage <= 0) { const o0 = e.order; if (o0.t === 'move') { if (e.needPath) { e.needPath = false; const p = this.pathTo(e, o0.x, o0.y, true); if (!p) { e.order = { t: 'idle' }; return; } e.path = p; } this.follow(e, dt); if (e.path.length === 0) e.order = { t: 'idle' }; } return; }
     const range = e.range * TILE;
     let tgt: Entity | null = null;
@@ -1078,7 +1130,15 @@ export class World {
     }
   }
 
-  private separate() {
+  private jamT = 0;
+  private separate(dt: number) {
+    // quem tem caminho e não saiu do lugar em 1 s está engarrafado numa passagem estreita: por um instante atravessa os colegas
+    const look = (this.jamT += dt) >= 1; if (look) this.jamT = 0;
+    for (const u of this.entities) {
+      if (u.building) continue;
+      if (u.ghost > 0) u.ghost -= dt;
+      if (look) { if (u.path.length && Math.hypot(u.x - u.jamX, u.y - u.jamY) < 7) u.ghost = 1.4; u.jamX = u.x; u.jamY = u.y; }
+    }
     const us = this.entities.filter(u => !u.building && u.alive && u.def.armor !== 'air' && !u.wounded && !u.dragging);
     // grade de 64 px: só compara unidades da mesma célula e vizinhas (antes: todas contra todas, O(n²))
     const C = 64, gw = Math.ceil(WORLD_W / C) + 2, cells = new Map<number, number[]>();
@@ -1094,7 +1154,7 @@ export class World {
           if (j <= i) continue;
           const b = us[j];
           // Extratores do mesmo time atravessam uns aos outros: não engarrafam no campo nem na refinaria
-          if (a.kind === 'harvester' && b.kind === 'harvester' && a.team === b.team) continue;
+          if (a.team === b.team && (a.ghost > 0 || b.ghost > 0 || (a.kind === 'harvester' && b.kind === 'harvester'))) continue;
           const dx = b.x - a.x, dy = b.y - a.y;
           const min = (a.radius + b.radius) * 0.85;
           const d2 = dx * dx + dy * dy;
@@ -1139,6 +1199,8 @@ export class World {
     }
   }
 
+  /** Edição Completa ligada nesta partida */
+  full = false;
   noFog = false;
   noSuper = false;
   updateFog() {
@@ -1171,6 +1233,7 @@ export class World {
     this.time += dt;
     this.updatePower();
     this.production(dt);
+    this.support(dt);
     this.regenT += dt;
     if (this.regenT >= 0.5) {
       this.regenT = 0;
@@ -1191,7 +1254,7 @@ export class World {
       if (e.building) { if (e.def.damage > 0) this.turretThink(e, dt); }
       else this.unitThink(e, dt);
     }
-    this.separate();
+    this.separate(dt);
     this.updateProjectiles(dt);
     if (this.entities.some(e => !e.alive)) this.entities = this.entities.filter(e => e.alive);
     this.fogT += dt;
@@ -1226,6 +1289,55 @@ export class World {
     const left = this.alive();
     const alliances = new Set(left.map(t => this.allianceOf(t)));
     if (alliances.size <= 1) this.winner = left[0] ?? this.active[0];
+  }
+
+  // ---------- partida salva ----------
+  save(): WorldState {
+    const seen = new Uint8Array(Math.ceil(this.N / 8)); for (let i = 0; i < this.N; i++) if (this.explored[i]) seen[i >> 3] |= 1 << (i & 7);
+    let bin = ''; for (const b of seen) bin += String.fromCharCode(b);
+    const n = (v: number, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
+    return {
+      time: this.time, teams: JSON.parse(JSON.stringify(this.teams)), kindTech: JSON.parse(JSON.stringify(this.kindTech)), harvested: this.harvested.map(v => Math.round(v)),
+      strikes: this.strikes.map(s => ({ ...s })), crystal: this.crystalSnap(), seen: btoa(bin), noAI: !this.ais.length, ais: this.ais.map(a => a.save()),
+      ents: this.entities.filter(e => e.alive).map(e => {
+        const o = e.order, s: EntState = { i: e.id, k: KINDS.indexOf(e.kind), tm: e.team, x: n(e.x), y: n(e.y), a: n(e.angle, 2), hp: n(e.hp), te: e.tech, ve: e.vet, ki: e.kills, tx: e.tx, ty: e.ty };
+        if (e.cooldown > 0) s.cd = n(e.cooldown, 2);
+        if (e.cargo) s.cg = n(e.cargo);
+        if (e.kind === 'harvester') { s.hs = e.hs; s.ht = e.hTile; }
+        if (o.t !== 'idle') s.o = 'target' in o ? { t: o.t, g: o.target.id } : { ...o };
+        if (e.queue.length) s.q = e.queue.map(q => ({ ...q }));
+        if (e.post) s.p = { ...e.post };
+        if (e.riders.length) s.r = e.riders.map(r => ({ ...r }));
+        if (e.wounded) s.w = n(e.bleed);
+        if (e.spare) s.sp = 1;
+        return s;
+      }),
+    };
+  }
+  load(s: WorldState) {
+    this.entities = []; this.projectiles = []; this.fx = []; this.messages = []; this.sounds = [];
+    this.occ.fill(0); this.vocc.fill(0); this.bocc.fill(0); this.fieldAt.clear(); this.tactics.extra.clear();
+    this.time = s.time; this.teams = s.teams; this.kindTech = s.kindTech; this.harvested = [...s.harvested]; this.strikes = s.strikes; this.applyCrystal(s.crystal);
+    const bin = atob(s.seen); for (let i = 0; i < this.N; i++) this.explored[i] = (bin.charCodeAt(i >> 3) >> (i & 7)) & 1;
+    const by = new Map<number, Entity>(); let top = 0;
+    for (const r of s.ents) {
+      const e = new Entity(KINDS[r.k], r.tm, r.x, r.y, this.teams[r.tm].faction);
+      e.id = r.i; e.tx = r.tx; e.ty = r.ty; e.angle = r.a; e.tech = r.te; e.vet = r.ve; e.kills = r.ki; e.recalc(false); e.hp = Math.min(e.maxHp, r.hp);
+      e.cooldown = r.cd ?? 0; e.cargo = r.cg ?? 0; e.queue = r.q ?? []; e.post = r.p ?? null; e.riders = r.r ?? [];
+      if (r.hs) { e.hs = r.hs === 'toCrystal' ? 'seek' : r.hs === 'unload' ? 'toRef' : r.hs; e.hTile = r.ht ?? -1; } // o caminho é traçado de novo
+      e.spare = !!r.sp;
+      if (r.w) { e.wounded = true; e.posture = 2; e.bleed = r.w; }
+      if (e.building) this.stamp(e, true);
+      by.set(r.i, e); top = Math.max(top, r.i); this.entities.push(e);
+    }
+    Entity.next = top + 1;
+    for (const r of s.ents) {
+      if (!r.o) continue; const e = by.get(r.i)!;
+      if (r.o.g !== undefined) { const g = by.get(r.o.g); if (g) e.order = { t: r.o.t, target: g } as Entity['order']; }
+      else { e.order = { ...r.o } as Entity['order']; e.needPath = r.o.t !== 'hold'; }
+    }
+    if (s.noAI) this.ais = []; else this.ais.forEach((a, i) => { if (s.ais[i]) a.load(s.ais[i]); });
+    this.winner = null; this.updatePower(); this.updateFog();
   }
 
   // ---------- rede: snapshot (host) e espelho (guest) ----------

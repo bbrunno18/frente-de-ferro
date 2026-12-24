@@ -46,6 +46,8 @@ V = {
   'DE': dict(inf=[(DE,'',0,1,-1),(DE,'',0,1.02,1)], veh=[(DE,'',0,.95,-2)], air=[(DE,'',0,1,.5)]),
   'SU': dict(inf=[(RU,'',0,.95,-1),(RU,'',0,1,.8)], veh=[(RU,'',0,.92,-1.8)], air=[(RU,'',0,.95,.5)]),
   'JP': dict(inf=[('kokoro','ja','jm_kumo',1,-1),('kokoro','ja','jm_kumo',1.02,.8)], veh=[('kokoro','ja','jm_kumo',.95,-2)], air=[('kokoro','ja','jm_kumo',1,.3)]),
+  'UK': dict(inf=[('kokoro','en-gb','bm_george',1.12,-1),('kokoro','en-gb','bm_lewis',1.15,.5)], veh=[('kokoro','en-gb','bm_lewis',1.05,-1.5)], air=[('kokoro','en-gb','bm_daniel',1.12,0)]),
+  'IT': dict(inf=[('kokoro','it','im_nicola',1.12,-1),('kokoro','it','im_nicola',1.15,1)], veh=[('kokoro','it','im_nicola',1.05,-2.2)], air=[('kokoro','it','im_nicola',1.1,.4)]),
   'PT': dict(inf=[('kokoro','pt-br','pm_alex',1.12,-1),('kokoro','pt-br','pm_santa',1.18,1)], veh=[('kokoro','pt-br','pm_santa',1.08,-1)], air=[('kokoro','pt-br','pm_alex',1.12,0)]),
 }
 T = {
@@ -61,6 +63,12 @@ T = {
   'JP': dict(selInf=['はい、司令官！','いつでも行けます！','部隊、準備完了！','目標はどこですか？','ご命令を！'], selVeh=['戦車、配置完了。','エンジン始動。','砲弾、装填完了。','命令を待っています。'], selAir=['パイロット、準備よし。','離陸準備完了。','空は晴れています、司令官。'],
     moveInf=['前進！','了解しました！','移動します！','急げ！急げ！'], moveVeh=['戦車、前進！','了解、移動開始。'], moveAir=['針路変更。','了解、向かいます。'],
     atkInf=['撃ち方、始め！','敵、発見！','突撃！','攻撃開始！'], atkVeh=['目標確認！撃て！','徹甲弾、装填！'], atkAir=['攻撃に入ります！','目標を捉えた！']),
+  'UK': dict(selInf=['Yes, sir!','Section ready!','At your orders, sir.','Where do you want us?','Standing by, sir!'], selVeh=['Crew ready, sir.','Engine warm, gun loaded.','Awaiting your orders.','Armour in position.'], selAir=['Pilot ready, sir.','Ready to scramble!','Clear skies over the Channel.'],
+    moveInf=['Right away, sir!','On the double!','Follow me, lads!','Keep moving, keep moving!'], moveVeh=['Driver, advance!','Moving up.','Very good, sir.'], moveAir=['Changing heading.','Roger, on my way.'],
+    atkInf=['Open fire!','Enemy ahead!','Let them have it!','Charge!'], atkVeh=['Gunner, traverse left. Fire!','Load armour piercing!','Target in sight. Fire!'], atkAir=['Tally ho!','Diving in now!']),
+  'IT': dict(selInf=['Agli ordini, comandante!','Squadra pronta!','Signorsì!',"Qual è l'obiettivo?",'Ai suoi ordini!'], selVeh=['Carro in posizione.','Motore acceso.','Cannone carico.','Aspettiamo ordini.'], selAir=['Pilota pronto.','Pronto al decollo!','Cielo sereno, comandante.'],
+    moveInf=['Avanti!','Ci muoviamo!','Ricevuto!','Andiamo, andiamo!'], moveVeh=['Carri, avanti!','Autista, avanti tutta!','Ricevuto, comandante.'], moveAir=['Cambio rotta.','Ricevuto, arrivo.'],
+    atkInf=['Fuoco a volontà!','Nemico in vista!',"All'attacco!",'Avanti, bersaglieri!'], atkVeh=['Bersaglio agganciato! Fuoco!','Carica perforante!','Cannoniere, fuoco!'], atkAir=['Scendo in picchiata!','Bersaglio nel mirino!']),
   'PT': dict(selInf=['Às ordens!','Pronto, comandante!','Na escuta!','Pelotão em posição!','Qual é o alvo?'], selVeh=['Blindado em posição.','Motores ligados.','Aguardando ordens.','Canhão carregado.'], selAir=['Piloto na escuta.','Pronto para decolar.','Céu limpo, comandante.'],
     moveInf=['Em movimento!','A caminho!','Avançando!','Vamos, vamos, vamos!'], moveVeh=['Blindado avançando!','Motorista, em frente!','Entendido.'], moveAir=['Mudando de rota.','Entendido, a caminho.'],
     atkInf=['Fogo à vontade!','Inimigo à vista!','Atacar!','Acabem com eles!'], atkVeh=['Alvo na mira! Fogo!','Carregar munição perfurante!','Artilheiro, fogo!'], atkAir=['Iniciando mergulho!','Alvo na mira!']),
@@ -119,7 +127,7 @@ if WHAT in ('tudo', 'narrador'):
 import glob, re
 packs, idx = {}, {}
 for f in sorted(glob.glob(f'{OUT}/v_*.mp3')):
-    g = re.sub(r'\d+$', '', os.path.basename(f)[2:-4]); m = re.match(r'(sel|move|atk)(Inf|Veh|Air)(US|DE|SU|JP|PT)$', g)
+    g = re.sub(r'\d+$', '', os.path.basename(f)[2:-4]); m = re.match(r'(sel|move|atk)(Inf|Veh|Air)(US|DE|SU|JP|UK|IT|PT)$', g)
     packs.setdefault('tropas-' + m[3].lower() if m else 'locutor-en' if g.endswith('EN') else 'locutor-pt', {}).setdefault(g, []).append(f)
 for p, gs in packs.items():
     out = b''; idx[p] = {}

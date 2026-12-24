@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* convites e códigos antigos apontavam para esta página: seguem para o jogo sem perder nada */
+if (/[?&]sala=/.test(location.search) || /^#ativar=/.test(location.hash)) location.replace('./jogar/' + location.search + location.hash);
+</script>
+<title>Frente de Ferro: jogo de estratégia na Segunda Guerra, grátis no navegador</title>
+<meta name="description" content="Monte a base, segure o petróleo e comande tanques, aviões e soldados em 1945. Jogo de estratégia em tempo real, grátis, no celular e no computador.">
+<meta name="theme-color" content="#1a1d13">
+<link rel="canonical" href="https://bbrunno18.github.io/frente-de-ferro/">
+<meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:url" content="https://bbrunno18.github.io/frente-de-ferro/">
+<meta property="og:title" content="Frente de Ferro"><meta property="og:description" content="Estratégia em tempo real em 1945. Grátis no navegador, no celular e no computador.">
+<meta property="og:image" content="https://bbrunno18.github.io/frente-de-ferro/capa.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./icone.png" type="image/png"><link rel="apple-touch-icon" href="./icone.png">
+<link rel="preload" as="image" href="./img/hero.webp" media="(min-aspect-ratio: 1/1)"><link rel="preload" as="image" href="./img/hero-cel.webp" media="(max-aspect-ratio: 1/1)">
+<link rel="stylesheet" href="./site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Frente de Ferro","url":"https://bbrunno18.github.io/frente-de-ferro/","inLanguage":["pt-BR","en"],"genre":"Estratégia em tempo real","gamePlatform":"Navegador","image":"https://bbrunno18.github.io/frente-de-ferro/capa.jpg","offers":[{"@type":"Offer","name":"Jogo grátis","price":"0","priceCurrency":"BRL"},{"@type":"Offer","name":"Edição Completa","price":"9.90","priceCurrency":"BRL"}]}</script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+<header class="topo">
+  <a class="marca" href="#inicio" aria-label="Frente de Ferro, início">Frente de Ferro</a>
+  <nav aria-label="Seções"><a href="#exercitos">Exércitos</a><a href="#completa">Edição Completa</a><a href="#duvidas">Dúvidas</a></nav>
+  <a class="placa mini" href="./jogar/">Jogar grátis</a>
+</header>
+
+<main id="conteudo">
+<section class="hero" id="inicio">
+  <picture><source media="(max-aspect-ratio: 1/1)" srcset="./img/hero-cel.webp"><img src="./img/hero.webp" alt="Tanques e soldados avançam por uma cidade em ruínas ao pôr do sol" width="2560" height="1200" fetchpriority="high"></picture>
+  <h1><span>Frente de</span> <span>Ferro</span></h1>
+  <div class="ordem">
+    <p>1945. Monte a base, segure o petróleo e comande tanques, aviões e soldados até a última fortaleza.</p>
+    <div class="acoes"><a class="placa" href="./jogar/">Jogar grátis</a><a class="liga" href="#propaganda">Assistir ao trailer</a></div>
+    <small>No celular e no computador, direto no navegador. Sem cadastro.</small>
+  </div>
+</section>
+
+<section class="filme" id="propaganda" aria-label="Trailer">
+  <video id="trailer" controls playsinline preload="none" poster="./img/trailer.webp" width="1280" height="720"><source src="./trailer.mp4" type="video/mp4"></video>
+  <p>Todas as cenas foram gravadas dentro do próprio jogo.</p>
+</section>
+
+<section class="exercitos" id="exercitos">
+  <div class="ex-foto" aria-hidden="true"></div>
+  <div class="ex-texto">
+    <h2>Escolha o seu exército</h2>
+    <div class="ex-abas" role="tablist" aria-label="Exércitos"></div>
+    <div class="ex-ficha" role="tabpanel" id="ficha" aria-live="polite"></div>
+  </div>
+</section>
+
+<section class="guerra">
+  <h2>Uma guerra que pensa</h2>
+  <figure class="tela"><img src="./img/jogo-batalha.webp" alt="Batalha de tanques e infantaria em um campo de outono, com o mapa e a base na lateral" width="1600" height="900" loading="lazy"></figure>
+  <dl>
+    <div><dt>Petróleo é tudo</dt><dd>Seus caminhões-tanque abastecem a base. Perca os poços e a produção para.</dd></div>
+    <div><dt>Soldados que se protegem</dt><dd>Eles procuram abrigo, se jogam no chão quando vem bomba e arrastam o colega ferido para fora do fogo.</dd></div>
+    <div><dt>Tropas que marcham juntas</dt><dd>O grupo avança em formação, revida quando é atacado e volta ao posto.</dd></div>
+    <div><dt>Do Soldado ao General</dt><dd>Quatro níveis de dificuldade. No último, o inimigo ataca por vários lados.</dd></div>
+    <div><dt>Bombardeio e barragem</dt><dd>Chame a aviação ou a artilharia no ponto que você marcar no mapa.</dd></div>
+    <div><dt>Cada exército na sua língua</dt><dd>Tropas respondem em inglês, alemão, russo, japonês e italiano. Se preferir, em português.</dd></div>
+  </dl>
+  <div class="telas">
+    <figure><img src="./img/jogo-base.webp" alt="Base com quartel, refinaria, fábrica e radar" width="1600" height="900" loading="lazy"><figcaption>A base cresce a partir do Quartel-General.</figcaption></figure>
+    <figure><img src="./img/jogo-neve.webp" alt="Combate de blindados na neve" width="1600" height="900" loading="lazy"><figcaption>Na neve, o tanque aparece de longe.</figcaption></figure>
+  </div>
+</section>
+
+<section class="completa" id="completa">
+  <div class="co-abre">
+    <img src="./img/titan.webp" alt="Tanque superpesado alemão ao entardecer" width="1600" height="900" loading="lazy">
+    <div><h2>Edição Completa</h2>
+      <p>O jogo grátis continua inteiro. A Edição Completa abre outra metade da guerra: dois exércitos, dez missões, blindados e fortalezas que não existem na versão grátis.</p>
+      <p class="preco"><b data-preco>R$ 9,90</b> <span>uma vez só, no Pix</span></p>
+      <button class="placa" data-comprar>Comprar a Edição Completa</button></div>
+  </div>
+  <div class="co-fotos">
+    <figure class="g1"><img src="./img/jogo-cidade.webp" alt="Batalha entre prédios bombardeados" width="1600" height="900" loading="lazy"><figcaption><b>Cidade em Ruínas</b> Um dos três mapas novos, com a Costa da Normandia e o Passo dos Alpes.</figcaption></figure>
+    <figure class="g2"><img src="./img/forte.webp" alt="Fortaleza de concreto com dois canhões" width="1600" height="900" loading="lazy"><figcaption><b>Fortaleza Costeira</b> Dois canhões de 152 mm, os de maior alcance do jogo.</figcaption></figure>
+    <figure class="g3"><img src="./img/campo.webp" alt="Hospital de campanha e oficina de blindados" width="1600" height="900" loading="lazy"><figcaption><b>Hospital e Oficina</b> Curam soldados e consertam blindados enquanto a batalha segue.</figcaption></figure>
+    <figure class="g4"><img src="./img/jogo-alpes.webp" alt="Blindados italianos na neve dos Alpes" width="1600" height="900" loading="lazy"><figcaption><b>Passo dos Alpes</b> A campanha italiana inteira, do sul até o último inverno.</figcaption></figure>
+  </div>
+  <div class="tabela">
+    <table>
+      <caption>O que vem em cada versão</caption>
+      <thead><tr><td></td><th scope="col">Grátis</th><th scope="col">Completa</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Exércitos</th><td>4</td><td>6</td></tr>
+        <tr><th scope="row">Missões de campanha</th><td>20</td><td>30</td></tr>
+        <tr><th scope="row">Mapas</th><td>8</td><td>11</td></tr>
+        <tr><th scope="row">Tropas, veículos e aviões</th><td>19</td><td>25</td></tr>
+        <tr><th scope="row">Construções e defesas</th><td>17</td><td>21</td></tr>
+        <tr><th scope="row">Batalhas contra o computador</th><td>Sim</td><td>Sim</td></tr>
+        <tr><th scope="row">Entrar na sala de um amigo</th><td>Sim</td><td>Sim</td></tr>
+        <tr><th scope="row">Criar salas e convidar até 3 amigos</th><td class="nao">Não</td><td>Sim</td></tr>
+        <tr><th scope="row">Salvar a partida e continuar depois</th><td class="nao">Não</td><td>Sim</td></tr>
+      </tbody>
+      <tfoot><tr><td></td><td><a class="liga" href="./jogar/">Jogar grátis</a></td><td><button class="placa mini" data-comprar><span data-preco>R$ 9,90</span></button></td></tr></tfoot>
+    </table>
+    <ol class="passos">
+      <li><b>Pague com Pix</b> O site mostra o QR Code e o código para copiar.</li>
+      <li><b>Avise que pagou</b> Um toque manda o número do seu pedido.</li>
+      <li><b>Receba o seu link</b> Assim que o Pix for conferido, chega um link. Abra e o jogo completo é ativado na hora.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="duvidas" id="duvidas">
+  <h2>Dúvidas</h2>
+  <div>
+    <details><summary>Preciso instalar alguma coisa?</summary><p>Não. O jogo abre no navegador, no celular ou no computador. Se quiser, adicione à tela inicial e ele abre como um aplicativo.</p></details>
+    <details><summary>Roda no meu celular?</summary><p>Funciona melhor em aparelhos com 3 GB de memória ou mais, com o Chrome ou o Safari atualizados. Em aparelhos mais simples, o jogo começa sozinho no modo leve. Em Configurações há um teste do aparelho e da conexão.</p></details>
+    <details><summary>Quanto tempo leva para receber o código?</summary><p>Uma pessoa confere cada Pix, então não é automático. Costuma depender do horário: à noite pode ficar para o dia seguinte. O jogo grátis já funciona enquanto você espera.</p></details>
+    <details><summary>O código vale em mais de um aparelho?</summary><p>Sim. Guarde a mensagem: o mesmo código ativa o seu celular e o seu computador. Ele leva o seu nome e é só seu.</p></details>
+    <details><summary>Comprei e me arrependi. E agora?</summary><p>Você tem 7 dias para desistir da compra e receber o dinheiro de volta. Basta responder à mensagem do pedido ou escrever para <a data-email></a>.</p></details>
+    <details><summary>Meus amigos também precisam comprar?</summary><p>Não. Quem tem a Edição Completa cria a sala, e os amigos entram de graça pelo convite, com os exércitos e as tropas novas liberados naquela partida.</p></details>
+    <details><summary>É para qual idade?</summary><p>O jogo mostra combates da Segunda Guerra, com sangue. Recomendamos a partir de 16 anos. Não usamos símbolos nazistas.</p></details>
+  </div>
+</section>
+
+<section class="fim"><h2>A frente está esperando</h2><div class="acoes"><a class="placa" href="./jogar/">Jogar grátis</a><button class="liga" data-comprar>Comprar a Edição Completa</button></div></section>
+</main>
+
+<footer class="rodape">
+  <p><b>Frente de Ferro</b>, um jogo de <span data-vendedor></span>. Contato: <a data-email></a></p>
+  <p><a href="./privacidade.html">Política de privacidade</a> <a href="https://github.com/bbrunno18/frente-de-ferro" rel="noopener">Código no GitHub</a></p>
+</footer>
+
+<dialog id="compra" aria-labelledby="c-t"></dialog>
+<script type="module" src="./site.ts"></script>
+</body>
+</html>

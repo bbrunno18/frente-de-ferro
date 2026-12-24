@@ -13,4 +13,4 @@
 | Criptografado no envio? | Sim (HTTPS) |
 | Pode pedir exclusão? | Sim: Perfil, Editar, Excluir perfil, ou por e-mail |
 
-Anúncios: não. Compras no app: não. Revise este formulário antes de ligar anúncio, compra ou qualquer novo serviço.
+Anúncios: não. Compras no app: não (o app só ativa um código que a pessoa já tem; a venda é no site). Revise este formulário antes de ligar anúncio, compra ou qualquer novo serviço.
