@@ -1,7 +1,9 @@
 # Créditos das falas
 
-Falas em português do locutor e das tropas geradas com o [Piper TTS](https://github.com/rhasspy/piper) (licença MIT),
-voz **pt-br "edresson"**, treinada sobre o [TTS-Portuguese-Corpus](https://github.com/Edresson/TTS-Portuguese-Corpus)
-de Edresson Casanova — licença **CC BY 4.0** (uso comercial permitido com este crédito).
+Geradas por `tools/som/vozes.py` com vozes livres para uso comercial:
 
-Processamento próprio: voz rebaixada, equalizada e saturada (locutor) e filtro de rádio (tropas).
+- Locutor (português e inglês) e tropas em inglês, japonês e português: **Kokoro 82M**, licença Apache 2.0 (hexgrad/kokoro).
+- Tropas em alemão: voz Piper **thorsten**, CC0 (Thorsten Müller, Thorsten-Voice).
+- Tropas em russo: voz Piper **dmitri**, CC0 (Nabu Casa, voice-datasets).
+
+Processamento próprio: voz rebaixada e saturada (locutor), campo aberto (infantaria) e rádio (blindados e aviões).

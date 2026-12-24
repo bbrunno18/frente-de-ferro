@@ -53,6 +53,7 @@ class SfxEngine {
       this.ctx = new AC({ latencyHint: 'interactive' });
       this.setup(this.ctx); this.apply();
       const m = this.pending; this.pending = {}; void this.loadFiles(m);
+      for (const p of this.packs.splice(0)) void this.loadPack(...p);
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
   }
@@ -103,6 +104,16 @@ class SfxEngine {
       const bs = (await Promise.all(map[k].map(u => this.decode(u, isLoop(k))))).filter((b): b is AudioBuffer => !!b);
       if (!bs.length) return;
       this.bufs[k] = bs; if (isLoop(k)) this.startLoop(k, bs[0]);
+    }));
+  }
+  private packs: [string, Record<string, number[][]>, string][] = [];
+  /** pacote: várias gravações coladas num arquivo só; `idx` diz onde começa cada uma e o tamanho dela */
+  async loadPack(url: string, idx: Record<string, number[][]>, prefix = '') {
+    const c = this.ctx, raw = this.fetchRaw(url); if (!c) { this.packs.push([url, idx, prefix]); return; }
+    const ab = await raw; if (!ab) return; this.raw.delete(url);
+    await Promise.all(Object.entries(idx).map(async ([k, parts]) => {
+      const bs = (await Promise.all(parts.map(([at, n]) => c.decodeAudioData(ab.slice(at, at + n)).catch(() => null)))).filter((b): b is AudioBuffer => !!b);
+      if (bs.length) this.bufs[prefix + k] = bs;
     }));
   }
   private startLoop(k: Loop, b: AudioBuffer) {

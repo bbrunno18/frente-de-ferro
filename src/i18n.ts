@@ -1,3 +1,4 @@
+import { plain } from './ui/glyphs';
 /**
  * Tradução PT → EN em tempo de execução. O código-fonte permanece em português (idioma-base);
  * quando o idioma é inglês, todo texto que aparece na tela (nós de texto e atributos title) passa
@@ -55,7 +56,7 @@ const D: Record<string, string> = {
   '✖ Desmarcar': '✖ Deselect', 'Clique direito para mover ou atacar · clique esquerdo no chão desmarca': 'Right-click to move or attack · left-click on the ground deselects', '🧩 Modelos detalhados (teste)': '🧩 Detailed models (test)', 'Regras da partida': 'Match rules', 'Créditos iniciais': 'Starting credits', 'Superpoderes': 'Superpowers', 'Ligados': 'On', 'Desligados': 'Off', 'Névoa de guerra': 'Fog of war', 'Ligada': 'On', 'Mapa revelado': 'Revealed map', 'Lenta': 'Slow', 'Rápida': 'Fast',
   '⚙ Opções': '⚙ Options', 'Opções': 'Options', '◀ Voltar': '◀ Back', 'Superpoderes desligados nesta partida': 'Superpowers are off in this match',
   '🏅 Conquistas': '🏅 Achievements', 'Conquistas': 'Achievements', 'Recordes de vitória': 'Victory records', 'Vença escaramuças para registrar seus melhores tempos.': 'Win skirmishes to record your best times.',
-  'Primeira Vitória': 'First Victory', 'Vença uma escaramuça.': 'Win a skirmish.', 'Sem Piedade': 'No Mercy', 'Vença uma escaramuça no Difícil.': 'Win a skirmish on Hard.', 'Mercenário': 'Mercenary', 'Vença com os 4 exércitos.': 'Win with all 4 armies.',
+  'Primeira Vitória': 'First Victory', 'Vença uma escaramuça.': 'Win a skirmish.', 'Sem Piedade': 'No Mercy', 'Mercenário': 'Mercenary', 'Vença com os 4 exércitos.': 'Win with all 4 armies.',
   'Blitzkrieg': 'Blitzkrieg', 'Vença uma escaramuça em menos de 8 minutos.': 'Win a skirmish in under 8 minutes.', 'Sol Nascente': 'Rising Sun', 'Conclua a campanha da Vanguarda Solar.': 'Finish the Solar Vanguard campaign.',
   'Punho de Ferro': 'Iron Fist', 'Conclua a campanha do Sindicato Ferro.': 'Finish the Iron Syndicate campaign.', 'Inverno Chegou': 'Winter Has Come', 'Conclua a campanha da Guarda Boreal.': 'Finish the Boreal Guard campaign.',
   'Veneno': 'Venom', 'Conclua a campanha do Cartel Víbora.': 'Finish the Viper Cartel campaign.', 'Perfeccionista': 'Perfectionist', 'Ganhe 3 estrelas em 10 missões.': 'Earn 3 stars in 10 missions.',
@@ -70,15 +71,15 @@ const D: Record<string, string> = {
   '🔊 Configurações de Áudio': '🔊 Audio & Settings', 'Vitórias:': 'Wins:', '· Derrotas:': '· Losses:',
   'Áudio': 'Audio & Settings', 'Volume': 'Volume', 'Música': 'Music', 'Gráficos': 'Graphics', 'Idioma': 'Language',
   'Automático': 'Automatic', 'Baixo (economiza bateria)': 'Low (saves battery)', 'Médio': 'Medium', 'Alto (bloom e sombras)': 'High (bloom & shadows)',
-  'Edição Completa': 'Full Edition', 'Compra única · sem anúncios · sem assinatura': 'One-time purchase · no ads · no subscription',
-  'Agora não': 'Not now', 'Restaurar compra': 'Restore purchase', 'Processando…': 'Processing…',
+ 
+ 
   'Modo de teste: nenhuma cobrança real.': 'Test mode: no real charge.', '✔ Edição Completa desbloqueada!': '✔ Full Edition unlocked!',
   '🔥 Todos os próximos capítulos e missões, sem pagar de novo': '🔥 All future chapters and missions, no extra payment',
   '⭐ Recompensas de 3 estrelas em todas as fases': '⭐ 3-star rewards on every mission',
   '📱 Vale no seu aparelho; restaure em outro com 1 toque': '📱 Works on your device; restore on another with 1 tap',
-  'Nenhuma compra encontrada nesta conta.': 'No purchase found on this account.',
+ 
   'Compra indisponível nesta versão. Atualize o aplicativo.': 'Purchase unavailable in this version. Please update the app.',
-  'A compra não foi concluída.': 'The purchase was not completed.', 'Não foi possível restaurar agora.': 'Could not restore right now.',
+ 
   'DUPLA ELIMINAÇÃO': 'DOUBLE KILL', 'TRIPLA ELIMINAÇÃO!': 'TRIPLE KILL!', 'QUÁDRUPLA ELIMINAÇÃO!': 'QUAD KILL!',
   'SEQUÊNCIA IMPARÁVEL!': 'UNSTOPPABLE!', 'MASSACRE!': 'MASSACRE!', 'LENDÁRIO!': 'LEGENDARY!',
   'ESTRUTURA INIMIGA DESTRUÍDA': 'ENEMY STRUCTURE DESTROYED', '⚠ BASE SOB ATAQUE!': '⚠ BASE UNDER ATTACK!',
@@ -344,6 +345,93 @@ const D: Record<string, string> = {
   'Vermelho': 'Red',
   'Verde': 'Green',
   'Roxo': 'Purple',
+  // perfil, ranking, níveis e teste do aparelho
+  'Ranking': 'Leaderboard',
+  'Criar perfil': 'Create profile',
+  'Editar perfil': 'Edit profile',
+  'Editar': 'Edit',
+  'Ver ranking': 'View leaderboard',
+  'Meu perfil': 'My profile',
+  'Nome': 'Name',
+  'Emblema': 'Emblem',
+  'Salvar': 'Save',
+  'Salvando…': 'Saving…',
+  'Excluir perfil': 'Delete profile',
+  'Excluir perfil?': 'Delete profile?',
+  'Manter perfil': 'Keep profile',
+  'Seu nome aparece no ranking e para os amigos nas partidas online.': 'Your name appears on the leaderboard and to friends in online matches.',
+  'Seu nome aparece para os amigos nas partidas online.': 'Your name appears to friends in online matches.',
+  'Seu nome, seus pontos e suas partidas saem do ranking para sempre. O progresso da campanha continua neste aparelho.': 'Your name, points and matches leave the leaderboard forever. Campaign progress stays on this device.',
+  'Use de 3 a 16 letras ou números.': 'Use 3 to 16 letters or numbers.',
+  'Esse nome não é permitido. Escolha outro.': 'That name is not allowed. Choose another.',
+  'Esse nome já tem dono. Escolha outro.': 'That name is taken. Choose another.',
+  'Muita gente se cadastrando agora. Tente daqui a pouco.': 'Too many sign-ups right now. Try again shortly.',
+  'Sem conexão com o ranking. Tente de novo.': 'No connection to the leaderboard. Try again.',
+  'Sem conexão com o ranking.': 'No connection to the leaderboard.',
+  'Tentar de novo': 'Try again',
+  'Esta semana': 'This week',
+  'Geral': 'All time',
+  'Ninguém pontuou esta semana ainda. Vença uma escaramuça e fique em primeiro.': 'Nobody has scored this week yet. Win a skirmish and take first place.',
+  'O ranking ainda está vazio. Vença uma escaramuça e fique em primeiro.': 'The leaderboard is still empty. Win a skirmish and take first place.',
+  'Voltar ao ranking': 'Back to leaderboard',
+  'Denunciar nome ofensivo': 'Report offensive name',
+  'Denúncia enviada. Obrigado.': 'Report sent. Thank you.',
+  'Vitórias online': 'Online wins',
+  'Missões': 'Missions',
+  'Tempo de jogo': 'Play time',
+  'Recruta': 'Recruit',
+  'Cabo': 'Corporal',
+  'Subtenente': 'Warrant Officer',
+  'Tenente': 'Lieutenant',
+  'Major': 'Major',
+  'Coronel': 'Colonel',
+  'Marechal': 'Marshal',
+  'Soldado': 'Private',
+  'Sargento': 'Sergeant',
+  'Capitão': 'Captain',
+  'General': 'General',
+  'Morte': 'Death',
+  'Vença uma escaramuça no nível Capitão ou General.': 'Win a skirmish on Captain or General.',
+  'Testar aparelho e conexão': 'Test device and connection',
+  'Testar minha conexão': 'Test my connection',
+  'Teste do aparelho e da conexão': 'Device and connection test',
+  'Aparelho': 'Device',
+  'Conexão': 'Connection',
+  'Testando…': 'Testing…',
+  'Testar de novo': 'Test again',
+  'Bom': 'Good',
+  'Atenção': 'Caution',
+  'Problema': 'Problem',
+  'Gráficos 3D': '3D graphics',
+  'Memória': 'Memory',
+  'Processador': 'Processor',
+  'Internet': 'Internet',
+  'Salas online': 'Online rooms',
+  'Conexão entre jogadores': 'Player-to-player connection',
+  'Este aparelho ou navegador não abre gráficos 3D (WebGL 2). O jogo não vai funcionar aqui.': 'This device or browser cannot open 3D graphics (WebGL 2). The game will not work here.',
+  'A placa de vídeo está desligada neste navegador. Ative a aceleração de hardware nas configurações dele.': 'The graphics card is off in this browser. Turn on hardware acceleration in its settings.',
+  'Abaixo do mínimo: o jogo abre, mas vai travar em batalhas grandes.': 'Below minimum: the game opens but will stutter in big battles.',
+  'Atende o mínimo. Jogue com gráficos no Baixo.': 'Meets the minimum. Play with Low graphics.',
+  'Bom para jogar com gráficos no Médio.': 'Good for Medium graphics.',
+  'Ótimo: aguenta gráficos no Alto.': 'Great: handles High graphics.',
+  'Suficiente para todos os mapas.': 'Enough for every map.',
+  'No limite. Evite o mapa Enorme e feche outros aplicativos.': 'Borderline. Avoid the Huge map and close other apps.',
+  'Abaixo do mínimo de 2 GB.': 'Below the 2 GB minimum.',
+  'Suficiente para partidas com 4 exércitos.': 'Enough for 4-army matches.',
+  'Prefira partidas de 1 contra 1.': 'Prefer 1 vs 1 matches.',
+  'Você está sem internet. Campanha e escaramuça funcionam mesmo assim.': 'You are offline. Campaign and skirmish still work.',
+  'O servidor de salas não respondeu. Confira a internet e tente de novo.': 'The room server did not respond. Check your internet and try again.',
+  'Responde, mas devagar. A partida pode demorar a abrir.': 'Responds, but slowly. Matches may take a while to open.',
+  'Servidor de salas respondendo.': 'Room server responding.',
+  'Sua rede aceita ligação direta com amigos.': 'Your network allows a direct link with friends.',
+  'Sua rede é restrita. Se a sala não conectar, troque entre Wi-Fi e dados móveis.': 'Your network is restricted. If the room does not connect, switch between Wi-Fi and mobile data.',
+  'Sua rede bloqueia a ligação direta. Tente outra rede para jogar online.': 'Your network blocks direct links. Try another network to play online.',
+  'O servidor do ranking não respondeu.': 'The leaderboard server did not respond.',
+  'Servidor do ranking respondendo.': 'Leaderboard server responding.',
+  'Usar gráficos no Baixo': 'Use Low graphics',
+  'Usar gráficos no Médio': 'Use Medium graphics',
+  'Usar gráficos no Alto': 'Use High graphics',
+  'Menu principal': 'Main menu', 'de vida': 'health', 'Nível 3 exige Centro de Pesquisa': 'Level 3 needs a Research Center', 'Falta energia': 'Low power', 'Radar sem energia': 'Radar has no power', 'por trecho': 'per section', 'trechos': 'sections', 'Tropas falam': 'Troops speak', 'A língua do exército': 'The army’s language', 'Português': 'English', 'Construir': 'Build', 'Cancelar': 'Cancel', 'Bombardeio': 'Air strike', 'Barragem': 'Barrage', 'Locutor e vozes': 'Announcer and voices',
 };
 
 /** Regras para textos dinâmicos. */
@@ -500,6 +588,9 @@ Object.assign(D, {
   'Contato inimigo!': 'Enemy contact!',
 });
 const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^([\d.,]+)º lugar$/, m => `#${m[1]}`], [/^([\d.,]+) pontos$/, m => `${m[1]} points`], [/^\+(\d+) pontos no ranking$/, m => `+${m[1]} leaderboard points`],
+  [/^Faltam ([\d.,]+) pontos para (.+)$/, m => `${m[1]} points to ${tr(m[2])}`], [/^(\d+) V, (\d+) D$/, m => `${m[1]} W, ${m[2]} L`], [/^nível (.+)$/, m => `${tr(m[1])} level`],
+  [/^Nível (.+): o inimigo ataca quando reunir tropas\. Fique atento!$/, m => `${tr(m[1])} level: the enemy attacks once it gathers troops. Stay alert!`],
   [/^: missões (\d+) a (\d+) com batalhas maiores$/, m => `: missions ${m[1]} to ${m[2]} with bigger battles`],
   [/^(\d+) vitórias?$/, m => `${m[1]} win${+m[1] > 1 ? 's' : ''}`],
   [/^(1 contra 1|(\d) jogadores), ([\d.]+) créditos$/, m => `${m[2] ? `${m[2]} players` : '1 vs 1'}, ${m[3].replace('.', ',')} credits`],
@@ -539,8 +630,8 @@ const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Vendido: \+(\d+) créditos$/, m => `Sold: +${m[1]} credits`],
   [/^(.+): nível máximo$/, m => `${tr(m[1])}: max level`],
   [/^(.+) pronto — toque no mapa para posicionar$/, m => `${tr(m[1])} ready — tap the map to place it`],
-  [/^⬆ Evoluir (★?\d+) · (◆\d+)$/, m => `⬆ Upgrade ${m[1]} · ${m[2]}`],
-  [/^⬆ Evoluir ★(\d+) · (◆\d+)$/, m => `⬆ Upgrade ★${m[1]} · ${m[2]}`],
+  [/^Evoluir para nível (\d+) por (\d+)$/, m => `Upgrade to level ${m[1]} for ${m[2]}`], [/^Evoluir (\d+) tipos? por (\d+)$/, m => `Upgrade ${m[1]} ${m[1] === '1' ? 'type' : 'types'} for ${m[2]}`],
+  [/^(\d+) abates$/, m => `${m[1]} kills`], [/^(\d+) unidades$/, m => `${m[1]} units`], [/^🏅 Conquista: (.+)$/, m => `Achievement: ${tr(m[1])}`],
   [/^Nível máximo$/, () => 'Max level'],
   [/^(\d+(?:\.\d+)?) tiles$/, m => `${m[1]} tiles`],
   [/^(.+) \(área\)$/, m => `${m[1]} (area)`],
@@ -563,6 +654,7 @@ const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
 ];
 
 let lang: Lang = 'pt';
+for (const [k, v] of Object.entries(D)) { const a = plain(k); if (a !== k && !(a in D)) D[a] = plain(v); }
 const cache = new Map<string, string>();
 
 export function tr(s: string): string {
@@ -586,6 +678,7 @@ export function tr(s: string): string {
 }
 
 function walk(n: Node) {
+  if ((n.nodeType === Node.ELEMENT_NODE ? (n as Element) : n.parentElement)?.closest('[translate="no"]')) return; // nomes de jogadores
   if (n.nodeType === Node.TEXT_NODE) {
     const v = n.nodeValue ?? '';
     if (v.trim()) { const t = tr(v); if (t !== v) n.nodeValue = t; }

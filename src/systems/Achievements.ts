@@ -10,7 +10,7 @@ import type { Faction } from '../config';
 export interface AchDef { id: string; name: string; desc: string; goal?: number; stat?: string }
 export const ACH: AchDef[] = [
   { id: 'first_win', name: 'Primeira Vitória', desc: 'Vença uma escaramuça.' },
-  { id: 'hard_win', name: 'Sem Piedade', desc: 'Vença uma escaramuça no Difícil.' },
+  { id: 'hard_win', name: 'Sem Piedade', desc: 'Vença uma escaramuça no nível Capitão ou General.' },
   { id: 'all_factions', name: 'Mercenário', desc: 'Vença com os 4 exércitos.', goal: 4, stat: 'facwins' },
   { id: 'blitz', name: 'Blitzkrieg', desc: 'Vença uma escaramuça em menos de 8 minutos.' },
   { id: 'camp_solar', name: 'Libertação', desc: 'Conclua a campanha dos Estados Unidos.' },
@@ -47,7 +47,7 @@ export const Achievements = {
     if (this.stat('kills') >= 250) this.unlock('kills');
     if (!win) return;
     this.unlock('first_win');
-    if (diff === 'hard') this.unlock('hard_win');
+    if (diff === 'hard' || diff === 'death') this.unlock('hard_win');
     if (secs < 480) this.unlock('blitz');
     const s = Storage.data; s.stats ??= {};
     if (!s.stats['fw_' + faction]) { s.stats['fw_' + faction] = 1; this.add('facwins'); }

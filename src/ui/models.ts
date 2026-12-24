@@ -331,6 +331,12 @@ const CAMO: Record<Faction, { base: string; a: string; b: string; gear: string; 
 const BODY: Record<Faction, string> = { solar: CAMO.solar.base, ferro: CAMO.ferro.base, boreal: CAMO.boreal.base, viboras: CAMO.viboras.base };
 function body(f: Faction, k = 0.1): string { return '#' + new THREE.Color(BODY[f]).lerp(new THREE.Color(mil(FACTIONS[f].main, 0.45)), k).getHexString(); }
 const shade = (h: string, k: number) => '#' + new THREE.Color(h).multiplyScalar(k).getHexString();
+/** vidro das janelas: de dia reflete o céu e quase não brilha; ao entardecer acende */
+const LIT = new THREE.MeshStandardMaterial();
+export function setLampLight(on: boolean) {
+  LIT.color.set(on ? '#d9c48a' : '#5f6a68'); LIT.emissive.set(on ? '#c99a45' : '#1c2422'); LIT.emissiveIntensity = on ? 0.95 : 0.25; LIT.metalness = on ? 0 : 0.5; LIT.roughness = on ? 0.4 : 0.22;
+}
+setLampLight(false);
 function palette(f: Faction) {
   const P = FACTIONS[f], C = CAMO[f];
   return {
@@ -343,15 +349,18 @@ function palette(f: Faction) {
     steelD: mat(PBR.darkSteel.color, { metal: PBR.darkSteel.metal, rough: PBR.darkSteel.rough }), // esteiras, canos, estrutura interna
     black: mat('#17191b', { metal: 0.45, rough: 0.75 }),
     concrete: mat('#7a7a72', { metal: 0.05, rough: 0.95 }),
-    sand: mat('#857456', { metal: 0, rough: 1 }),
+    sand: mat('#6d5f45', { metal: 0, rough: 1 }),
     hazard: mat('#9c8636', { metal: 0.25, rough: 0.75 }),
-    lit: mat('#d9c48a', { metal: 0, rough: 0.4, emissive: '#c99a45', ei: 0.75 }), // janelas com luz de lampião
+    lit: LIT, // janelas: vidro escuro de dia, lampião aceso ao entardecer
+    slab: mat('#3d3a30', { metal: 0, rough: 1 }), // piso de concreto sujo de terra
+    rust: mat('#7d5a43', { metal: 0.3, rough: 0.85, pat: 'zinco' }), // chapa enferrujada
     lamp: mat('#e8dcb4', { metal: 0.2, rough: 0.25, emissive: '#d9b46a', ei: 0.5 }), // faróis de blecaute (pouca luz) // faróis e visores acesos (pegam o bloom)
     red: mat('#b8392c', { metal: 0, rough: 0.5, emissive: '#5a120a', ei: 0.5 }),
     glass: mat('#3c4a50', { metal: 0.85, rough: 0.12, emissive: '#0c1a1f', ei: 0.2, opacity: 0.9 }),
     crystal: mat('#16130f', { metal: 0.3, rough: 0.12 }), // petróleo cru
     skin: mat('#a88a6c', { metal: 0, rough: 0.85 }),
     // materiais de época: madeira, tijolo, zinco corrugado, lona, latão e tambores de combustível
+    frame: mat('#a39a82', { metal: 0, rough: 0.9 }), // caixilho pintado
     wood: mat('#5b4631', { metal: 0, rough: 0.92 }),
     brick: mat('#8a4d38', { metal: 0, rough: 0.95, pat: 'tijolo' }),
     plank: mat('#6e573e', { metal: 0, rough: 0.92, pat: 'tabua' }), // parede de tábua (só prédio: o padrão é preso ao mundo)
@@ -373,10 +382,13 @@ function palette(f: Faction) {
 }
 
 /** janelas iluminadas em fileira: face +Z/-Z (axis 'z') ou +X/-X (axis 'x') */
+/** janelas com moldura de madeira e travessa */
 function windows(g: THREE.Group, c: ReturnType<typeof palette>, n: number, span: number, y: number, face: number, axis: 'x' | 'z', w = 4.5, h = 3.6) {
   for (let i = 0; i < n; i++) {
     const p = n === 1 ? 0 : -span / 2 + (span * i) / (n - 1);
-    g.add(axis === 'z' ? box(w, h, 0.8, c.lit, p, y, face) : box(0.8, h, w, c.lit, face, y, p));
+    const o = Math.sign(face) * 0.25;
+    if (axis === 'z') g.add(box(w + 1.2, h + 1.2, 0.8, c.frame, p, y - 0.6, face - o), box(w, h, 0.8, c.lit, p, y, face), box(0.5, h, 0.9, c.frame, p, y, face + o * 0.4), box(w + 2, 0.7, 1.8, c.frame, p, y - 1, face));
+    else g.add(box(0.8, h + 1.2, w + 1.2, c.frame, face - o, y - 0.6, p), box(0.8, h, w, c.lit, face, y, p), box(0.9, h, 0.5, c.frame, face + o * 0.4, y, p), box(1.8, 0.7, w + 2, c.frame, face, y - 1, p));
   }
 }
 
@@ -474,7 +486,7 @@ function buildStructure(kind: Kind, f: Faction): THREE.Group {
     head.add(bar); g.add(head); g.userData.head = head; g.userData.barrel = bar; return g;
   }
   // base de concreto, sacos de areia nos cantos da frente, poste de luz e antena de rádio
-  g.add(box(W - 2, 3, D - 2, c.concrete, 0, 0, 0), box(W - 4, 0.6, 2, c.dark, 0, 3, D / 2 - 3));
+  g.add(box(W - 2, 3, D - 2, c.slab, 0, 0, 0), box(W - 4, 0.6, 2, c.dark, 0, 3, D / 2 - 3));
   for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) for (let l = 0; l < 2; l++) g.add(sph(2.5, c.sand, sx * (W / 2 - 3 - i * 4.6) + (l ? sx * 2.3 : 0), 1.6 + l * 2.6, D / 2 + 3, 1.25, 0.6, 1));
   g.add(cyl(0.6, 0.8, 20, c.wood, -W / 2 + 3, 0, -D / 2 + 3, 6), box(1.6, 0.6, 3.4, c.steelD, -W / 2 + 3, 20, -D / 2 + 3), sph(0.9, c.lit, -W / 2 + 3, 19.8, -D / 2 + 4.4));
   g.add(cyl(0.25, 0.3, 26, c.black, W / 2 - 4, 3, -D / 2 + 4, 4));
@@ -485,7 +497,16 @@ function buildStructure(kind: Kind, f: Faction): THREE.Group {
     fl.position.set(x + 7, 3 + hgt - 5, z); g.add(fl);
   };
   /** telhado de duas águas de zinco corrugado */
-  const roof = (w: number, h: number, d0: number, x: number, y: number, z: number, m = c.zinc) => g.add(prism(w, h, d0, m, x, y, z));
+  const roof = (w: number, h: number, d0: number, x: number, y: number, z: number, m = c.zinc) => {
+    g.add(prism(w, h, d0, m, x, y, z), box(w + 0.6, 1, 2.6, c.tin, x, y + h * 7 / 6 - 0.7, z)); // cumeeira
+    // chapas remendadas e respiros: cada prédio com os seus, sempre no mesmo lugar
+    const tilt = Math.atan2(h, d0 / 2), n = Math.max(2, Math.round(w / 26));
+    for (let i = 0; i < n; i++) {
+      const s = i % 2 ? 1 : -1, k = 0.35 + 0.3 * ((i * 7 + d.w * 3) % 5) / 5, sheet = box(9 + (i * 5) % 7, 0.5, d0 * 0.2, (i + d.h) % 3 ? c.rust : c.tin);
+      sheet.rotation.x = s * tilt; sheet.position.set(x - w / 2 + (i + 0.6) * (w / n) - 3, y + h * (7 / 6 - k) + 0.1, z + s * k * d0 / 2); g.add(sheet);
+    }
+    g.add(cyl(1.3, 1.3, 5, c.steelD, x + w * 0.31, y + h * 0.55, z + d0 * 0.16, 8), cyl(2.1, 1.5, 1.2, c.dark, x + w * 0.31, y + h * 0.55 + 5, z + d0 * 0.16, 8));
+  };
   switch (kind) {
     case 'conyard': {
       // Quartel-General: casarão de tijolo de dois andares, telhado de zinco, varanda, bandeira, rádio e caminhão
@@ -1006,8 +1027,8 @@ export function modelIcon(kind: Kind, f: Faction, w: number, h: number, opts: { 
       iconR = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
       iconR.outputColorSpace = THREE.SRGBColorSpace; iconR.toneMapping = THREE.ACESFilmicToneMapping; iconR.toneMappingExposure = 1.05;
       iconScene = new THREE.Scene();
-      iconScene.add(new THREE.HemisphereLight(0xcfe6ff, 0x2a3320, 1.1));
-      const dl = new THREE.DirectionalLight(0xfff0d8, 2.6); dl.position.set(-60, 120, 80); iconScene.add(dl);
+      iconScene.add(new THREE.HemisphereLight(0xe8ecdf, 0x6a6650, 2.1));
+      const dl = new THREE.DirectionalLight(0xfff0d8, 4.2); dl.position.set(-50, 110, 120); iconScene.add(dl);
       iconCam = new THREE.PerspectiveCamera(30, 1, 1, 2000);
     }
     iconR.setSize(w * R, h * R, false);
@@ -1016,7 +1037,7 @@ export function modelIcon(kind: Kind, f: Faction, w: number, h: number, opts: { 
     m.rotation.y = opts.rot ?? (DEFS[kind].building ? 0 : 0.4); m.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(m), size = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
     const rad = Math.max(size.x, size.z * 1.1, size.y * 1.4);
-    const dist = rad * 2.6;
+    const dist = rad * (DEFS[kind].building ? 2.25 : 2.05);
     iconCam!.position.set(ctr.x - dist * 0.55, ctr.y + dist * 0.62, ctr.z + dist * 0.75);
     iconCam!.lookAt(ctr.x, ctr.y - size.y * 0.1, ctr.z);
     iconScene!.add(m);
@@ -1026,7 +1047,7 @@ export function modelIcon(kind: Kind, f: Faction, w: number, h: number, opts: { 
     const x = out.getContext('2d')!;
     if (bgOn) {
       const g = x.createRadialGradient(out.width / 2, out.height / 2, 4, out.width / 2, out.height / 2, out.width * 0.7);
-      g.addColorStop(0, '#3c3d37'); g.addColorStop(1, '#10110e');
+      g.addColorStop(0, '#6b6f4e'); g.addColorStop(1, '#383c28');
       x.fillStyle = g; x.fillRect(0, 0, out.width, out.height);
     }
     x.drawImage(iconR.domElement, 0, 0);

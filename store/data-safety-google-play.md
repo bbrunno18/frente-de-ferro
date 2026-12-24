@@ -1,18 +1,16 @@
-# Google Play — Formulário "Segurança dos dados" (rascunho de respostas)
-Responda conforme a versão que você publicar. Revise a cada novo SDK (anúncios, analytics, compras).
+# Segurança dos dados (formulário do Play Console)
+**Versão atual, sem servidor de ranking:** o app não guarda dados em servidor. O modo online passa o endereço IP por servidores de conexão (PeerJS, Google, Twilio) só enquanto liga os jogadores.
 
-| Pergunta | Resposta sugerida (versão atual, sem anúncios) |
+**Quando o ranking for ligado, declare:**
+
+| Pergunta | Resposta |
 |---|---|
-| O app coleta ou compartilha dados do usuário? | **Sim** — apenas dados de rede transitórios para o modo online (se você hospedar o servidor) |
-| Tipos de dados | **Identificadores do dispositivo ou outros** → endereço IP (processado de forma efêmera para conectar partidas) |
+| Coleta dados? | Sim |
+| Tipos | Informações pessoais: IDs do usuário (apelido). Atividade no app: resultados das partidas |
+| Obrigatório? | Não, o perfil é opcional |
 | Finalidade | Funcionalidade do app |
-| Dados compartilhados com terceiros? | Não (servidor próprio). Se usar o servidor público do PeerJS/STUN do Google, declare como compartilhamento de IP |
-| Dados criptografados em trânsito? | Sim (WSS/HTTPS e DTLS do WebRTC) |
-| O usuário pode pedir exclusão? | Sim — nada é guardado no servidor; dados locais somem ao limpar/desinstalar |
-| Política de privacidade (URL) | **obrigatório** — publique `politica-de-privacidade.md` em uma URL |
-| Público-alvo | 13+ (ou 16+; evite "crianças" para não cair no programa Families) |
-| Anúncios? | Não (marque Sim e liste o SDK se adicionar) |
-| Contém compras no app? | Não |
+| Compartilha? | Não. O apelido e os pontos aparecem para outros jogadores por escolha de quem cria o perfil |
+| Criptografado no envio? | Sim (HTTPS) |
+| Pode pedir exclusão? | Sim: Perfil, Editar, Excluir perfil, ou por e-mail |
 
-## Se adicionar anúncios depois
-Declarar: ID de publicidade, dados de uso do app e diagnósticos; finalidade Publicidade; compartilhamento com a rede de anúncios; implementar consentimento (UMP/CMP) onde necessário.
+Anúncios: não. Compras no app: não. Revise este formulário antes de ligar anúncio, compra ou qualquer novo serviço.

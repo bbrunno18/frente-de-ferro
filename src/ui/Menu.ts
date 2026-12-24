@@ -12,8 +12,9 @@ import { DEMO, DEMO_IDS } from '../demo';
 import { tr } from '../i18n';
 import { ACH, Achievements } from '../systems/Achievements';
 import { LORE, BLAMES } from '../campaign/lore';
-import { Purchases, PRICE_LABEL, FREE_MISSIONS } from '../systems/Purchases';
-import { storePrice } from '../systems/billing-native';
+import { Rank, esc, rankOf } from '../systems/Rank';
+import { openProfile, openRanking } from './Profile';
+import { openCheck } from './Check';
 
 type Screen = 'home' | 'skirmish';
 const DIFF_NAMES = Object.keys(DIFFS) as Difficulty[];
@@ -74,20 +75,21 @@ export class Menu {
   private on(root: ParentNode, sel: string, f: (b: HTMLButtonElement) => void) { root.querySelectorAll<HTMLButtonElement>(sel).forEach(b => b.addEventListener('click', () => { sfx.unlock(); sfx.click(); f(b); })); }
 
   // ---------- Tela inicial ----------
-  /** próxima missão que o jogador pode jogar agora (null = tudo concluído ou o resto é pago) */
+  /** próxima missão que o jogador pode jogar agora (null = tudo concluído) */
   private nextMission(): Mission | null {
     const done = (m: Mission) => (Storage.data.campaign[m.id] ?? 0) > 0;
     const lists = DEMO ? [MISSIONS.filter(m => DEMO_IDS.includes(m.id))] : [this.camp, ...CAMPS.map(c => c.id).filter(c => c !== this.camp)].map(c => MISSIONS.filter(m => campOf(m) === c));
-    for (const l of lists) { const m = l.find(x => !done(x)); if (m && !Purchases.isLocked(m)) return m; }
+    for (const l of lists) { const m = l.find(x => !done(x)); if (m) return m; }
     return null;
   }
 
   private home() {
-    const s = Storage.data, next = this.nextMission(), begun = Object.values(s.campaign).some(v => v > 0);
+    const s = Storage.data, me = Rank.me(), next = this.nextMission(), begun = Object.values(s.campaign).some(v => v > 0);
     const item = (id: string, scene: string, t: string, sub: string, on = false) => `<button id="${id}" class="mm-item ${on ? 'on' : ''}" data-scene="${scene}"><b>${t}</b><span>${sub}</span></button>`;
     this.body.innerHTML = `
       <div class="mm-shade"></div>
       <main class="mm-home">
+        <button id="m-prof" class="mm-prof">${me ? `${insignia(me.faction)}<span><b translate="no">${esc(me.name)}</b>${me.card ? `<i>${rankOf(me.card.points).name}</i>` : ''}</span>` : '<span><b>Criar perfil</b></span>'}</button>
         <h1 class="mm-logo"><span>Frente de</span> <span>Ferro</span></h1>
         <nav class="mm-nav">
           ${item('m-camp', 'campanha', next ? (begun ? 'Continuar campanha' : 'Começar campanha') : 'Campanha', next ? `Missão ${next.n}: ${next.title}` : 'Ver todas as missões', true)}
@@ -95,9 +97,9 @@ export class Menu {
           ${item('m-online', 'online', 'Jogar online', 'Com até 3 amigos, por convite')}
         </nav>
         <div class="mm-foot">
+          ${Rank.on ? '<button id="m-rank">Ranking</button>' : ''}
           <button id="m-ach">Conquistas</button>
           <button id="m-audio">Configurações</button>
-          ${!DEMO && !Purchases.owned() ? '<button id="m-full">Edição Completa</button>' : ''}
         </div>
       </main>`;
     this.scene.set('campanha');
@@ -110,7 +112,8 @@ export class Menu {
     this.on(this.body, '#m-online', () => { this.scene.set('online'); this.lobby('menu'); });
     this.on(this.body, '#m-ach', () => this.openAch());
     this.on(this.body, '#m-audio', () => this.openSettings());
-    this.on(this.body, '#m-full', () => this.openPaywall(() => this.render()));
+    this.on(this.body, '#m-rank', () => openRanking(this.el, () => this.render()));
+    this.on(this.body, '#m-prof', () => openProfile(this.el, () => this.render()));
   }
 
   // ---------- Escaramuça ----------
@@ -136,7 +139,7 @@ export class Menu {
           <div class="mm-facs">${FACS.map(f => `<button data-fac="${f}" class="${f === s.faction ? 'on' : ''}" title="${tr(FACTIONS[f].name)}">${insignia(f)}<span>${NATION[f]}</span></button>`).join('')}</div>
           <p class="mm-perk"><b>${tr(F.perk).replace(' · ', ', ')}</b> <span>${F.excl.split(' · ')[1]}</span></p></section>
         <section class="mm-diff"><h2>Dificuldade</h2>
-          <div class="mm-seg">${DIFF_NAMES.map(d => `<button data-diff="${d}" class="${s.difficulty === d ? 'on' : ''}">${DIFFS[d].label}</button>`).join('')}</div></section>
+          <div class="mm-seg lv">${DIFF_NAMES.map(d => `<button data-diff="${d}" class="${s.difficulty === d ? 'on' : ''}"><b>${DIFFS[d].label}</b><span>${DIFFS[d].sub}</span></button>`).join('')}</div></section>
         <footer><button id="m-play" class="mm-go" ${this.teamsOk() ? '' : 'disabled'}>Jogar</button>
           <button id="m-rules" class="mm-more"><b>Mais regras</b><span>${this.teamsOk() ? `${n === 2 ? '1 contra 1' : `${n} jogadores`}, ${(s.startCredits || 2000).toLocaleString('pt-BR')} créditos` : 'Todos estão na mesma equipe'}</span></button></footer>
       </main>`;
@@ -205,18 +208,21 @@ export class Menu {
       <label class="mm-row"><h3>Volume</h3><input id="m-vol" type="range" min="0" max="100" value="${Math.round(s.volume * 100)}"></label>
       <label class="mm-row"><h3>Música</h3><input id="m-mus" type="range" min="0" max="100" value="${Math.round(s.musicVolume * 100)}"></label>
       <label class="mm-row"><h3>Silenciar tudo</h3><input id="m-mute" type="checkbox" ${s.muted ? 'checked' : ''}></label>
+      <label class="mm-row"><h3>Tropas falam</h3><select id="m-tl">${opt(['army', 'mine'] as const, s.troopLang, { army: 'A língua do exército', mine: 'Português' })}</select></label>
       <label class="mm-row"><h3>Gráficos</h3><select id="m-qual">${opt(['auto', 'low', 'med', 'high'] as const, s.quality, { auto: 'Automático', low: 'Baixo (economiza bateria)', med: 'Médio', high: 'Alto' })}</select></label>
       <label class="mm-row"><h3>Idioma</h3><select id="m-lang">${opt(['auto', 'pt', 'en'] as const, s.lang, { auto: 'Automático', pt: 'Português', en: 'English' })}</select></label>
-      <details class="mm-credits"><summary>Créditos</summary><p>Tiros: The Free Firearm Sound Library, de Ben Jaszczak (CC0). Outros sons: gravações CC0 do Freesound (FSD50K). Orquestra: VSCO 2 Community Edition (CC0). Texturas e rochas: Poly Haven (CC0). Partículas: Kenney (CC0). Vozes: Piper TTS, voz "edresson", TTS-Portuguese-Corpus de Edresson Casanova (CC BY 4.0). Letras: Stardos Stencil e Barlow (OFL).</p></details>
-      <div class="btns"><button id="m-test">Testar som</button><button id="m-close" class="go">Pronto</button></div></div>`;
+      <details class="mm-credits"><summary>Créditos</summary><p>Tiros: The Free Firearm Sound Library, de Ben Jaszczak (CC0). Outros sons: gravações CC0 do Freesound (FSD50K). Orquestra: VSCO 2 Community Edition (CC0). Texturas e rochas: Poly Haven (CC0). Partículas: Kenney (CC0). Vozes: Kokoro (Apache 2.0), Thorsten-Voice e Dmitri (CC0). Letras: Stardos Stencil e Barlow (OFL).</p></details>
+      <div class="btns"><button id="m-test">Testar som</button><button id="m-check">Testar aparelho e conexão</button><button id="m-close" class="go">Pronto</button></div></div>`;
     const q = <T extends HTMLElement>(sel: string) => w.querySelector(sel) as T;
     q<HTMLInputElement>('#m-vol').addEventListener('input', e => { s.volume = Number((e.target as HTMLInputElement).value) / 100; sfx.setVolume(s.volume); Storage.save(); });
     q<HTMLInputElement>('#m-mus').addEventListener('input', e => { s.musicVolume = Number((e.target as HTMLInputElement).value) / 100; music.setVolume(s.musicVolume); Storage.save(); });
     q<HTMLInputElement>('#m-mute').addEventListener('change', e => { s.muted = (e.target as HTMLInputElement).checked; sfx.setMuted(s.muted); music.setVolume(s.muted ? 0 : s.musicVolume); Storage.save(); });
     q<HTMLSelectElement>('#m-lang').addEventListener('change', e => { s.lang = (e.target as HTMLSelectElement).value as typeof s.lang; Storage.save(); setTimeout(() => location.reload(), 150); });
+    q<HTMLSelectElement>('#m-tl').addEventListener('change', e => { s.troopLang = (e.target as HTMLSelectElement).value as typeof s.troopLang; Storage.save(); voice.say('selInf', { faction: s.faction, cat: 'infantry' }); });
     q<HTMLSelectElement>('#m-qual').addEventListener('change', e => { s.quality = (e.target as HTMLSelectElement).value as typeof s.quality; Storage.save(); });
     this.on(w, '#m-test', () => { sfx.shoot('bullet'); setTimeout(() => sfx.shoot('rocket'), 300); setTimeout(() => sfx.boom(1.5), 650); setTimeout(() => voice.say('attack'), 1500); });
     this.on(w, '#m-close', () => w.remove());
+    this.on(w, '#m-check', () => { w.remove(); openCheck(this.el, () => { this.render(); this.openSettings(); }); });
     this.el.append(w);
   }
 
@@ -238,21 +244,21 @@ export class Menu {
       pool = poolOf(camp);
       const tabs = DEMO ? '' : `<div class="ctabs">${CAMPS.map(x => { const n = poolOf(x.id), d = n.filter(m => (s.campaign[m.id] ?? 0) > 0).length; return `<button data-camp="${x.id}" class="${x.id === camp ? 'on' : ''}" style="--c:${FACTIONS[x.id].main}"><i></i>${x.name}<small>${d}/${n.length}</small></button>`; }).join('')}</div>`;
       wrap.innerHTML = `<div class="panel camp"><h2>Campanha</h2>${tabs}
-        <div class="camp-sub">${DEMO ? 'Duas missões para você experimentar.' : Purchases.owned() ? 'Termine rápido para ganhar até 3 estrelas.' : `Missões 1 a ${FREE_MISSIONS} grátis, mais a primeira de cada exército.`}</div>
+        <div class="camp-sub">${DEMO ? 'Duas missões para você experimentar.' : 'Termine rápido para ganhar até 3 estrelas.'}</div>
         <div class="mgrid">${pool.map(m => {
-          const st = s.campaign[m.id] ?? 0, pay = Purchases.isLocked(m), lock = !pay && !unlocked(m);
-          return `<button class="mcard ${lock ? 'locked' : ''} ${pay ? 'paid' : ''} ${st ? 'done' : ''}" data-m="${m.id}" ${lock ? 'disabled' : ''}>
-            <span class="mn">${pay || lock ? LOCK : m.n}</span><b>${m.title}</b><i>${m.sub}</i><span class="st">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span></button>`;
+          const st = s.campaign[m.id] ?? 0, lock = !unlocked(m);
+          return `<button class="mcard ${lock ? 'locked' : ''} ${st ? 'done' : ''}" data-m="${m.id}" ${lock ? 'disabled' : ''}>
+            <span class="mn">${lock ? LOCK : m.n}</span><b>${m.title}</b><i>${m.sub}</i><span class="st">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span></button>`;
         }).join('')}</div>
         <div class="btns"><button id="cp-close">Voltar</button><button id="cp-lore">A origem da guerra</button></div></div>`;
       wrap.querySelectorAll<HTMLButtonElement>('[data-camp]').forEach(b => b.addEventListener('click', () => { sfx.click(); camp = this.camp = b.dataset.camp as Camp; list(); }));
       wrap.querySelector('#cp-lore')!.addEventListener('click', () => { sfx.click(); this.openLore(() => list()); });
       wrap.querySelector('#cp-close')!.addEventListener('click', () => { sfx.click(); close(); });
-      wrap.querySelectorAll<HTMLButtonElement>('[data-m]').forEach(b => b.addEventListener('click', () => { sfx.click(); { const m = MISSIONS.find(x => x.id === b.dataset.m)!; if (Purchases.isLocked(m)) this.openPaywall(() => list()); else brief(m); } }));
+      wrap.querySelectorAll<HTMLButtonElement>('[data-m]').forEach(b => b.addEventListener('click', () => { sfx.click(); const m = MISSIONS.find(x => x.id === b.dataset.m)!; brief(m);  }));
     };
     const brief = (m: Mission) => {
       wrap.innerHTML = `<div class="panel camp brief"><h2>Missão ${m.n}: ${m.title}</h2>
-        <div class="camp-sub"><span>${m.sub}</span>, <span>${m.difficulty === 'easy' ? 'fácil' : m.difficulty === 'normal' ? 'dificuldade normal' : 'difícil'}</span></div>
+        <div class="camp-sub"><span>${m.sub}</span>, <span>nível ${DIFFS[m.difficulty].label}</span></div>
         <p class="bf">${m.briefing}</p>
         <div class="obj-h">Objetivos</div>
         <ul class="obj">${m.objectives.map(o => `<li>${o.text}</li>`).join('')}</ul>
@@ -270,7 +276,7 @@ export class Menu {
     this.el.querySelector('.ach-wrap')?.remove();
     const w = document.createElement('div'); w.className = 'audio-modal ach-wrap';
     const st = Storage.data.stats ?? {}, fmt = (v: number) => `${Math.floor(v / 60)}m${String(v % 60).padStart(2, '0')}s`;
-    const recs = MAPS.flatMap(m => (['easy', 'normal', 'hard'] as Difficulty[]).map(d => ({ m: m.name, d: DIFFS[d].label, v: st[`best_${m.id}_${d}`] }))).filter(r => r.v);
+    const recs = MAPS.flatMap(m => DIFF_NAMES.map(d => ({ m: m.name, d: DIFFS[d].label, v: st[`best_${m.id}_${d}`] }))).filter(r => r.v);
     w.innerHTML = `<div class="panel camp"><h2>Conquistas</h2>
       <div class="achs">${ACH.map(a => { const ok = Achievements.has(a.id), p = a.stat && a.goal ? `${Math.min(a.goal, Achievements.stat(a.stat))}/${a.goal}` : ''; return `<div class="ach ${ok ? 'ok' : ''}"><span>${ok ? '★' : LOCK}</span><b>${a.name}</b><i><span>${a.desc}</span>${p && !ok ? ` <span>${p}</span>` : ''}</i></div>`; }).join('')}</div>
       <h3 class="rec-h">Recordes de vitória</h3>
@@ -327,31 +333,6 @@ export class Menu {
     w.querySelector('#de-close')!.addEventListener('click', () => { sfx.click(); w.remove(); });
   }
 
-  // ---------- Edição Completa ----------
-  openPaywall(done?: () => void) {
-    if (DEMO) { this.openDemoEnd(); return; }
-    this.el.querySelector('.pay-wrap')?.remove();
-    const w = document.createElement('div');
-    w.className = 'audio-modal pay-wrap';
-    w.innerHTML = `<div class="panel pay"><div class="pay-gem">💎</div><h2>Edição Completa</h2>
-      <div class="camp-sub">Compra única · sem anúncios · sem assinatura</div>
-      <ul class="pay-list">
-        <li><b>Campanha completa</b>: missões ${FREE_MISSIONS + 1} a ${MISSIONS.length} com batalhas maiores</li>
-        <li>Todos os próximos capítulos e missões, sem pagar de novo</li>
-        <li>Recompensas de 3 estrelas em todas as fases</li>
-        <li>Vale no seu aparelho; restaure em outro com 1 toque</li>
-      </ul>
-      <div class="pay-price">${storePrice() ?? PRICE_LABEL}</div>
-      <div class="pay-msg" id="pay-msg">${Purchases.simulated() ? 'Modo de teste: nenhuma cobrança real.' : ''}</div>
-      <div class="btns"><button id="pay-no">Agora não</button><button id="pay-restore">Restaurar compra</button><button id="pay-buy" class="go">Desbloquear por ${storePrice() ?? PRICE_LABEL}</button></div></div>`;
-    this.el.append(w);
-    const msg = w.querySelector('#pay-msg') as HTMLElement;
-    const ok = () => { sfx.objective(); msg.textContent = '✔ Edição Completa desbloqueada!'; setTimeout(() => { w.remove(); done?.(); }, 900); };
-    w.querySelector('#pay-no')!.addEventListener('click', () => { sfx.click(); w.remove(); });
-    w.querySelector('#pay-buy')!.addEventListener('click', async () => { sfx.click(); msg.textContent = 'Processando…'; const r = await Purchases.buy(); if (r.ok) ok(); else msg.textContent = r.msg ?? ''; });
-    w.querySelector('#pay-restore')!.addEventListener('click', async () => { sfx.click(); const r = await Purchases.restore(); if (r.ok) ok(); else msg.textContent = r.msg ?? ''; });
-  }
-
   // ---------- Lobby online (host + até 3 amigos) ----------
   private lobby(mode: 'menu' | 'join', code = '') {
     this.net?.close(); this.net = null;
@@ -371,14 +352,14 @@ export class Menu {
     // estado da sala (o host é a fonte da verdade; o convidado só espelha)
     const emptySlot = (i: number): Slot => ({ active: false, type: 'empty', faction: facs[i % facs.length], alliance: i, difficulty: s.difficulty });
     let slots: Slot[] = TEAMS.map(emptySlot);
-    slots[0] = { active: true, type: 'human', faction: s.faction, alliance: 0 };
+    slots[0] = { active: true, type: 'human', faction: s.faction, alliance: 0, name: Rank.me()?.name };
     let mapId = s.mapId, mapSize: MapSize = 64, you: Team = 0, isHost = false;
     let stNote = '';
 
     /** linhas dos 4 slots; `editable(i)` diz se o jogador local pode mexer em facção/aliança daquele slot */
     const rows = () => slots.map((sl, i) => {
       const mine = i === you, canEdit = isHost ? (sl.type !== 'human' || i === 0) && sl.active : mine;
-      const label = !sl.active ? 'Vaga aberta' : sl.type === 'ai' ? `IA ${i}` : i === 0 ? 'Anfitrião' : `Amigo ${i}`;
+      const label = !sl.active ? 'Vaga aberta' : sl.type === 'ai' ? `IA ${i}` : sl.name ? `<span translate="no">${esc(sl.name)}</span>` : i === 0 ? 'Anfitrião' : `Amigo ${i}`;
       const fac = canEdit
         ? `<select data-lf="${i}">${facs.map(f => `<option value="${f}" ${sl.faction === f ? 'selected' : ''}>${FACTIONS[f].name}</option>`).join('')}</select>`
         : sl.active ? `<span class="sl-fac">${FACTIONS[sl.faction].name}</span>` : '';
@@ -456,21 +437,22 @@ export class Menu {
 
     const startMatch = () => {
       const net = this.net; if (!net || !isHost || !valid()) return;
-      const size: MapSize = lsz();
+      const size: MapSize = lsz(), mid = Rank.newId();
       for (const pid of net.peerIds()) {
         const t = slots.findIndex(x => x.peerId === pid) as Team;
-        if (t >= 0) net.sendTo(pid, { t: 'start', mapId, mapSize: size, slots, you: t });
+        if (t >= 0) net.sendTo(pid, { t: 'start', mid, mapId, mapSize: size, slots, you: t });
       }
       wrap.remove(); this.hide();
-      this.onPlay({ difficulty: s.difficulty, faction: slots[0].faction, mapId, role: 'host', net, slots, mapSize: size, myTeam: 0 });
+      this.onPlay({ difficulty: s.difficulty, faction: slots[0].faction, mapId, role: 'host', net, mid, slots, mapSize: size, myTeam: 0 });
     };
 
     const showChoice = () => {
       body.innerHTML = `<p class="hint">Crie uma sala e convide até 3 amigos, ou entre com o código que recebeu.</p>
-        <div class="menu-actions"><button id="lb-create" class="big">Criar sala e convidar</button></div>
+        <div class="menu-actions"><button id="lb-create" class="big">Criar sala e convidar</button><button id="lb-check">Testar minha conexão</button></div>
         <div class="row"><label>Tenho um código</label>
           <div class="join"><input id="lb-code" maxlength="5" placeholder="ABCDE" autocapitalize="characters"><button id="lb-join">Entrar</button></div></div>`;
       (body.querySelector('#lb-create') as HTMLElement).onclick = createRoom;
+      (body.querySelector('#lb-check') as HTMLElement).onclick = () => { sfx.click(); close(); openCheck(this.el, () => this.lobby('menu')); };
       (body.querySelector('#lb-join') as HTMLElement).onclick = () => joinRoom((body.querySelector('#lb-code') as HTMLInputElement).value);
     };
 
@@ -493,7 +475,10 @@ export class Menu {
           broadcast(); drawRoom();
         };
         net.onMsg = (m, from) => {
-          if (m.t === 'pick') {
+          if (m.t === 'hello') {
+            const i = slots.findIndex(x => x.peerId === from);
+            if (i > 0 && typeof m.name === 'string') { slots[i].name = m.name.slice(0, 16); broadcast(); drawRoom(); }
+          } else if (m.t === 'pick') {
             const i = slots.findIndex(x => x.peerId === from);
             if (i > 0 && facs.includes(m.faction)) { slots[i].faction = m.faction; slots[i].alliance = Math.max(0, Math.min(3, m.alliance | 0)); broadcast(); drawRoom(); }
           }
@@ -516,11 +501,12 @@ export class Menu {
         else if (m.t === 'full') { stNote = ''; body.innerHTML = '<p class="hint">⚠ Sala cheia.</p><div class="menu-actions"><button id="lb-back">Voltar</button></div>'; (body.querySelector('#lb-back') as HTMLElement).onclick = showChoice; }
         else if (m.t === 'start') {
           wrap.remove(); this.hide();
-          this.onPlay({ difficulty: s.difficulty, faction: m.slots[m.you].faction, mapId: m.mapId, role: 'guest', net, slots: m.slots, mapSize: m.mapSize, myTeam: m.you });
+          this.onPlay({ difficulty: s.difficulty, faction: m.slots[m.you].faction, mapId: m.mapId, role: 'guest', net, mid: m.mid, slots: m.slots, mapSize: m.mapSize, myTeam: m.you });
         } else if (m.t === 'bye') { stNote = '⚠ O anfitrião fechou a sala.'; drawRoom(); }
       };
       try {
         await net.join(c);
+        if (Rank.me()) net.send({ t: 'hello', name: Rank.me()!.name });
         body.innerHTML = '<p class="hint">✔ Conectado! Carregando a sala…</p>';
       } catch {
         body.innerHTML = `<p class="hint">⚠ ${net.error}</p><div class="menu-actions"><button id="lb-back">Voltar</button></div>`;

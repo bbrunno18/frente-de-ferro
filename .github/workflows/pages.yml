@@ -1,9 +1,9 @@
-name: Demo online (GitHub Pages)
+name: Jogo online (GitHub Pages)
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/**', 'index.html', 'vite.config.*', 'package.json', '.github/workflows/pages.yml']
+    paths: ['src/**', 'public/**', 'index.html', 'vite.config.*', 'package.json', '.github/workflows/pages.yml']
 permissions:
   contents: read
   pages: write
@@ -17,8 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx vite build --mode demo
-      - run: cp -r dist-demo _site && ls -la _site
+      - run: npx vite build
+      - run: cp -r dist _site && ls -la _site
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }
   deploy:

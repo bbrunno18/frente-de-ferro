@@ -3,6 +3,7 @@ import { DEFS, Kind, STRUCTURES, INFANTRY, VEHICLES, AIRCRAFT, Category, FACTION
 import { icon } from './sprites';
 import { Minimap } from './Minimap';
 import { tooltip } from './Tooltip';
+import { glyph } from './glyphs';
 import type { World } from '../systems/World';
 
 export interface SidebarHandlers {
@@ -39,7 +40,7 @@ const stat = (k: string, v: string) => `<div class="ts"><span>${k}</span><b>${v}
 export function describe(kind: Kind): string {
   const d = DEFS[kind];
   const rows: string[] = [];
-  rows.push(stat('Custo', `◆ ${d.cost}`));
+  rows.push(stat('Custo', String(d.cost)));
   rows.push(stat('Vida', String(d.hp)));
   if (kind === 'helipad') rows.push(stat('Vagas', `${AIR_SLOTS.base} aeronaves (+${AIR_SLOTS.perLevel} por evolução)`));
   if (d.damage > 0) {
@@ -78,29 +79,26 @@ export class Sidebar {
     root.style.setProperty('--fac2', P.accent);
     root.innerHTML = `
       <div class="sb-top">
-        <div class="credits"><span class="coin">◆</span><span id="sb-cr">0</span></div>
-        <button id="sb-menu" class="mini" title="Pausa">☰</button>
+        <div class="credits" title="Créditos">${glyph('oil')}<span id="sb-cr">0</span></div>
+        <button id="sb-menu" class="mini" title="Pausa">${glyph('menu')}</button>
       </div>
-      <div class="radar-row">
-        <div class="power" title="Energia"><div class="power-fill" id="sb-pf"></div></div>
-        <div class="radar-slot"></div>
-      </div>
-      <div class="power-text" id="sb-pt"></div>
+      <div class="radar-row"><div class="radar-slot"></div></div>
+      <div class="power-row"><div class="power-text" id="sb-pt"></div><div class="power" title="Energia"><div class="power-fill" id="sb-pf"></div></div></div>
       <div class="selection-summary" id="sb-sel">Nenhuma unidade selecionada</div>
       <div class="tabs"></div>
       <div class="lists"></div>
       <div class="actions">
-        <button id="sb-box" title="Caixa de seleção">▭<i>Caixa</i></button>
-        <button id="sb-all" title="Selecionar todo o exército">⚔<i>Exército</i></button>
-        <button id="sb-amove" title="Atacar-mover: toque no destino">⚑<i>Atacar</i></button>
-        <button id="sb-stop" title="Parar">■<i>Parar</i></button>
-        <button id="sb-sell" title="Vender construção selecionada (50%)">$<i>Vender</i></button>
-        <button id="sb-rep" title="Reparar construção selecionada (custa 12% do valor)">🔧<i>Reparar</i></button>
-        <button id="sb-rally" title="Ponto de reunião: novas tropas vão para lá">📍<i>Reunião</i></button>
-        <button id="sb-patrol" title="Patrulhar: toque no destino, as tropas vão e voltam atacando">↔<i>Patrulha</i></button>
-        <button id="sb-hold" title="Guardar posição: não persegue, só atira no que chega perto">🛡<i>Guardar</i></button>
-        <button id="sb-unload" title="Descer: desembarca os soldados do transporte selecionado">⬇<i>Descer</i></button>
-        <button id="sb-sp" class="sp" title="Apoio de fogo (exige Central de Radar)">${FACTIONS[f].power === 'pulse' ? '✈' : '💥'}<i>${FACTIONS[f].power === 'pulse' ? 'Bombardeio' : 'Barragem'}</i></button>
+        <button id="sb-box" title="Caixa de seleção">${glyph('box')}<i>Caixa</i></button>
+        <button id="sb-all" title="Selecionar todo o exército">${glyph('army')}<i>Exército</i></button>
+        <button id="sb-amove" title="Atacar-mover: toque no destino">${glyph('attack')}<i>Atacar</i></button>
+        <button id="sb-stop" title="Parar">${glyph('stop')}<i>Parar</i></button>
+        <button id="sb-sell" title="Vender construção selecionada (50%)">${glyph('sell')}<i>Vender</i></button>
+        <button id="sb-rep" title="Reparar construção selecionada (custa 12% do valor)">${glyph('repair')}<i>Reparar</i></button>
+        <button id="sb-rally" title="Ponto de reunião: novas tropas vão para lá">${glyph('rally')}<i>Reunião</i></button>
+        <button id="sb-patrol" title="Patrulhar: toque no destino, as tropas vão e voltam atacando">${glyph('patrol')}<i>Patrulha</i></button>
+        <button id="sb-hold" title="Guardar posição: não persegue, só atira no que chega perto">${glyph('hold')}<i>Guardar</i></button>
+        <button id="sb-unload" title="Descer: desembarca os soldados do transporte selecionado">${glyph('unload')}<i>Descer</i></button>
+        <button id="sb-sp" class="sp" title="Apoio de fogo (exige Central de Radar)">${glyph(FACTIONS[f].power)}<i>${FACTIONS[f].power === 'pulse' ? 'Bombardeio' : 'Barragem'}</i></button>
       </div>`;
     this.credits = root.querySelector('#sb-cr')!;
     this.powerFill = root.querySelector('#sb-pf')!;
@@ -148,9 +146,9 @@ export class Sidebar {
         const shade = document.createElement('div'); shade.className = 'shade'; el.append(shade);
         const tag = document.createElement('span'); tag.className = 'tag'; el.append(tag);
         const badge = document.createElement('span'); badge.className = 'badge'; el.append(badge);
-        const x = document.createElement('span'); x.className = 'cancel'; x.textContent = '✖'; el.append(x);
+        const x = document.createElement('span'); x.className = 'cancel'; x.innerHTML = glyph('close'); el.append(x);
         const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = d.name; el.append(nm);
-        const cost = document.createElement('span'); cost.className = 'cost'; cost.textContent = `◆ ${d.cost}`; el.append(cost);
+        const cost = document.createElement('span'); cost.className = 'cost'; cost.textContent = String(d.cost); el.append(cost);
         el.addEventListener('click', () => h.onItem(kind));
         x.addEventListener('click', ev => { ev.stopPropagation(); h.onCancel(kind); });
         el.addEventListener('pointerenter', ev => {
@@ -202,15 +200,14 @@ export class Sidebar {
     this.shownCr += (t.credits - this.shownCr) * 0.35;
     if (Math.abs(t.credits - this.shownCr) < 1) this.shownCr = t.credits;
     this.credits.textContent = String(Math.floor(this.shownCr));
-    const mx = Math.max(t.power, t.usage, 1);
-    this.powerFill.style.height = `${Math.min(100, (t.power / mx) * 100)}%`;
+    this.powerFill.style.width = `${Math.min(100, (t.usage / Math.max(1, t.power)) * 100)}%`; // quanto da energia já está em uso
     this.powerFill.classList.toggle('low', t.low);
-    this.powerText.textContent = t.low ? `⚡ ${t.power}/${t.usage} — BAIXA` : `⚡ ${t.power} / ${t.usage}`;
+    const pw = `${t.usage}/${t.power}`; if (this.powerText.dataset.v !== pw) { this.powerText.dataset.v = pw; this.powerText.innerHTML = `<span>${t.low ? 'Falta energia' : 'Energia'}</span> <b>${t.usage}/${t.power}</b>`; }
     this.powerText.classList.toggle('low', t.low);
     const spb = this.fab.querySelector('#sb-sp') as HTMLElement | null;
     if (spb) {
       const hasRadar = w.hasBuilding(this.me, 'radar'), i = spb.querySelector('i')!;
-      const txt = !hasRadar ? 'Radar' : t.sp > 0 ? `${Math.ceil(t.sp)}s` : 'PRONTO';
+      const txt = !hasRadar ? 'Radar' : t.sp > 0 ? `${Math.ceil(t.sp)}s` : tr(FACTIONS[t.faction].power === 'pulse' ? 'Bombardeio' : 'Barragem');
       if (i.textContent !== txt) i.textContent = txt;
       spb.classList.toggle('ready', hasRadar && t.sp <= 0);
       spb.classList.toggle('off', !hasRadar || t.sp > 0); spb.classList.toggle('gone', !hasRadar); // só aparece com Central de Radar
@@ -232,7 +229,8 @@ export class Sidebar {
       it.shade.style.height = active && !ready ? `${(1 - head.progress) * 100}%` : '0%';
       const full = cat === 'air' && avail && air.used >= air.max;
       if (full) it.el.classList.add('poor');
-      it.tag.textContent = ready ? 'PRONTO' : active ? `${Math.floor(head.progress * 100)}%` : !avail ? '🔒' : cat === 'air' ? `${air.used}/${air.max}` : '';
+      const tg = ready ? 'Pronto' : active ? `${Math.floor(head.progress * 100)}%` : !avail ? 'lock' : cat === 'air' ? `${air.used}/${air.max}` : '';
+      if (it.tag.dataset.v !== tg) { it.tag.dataset.v = tg; if (tg === 'lock') it.tag.innerHTML = glyph('lock'); else it.tag.textContent = tg; }
       it.badge.textContent = !d.building && mine > 0 ? String(mine) : '';
       it.x.style.display = mine > 0 ? 'block' : 'none';
     }

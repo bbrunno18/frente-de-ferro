@@ -1,4 +1,4 @@
-import { DEFS, DIFFS, Kind, Team, TILE, MAP_W, MAP_H } from '../config';
+import { DEFS, DIFFS, DiffDef, Kind, Team, TILE, MAP_W, MAP_H } from '../config';
 import type { World } from './World';
 import type { Entity } from '../entities/Entity';
 
@@ -45,7 +45,7 @@ export class AI {
     this.trainUnits(saving, wantHarv, harvs);
     this.upgrades();
     this.useSuper();
-    this.attackLogic(d.need + d.growth * this.attacks, d.frac);
+    this.attackLogic(d.need + d.growth * this.attacks, d.frac, d);
 
     const diff = this.w.slots[this.team]?.difficulty ?? this.w.difficulty;
     if (diff !== 'easy') {
@@ -289,7 +289,8 @@ export class AI {
     return best;
   }
 
-  private attackLogic(need: number, frac: number) {
+  private attackLogic(need: number, frac: number, d: DiffDef) {
+    if (!this.w.customWin && this.w.time < d.grace) return;
     const army = this.army();
     // anti-impasse: se nenhum inimigo tem tropas armadas, ou se esta IA quebrou (sem Extrator e sem
     // dinheiro para comprar um), esperar o exército crescer não leva a nada — ataca com o que tem
@@ -302,8 +303,14 @@ export class AI {
     if (idle.length >= need) {
       const tgt = this.pickTarget();
       if (!tgt) return;
-      const n = Math.max(need, Math.floor(idle.length * frac));
+      const n = d.cap ? Math.ceil(need) : Math.max(need, Math.floor(idle.length * frac));
       const sq = idle.slice(0, n);
+      // General: com tropa de sobra, um terço contorna e vai na economia enquanto o resto segura a frente
+      if (d.flank && sq.length >= 8) {
+        const eco = this.w.entities.filter(e => e.alive && e !== tgt && this.w.isEnemy(this.team, e.team) && (e.kind === 'harvester' || e.kind === 'refinery' || e.kind === 'power'));
+        const t2 = eco.sort((a, b) => Math.hypot(b.x - tgt.x, b.y - tgt.y) - Math.hypot(a.x - tgt.x, a.y - tgt.y))[0];
+        if (t2) this.w.orderAMove(sq.splice(0, Math.floor(sq.length / 3)), t2.x, t2.y);
+      }
       this.w.orderAMove(sq, Math.max(16, Math.min(MAP_W * TILE - 16, tgt.x)), Math.max(16, Math.min(MAP_H * TILE - 16, tgt.y)));
       this.attacks++;
       this.lastAttackAt = this.w.time;

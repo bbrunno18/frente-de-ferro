@@ -1,21 +1,29 @@
-# Ficha da loja (Google Play) — textos prontos
-**Nome (30):** Frente de Ferro: RTS
-**Descrição curta (80):** Construa sua base, comande tanques e helicópteros e esmague o inimigo em 3D.
+# Ficha da loja (Google Play)
+**Nome (até 30):** Frente de Ferro: RTS de Guerra
+**Descrição curta (até 80):** Monte sua base e comande tanques de 1945 em batalhas de estratégia 3D.
+
 **Descrição completa:**
-Frente de Ferro é um jogo de estratégia em tempo real (RTS) em 3D feito para celular e tablet.
+1945. Escolha seu exército, erga a base, tome os poços de petróleo e leve tanques, tropas e aviões para a linha de frente. Frente de Ferro é um jogo de estratégia em tempo real feito para o toque, com partidas curtas e tudo liberado de graça.
 
-⚔ **Duas facções:** Vanguarda Solar (energia e precisão) e Sindicato Ferro (blindagem e força bruta)
-🎖 **Campanha de 8 missões** com tutorial, defesa de ondas, ataque aéreo e batalha final
-🏗 **Construa e evolua** bases, geradores, refinarias, quartéis, fábricas e torres
-🪖 **Unidades que ganham patentes** conforme abatem inimigos
-🌐 **Online 1×1:** convide um amigo com um código de sala
-🗺 **5 mapas** em biomas de campo verde e deserto
-📱 **Controles de toque pensados para RTS**, com caixa de seleção e atalhos
-✈ **Leve:** modo de gráficos baixo para aparelhos modestos · **sem anúncios, sem pagar para vencer**
+QUATRO EXÉRCITOS
+Estados Unidos, Alemanha, União Soviética e Japão, cada um com um veículo exclusivo, vantagens próprias e tropas que respondem na própria língua.
 
-**Categoria:** Jogos › Estratégia · **E-mail de contato:** [seu e-mail] · **Política de privacidade:** [URL]
+CAMPANHA E ESCARAMUÇA
+20 missões, começando por um tutorial, e batalhas livres contra o computador em 8 mapas: campo, deserto, neve, bosque e vilarejo.
 
-## Gráficos (prontos em `store/graficos/`)
-- `icon-512.png` (ícone 512×512, também aplicado ao app) · `banner-1024x500.png` (gráfico de recursos)
-- `shot-1…6-*.png`: 6 screenshots 1920×1080 (menu, base, 2 de combate, ataque aéreo, tutorial)
-- Faltam: vídeo/trailer (opcional) e, no Play Console, screenshots de **celular em retrato/paisagem** conforme o formato que preferir (o Play aceita 16:9).
+QUATRO NÍVEIS DE DIFICULDADE
+Soldado, Sargento, Capitão e General. O General ataca cedo e em duas frentes.
+
+JOGUE COM AMIGOS
+Crie uma sala, mande o código e jogue com até 3 amigos, juntos ou uns contra os outros.
+
+FEITO PARA O CELULAR
+Seleção por caixa, zoom com dois dedos, minimapa e um teste que mostra se o aparelho e a internet dão conta.
+
+Grátis, sem anúncios e sem compras.
+
+**Categoria:** Jogos, Estratégia. **E-mail:** bbrunno18@yahoo.com.br
+**Política de privacidade:** https://bbrunno18.github.io/frente-de-ferro/privacidade.html
+
+**Imagens** (`store/graficos/`): `icon-512.png`, `banner-1024x500.png` e seis telas 1920x1080 (`tela-1` a `tela-6`).
+As telas de batalha foram montadas no próprio jogo com o mapa revelado. Refaça se o visual mudar.

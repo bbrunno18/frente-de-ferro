@@ -1,5 +1,5 @@
 name: Apps (Android + iOS)
-# Gera os apps do jogo completo e da demo. Rode em Actions → "Apps" → Run workflow,
+# Gera o app do jogo. Rode em Actions → "Apps" → Run workflow,
 # ou automaticamente ao criar uma tag v1.2.3.
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     env: { KS: '${{ secrets.ANDROID_KEYSTORE_BASE64 }}' }
-    strategy: { fail-fast: false, matrix: { flavor: [full, demo] } }
+    strategy: { fail-fast: false, matrix: { flavor: [full] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -56,7 +56,7 @@ jobs:
 
   ios:
     runs-on: macos-latest
-    strategy: { fail-fast: false, matrix: { flavor: [full, demo] } }
+    strategy: { fail-fast: false, matrix: { flavor: [full] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -1,11 +1,11 @@
 import { initDevice } from './device';
 import { DEMO, DEMO_IDS } from './demo';
-import { Purchases } from './systems/Purchases';
+import { Rank } from './systems/Rank';
 import './style.css';
 import './menu.css';
+import './hud.css';
 import { Capacitor } from '@capacitor/core';
 import { setupNative } from './native';
-import { initBilling } from './systems/billing-native';
 import { MatchOpts } from './config';
 import { GameView } from './scenes/GameView';
 import { Menu } from './ui/Menu';
@@ -15,11 +15,13 @@ import { preloadModels } from './ui/models';
 import { missionOpts } from './campaign/missions';
 import { Storage } from './systems/Storage';
 import { sfx } from './audio/Sfx';
+import { voice } from './audio/Voice';
 
 let game: GameView | null = null;
 let menu: Menu;
 
 function startMatch(o: Omit<MatchOpts, 'onExit'>) {
+  if (o.net) Rank.startOnline(o);
   menu.hide();
   document.getElementById('app')!.classList.add('playing');
   // tela cheia no navegador (no app nativo o Capacitor já cuida disso)
@@ -34,7 +36,6 @@ function startMatch(o: Omit<MatchOpts, 'onExit'>) {
       const g = game; game = null;
       setTimeout(() => {
         g?.destroy();
-        if (Purchases.isLocked(m)) { document.getElementById('app')!.classList.remove('playing'); menu.show(); menu.openCampaign(); menu.openPaywall(() => { document.querySelector(".camp-wrap")?.remove(); startMatch(missionOpts(m)); }); return; }
         startMatch(missionOpts(m));
       }, 0);
     },
@@ -50,9 +51,10 @@ async function boot() {
   sfx.setVolume(Storage.data.volume);
   music.setVolume(Storage.data.muted ? 0 : Storage.data.musicVolume);
   sfx.setMuted(Storage.data.muted);
+  voice.prepare();
   menu = new Menu(document.getElementById('app')!, startMatch);
   requestAnimationFrame(() => document.getElementById('boot-screen')?.classList.add('gone'));
-  if (!DEMO) initBilling();
+  void Rank.flush(); // resultados de partidas jogadas sem internet
   await setupNative({
     game: () => game,
     closeTop: () => menu.back(),

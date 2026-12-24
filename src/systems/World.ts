@@ -1,5 +1,5 @@
 import {
-  DEFS, KINDS, CATEGORIES, Kind, Category, Team, Faction, Difficulty, DIFFS, FACTIONS, MAPS, TILE, MAP_W, MAP_H,
+  DEFS, KINDS, CATEGORIES, Kind, Category, Team, Faction, Difficulty, type Biome, DIFFS, FACTIONS, MAPS, TILE, MAP_W, MAP_H,
   HARVEST_CAP, HARVEST_RATE, UNLOAD_RATE, PROJ_SPEED, ProjectileKind, Armor, MAX_TECH, AIR_SLOTS, VET_NAMES, TEAMS, MAX_TEAMS, WORLD_W, setMapSize, defaultSlots, Slot, MapSize } from '../config';
 import { Entity } from '../entities/Entity';
 import { findPath, Pt } from './Pathfinding';
@@ -124,6 +124,7 @@ export class World {
   explored!: Uint8Array;
   visible!: Uint8Array;
   winner: Team | null = null;
+  biome: Biome = 'grass'; // só para desenhar
   customWin = false;
   harvested = [0, 0, 0, 0];
   ais: AI[] = [];
@@ -145,7 +146,7 @@ export class World {
     this.difficulty = opts.difficulty;
     this.viewTeam = opts.viewTeam ?? 0;
     this.mirror = !!opts.mirror;
-    const map = MAPS.find(m => m.id === opts.mapId) ?? MAPS[0];
+    const map = MAPS.find(m => m.id === opts.mapId) ?? MAPS[0]; this.biome = map.biome;
     const enemy: Faction = opts.enemyFaction ?? (opts.faction === 'solar' ? 'ferro' : 'solar');
     const vsAI = opts.vsAI !== false;
     // slots: sem lista explícita = partida clássica de 2 jogadores (campanha, 1v1, online 1v1)

@@ -21,7 +21,8 @@ import { CAMERA, CameraMotion } from './CameraMotion';
 import { CURSORS, type CursorName } from '../ui/cursors';
 import { tooltip } from '../ui/Tooltip';
 import { roadPoints } from '../ui/sprites';
-import { buildModel, dispose, mat, setGlbEnabled, weather } from '../ui/models';
+import { plain } from '../ui/glyphs';
+import { buildModel, setLampLight, dispose, mat, setGlbEnabled, weather } from '../ui/models';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { sfx, type EngineMix, type Spatial } from '../audio/Sfx';
 import type { Loop } from '../audio/soundbank';
@@ -31,7 +32,7 @@ import { voice } from '../audio/Voice';
 import { Achievements } from '../systems/Achievements';
 import { haptic } from '../native';
 import { DEMO } from '../demo';
-import { Purchases } from '../systems/Purchases';
+import { Rank } from '../systems/Rank';
 import { SP_RADIUS } from '../systems/World';
 import { TACTICS } from '../systems/Tactics';
 import { MissionRunner, nextMission } from '../campaign/missions';
@@ -236,6 +237,7 @@ export class GameView {
     music.play('battle'); sfx.ambience(true, this.windy);
     this.initRenderer();
     this.initScene();
+    setLampLight(!!Storage.data.dusk); voice.prepare(this.world.teams[this.me].faction);
     if (Storage.data.dusk) this.applyDusk();
     const w = this.world, me = this.me;
     const base = w.entities.find(e => e.team === me && e.kind === 'conyard');
@@ -266,6 +268,7 @@ export class GameView {
   /** hora do dia: entardecer deixa o sol baixo e alaranjado, com sombras longas e céu mais escuro */
   private applyDusk() {
     const dusk = !!Storage.data.dusk, m = this.mood, sc = this.scene;
+    setLampLight(dusk);
     if (!m) return;
     const L = LIGHTING;
     if (dusk) this.sunOff.set(-1150, 150, 640); else this.sunOff.copy(this.sunDay);
@@ -610,7 +613,7 @@ export class GameView {
       this.renderMission();
     } else if (this.role === 'solo') {
       this.hud.toast(`${FACTIONS[o.faction].name} — destrua o ${FACTIONS[w.teams[1].faction].name}!`, 4000);
-      this.hud.toast(`IA ${DIFFS[o.difficulty].label}: ataca quando reunir tropas — não há cronômetro. Fique atento!`, 5000);
+      this.hud.toast(`Nível ${DIFFS[o.difficulty].label}: o inimigo ataca quando reunir tropas. Fique atento!`, 5000);
     } else this.hud.toast('Partida online 1x1 — destrua a base do seu amigo!', 4500);
     if (!o.mission) this.hud.toast('Clique numa construção/unidade para evoluir ★ · Atalhos: A atacar, S parar, U evoluir, H base, Espaço alerta', 6500);
   }
@@ -741,7 +744,7 @@ export class GameView {
       this.cancelPlacement(); this.tgt = null; this.amove = false; this.sidebar.setAMove(false); this.sidebar.setMode(false, false);
       this.lineKind = kind; this.wallMode = true; this.wallBar.classList.remove('hidden'); sfx.click();
       this.wallBar.innerHTML = `${LINE_ICON[kind] ?? '🧱'} ${tr('Construção em linha: arraste o dedo para desenhar')} · <b>✖ ${tr('Sair')}</b>`;
-      this.hud.toast(`${tr(d.name)}: ◆ ${d.cost} / ${tr('trecho')}. ${tr('Arraste para desenhar; toque para um trecho só.')}`, 3200);
+      this.hud.toast(`${tr(d.name)}: ${d.cost} ${tr('por trecho')}. ${tr('Arraste para desenhar; toque para um trecho só.')}`, 3200);
       return;
     }
     if (d.building) {
@@ -965,8 +968,9 @@ export class GameView {
   /** resposta falada da tropa selecionada */
   private ack(kind: 'sel' | 'move' | 'atk') {
     const u = this.selection.find(e => e.alive && !e.building && e.team === this.me); if (!u) return;
-    if (kind !== 'sel') { voice.say(kind); return; }
-    voice.say(u.def.category === 'infantry' ? 'selInf' : u.def.category === 'air' ? 'selAir' : 'selVeh');
+    const who = { faction: u.faction, cat: u.def.category };
+    if (kind !== 'sel') { voice.say(kind, who); return; }
+    voice.say(u.def.category === 'infantry' ? 'selInf' : u.def.category === 'air' ? 'selAir' : 'selVeh', who);
   }
   private clearSelection() { this.selection = []; this.inspect = null; sfx.click(); }
 
@@ -1122,15 +1126,15 @@ export class GameView {
       this.hud.setInfo({
         title: e.def.name, stars: e.tech, maxStars: MAX_TECH, rank: !e.building ? VET_NAMES[e.vet - 1] : '', hp: e.hp, maxHp: e.maxHp,
         sub: !e.building ? `${e.kills} abates` : '',
-        upLabel: max ? 'Nível máximo' : `⬆ Evoluir todos ★${e.tech + 1} · ◆${cost}`,
-        canUp: !max && !needLab && cr >= cost, upNote: needLab ? 'Nível 3 exige Laboratório' : !e.building && !max && e.vet < 3 ? 'Mais abates = promoção automática' : '',
+        upLabel: max ? 'Nível máximo' : `Evoluir para nível ${e.tech + 1} por ${cost}`,
+        canUp: !max && !needLab && cr >= cost, upNote: needLab ? 'Nível 3 exige Centro de Pesquisa' : !e.building && !max && e.vet < 3 ? 'Mais abates = promoção automática' : '',
         canSell, enemy: false,
       });
     } else {
       const hp = sel.reduce((s, e) => s + e.hp, 0), mhp = sel.reduce((s, e) => s + e.maxHp, 0);
       this.hud.setInfo({
         title: `${sel.length} unidades`, stars: 0, maxStars: 0, rank: '', hp, maxHp: mhp, sub: '',
-        upLabel: ups.length ? `⬆ Evoluir ${ups.length} ${ups.length > 1 ? 'tipos' : 'tipo'} · ◆${total}` : 'Nada a evoluir', canUp: ups.length > 0 && cr >= Math.min(...ups.map(e => w.upgradeCost(e))),
+        upLabel: ups.length ? `Evoluir ${ups.length} ${ups.length > 1 ? 'tipos' : 'tipo'} por ${total}` : 'Nada a evoluir', canUp: ups.length > 0 && cr >= Math.min(...ups.map(e => w.upgradeCost(e))),
         upNote: '', canSell, enemy: false,
       });
     }
@@ -1186,7 +1190,17 @@ export class GameView {
     );
     this.hud.showPanel('Opções', 'Ajustes valem imediatamente, exceto os gráficos.<br><small>Atalhos: P patrulha · G guardar · L descer · E selecionar iguais · Q poder · R reparar · Ctrl+1–9 grupos</small>', btns);
   }
-  private exit() { this.opts.onExit(); }
+  private exit() {
+    // sair no meio de uma partida online conta como derrota
+    if (this.role !== 'solo' && !this.over) this.score('online', this.opts.mid ?? '', false, 0, 0);
+    this.opts.onExit();
+  }
+  /** manda o resultado ao ranking; devolve a linha "+20 pontos no ranking" (vazia quando não há perfil) */
+  private score(kind: 'skirmish' | 'mission' | 'online', ref: string, won: boolean, stars: number, best: number): string {
+    const secs = this.world.time, pts = Rank.award(kind, ref, won, stars, best, secs);
+    Rank.add({ kind, ref, won, stars, secs, kills: this.world.teams[this.me].kills });
+    return pts ? `<br><b>+${pts} pontos no ranking</b>` : '';
+  }
   private finish() {
     this.over = true;
     const win = this.world.winner !== null && this.world.isAlly(this.me, this.world.winner);
@@ -1198,17 +1212,19 @@ export class GameView {
     const ms = this.opts.mission;
     if (ms && this.runner) {
       const stars = win ? this.runner.stars() : 0, nx = nextMission(ms);
+      const pts = this.score('mission', ms.id, win, stars, Storage.data.campaign[ms.id] ?? 0);
       if (win) { Storage.completeMission(ms.id, stars); Achievements.campaign(); }
       const why = win ? (nx ? 'Missão cumprida! A próxima já está liberada.' : `Campanha concluída! ${FACTIONS[ms.faction].name} venceu a guerra.`) : (this.runner.reason || 'A missão falhou.');
       const btns = [] as { label: string; cls?: string; fn: () => void }[];
-      if (win && nx && this.opts.onNext) btns.push({ label: Purchases.isLocked(nx) ? `🔓 Desbloquear: ${nx.title}` : `▶ Próxima: ${nx.title}`, fn: () => this.opts.onNext!(nx) });
+      if (win && nx && this.opts.onNext) btns.push({ label: `▶ Próxima: ${nx.title}`, fn: () => this.opts.onNext!(nx) });
       if (win && !nx && DEMO) btns.push({ label: '🏁 Concluir demo', fn: () => this.exit() });
       if (!win) btns.push({ label: '↻ Tentar de novo', fn: () => this.opts.onNext?.(ms) });
       btns.push({ label: '☰ Campanha', fn: () => this.exit() });
-      this.hud.showPanel(win ? 'MISSÃO CUMPRIDA' : 'MISSÃO FALHOU', `${why}<br>${win ? '★'.repeat(stars) + '☆'.repeat(3 - stars) + ' · ' : ''}Tempo: ${Math.floor(t / 60)}m${String(t % 60).padStart(2, '0')}s · Baixas causadas: ${k}`, btns);
+      this.hud.showPanel(win ? 'MISSÃO CUMPRIDA' : 'MISSÃO FALHOU', `${why}<br>${win ? '★'.repeat(stars) + '☆'.repeat(3 - stars) + ' · ' : ''}Tempo: ${Math.floor(t / 60)}m${String(t % 60).padStart(2, '0')}s · Baixas causadas: ${k}${pts}`, btns);
       return;
     }
-    this.hud.showPanel(win ? 'VITÓRIA!' : 'DERROTA', `${win ? 'Todas as construções inimigas foram destruídas.' : 'Sua base foi destruída.'}<br>Tempo: ${Math.floor(t / 60)}m${String(t % 60).padStart(2, '0')}s · Baixas causadas: ${k}`, [
+    const pts = this.role === 'solo' ? this.score('skirmish', this.opts.difficulty, win, 0, 0) : this.score('online', this.opts.mid ?? '', win, 0, 0);
+    this.hud.showPanel(win ? 'VITÓRIA!' : 'DERROTA', `${win ? 'Todas as construções inimigas foram destruídas.' : 'Sua base foi destruída.'}<br>Tempo: ${Math.floor(t / 60)}m${String(t % 60).padStart(2, '0')}s · Baixas causadas: ${k}${pts}`, [
       { label: '⟲ Menu principal', fn: () => this.exit() },
     ]);
   }
@@ -1898,9 +1914,18 @@ export class GameView {
     const L = this.lights.find(l => l.t <= 0) ?? this.lights[0];
     if (L) { L.l.position.set(x, 38, y); L.l.intensity = 5 + s * 3; L.t = 0.22; }
     if (this.decals.length < 40) {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(10 * s, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(30 * s, 30 * s).rotateX(-Math.PI / 2).rotateY(rnd(0, 6.28)), new THREE.MeshBasicMaterial({ map: this.sootTex(), transparent: true, opacity: 0.5, depthWrite: false }));
       m.position.set(x, 0.5, y); m.renderOrder = 1; this.scene.add(m); this.decals.push({ m, t: 0 });
     }
+  }
+  /** fuligem de explosão: mancha irregular que some nas bordas */
+  private soot: THREE.CanvasTexture | null = null;
+  private sootTex() {
+    if (this.soot) return this.soot;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d')!;
+    const dab = (x: number, y: number, r: number, a: number) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(16,13,10,${a})`); g.addColorStop(1, 'rgba(16,13,10,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+    dab(64, 64, 44, 0.8); for (let i = 0; i < 26; i++) { const a = rnd(0, 6.28), d = rnd(10, 40); dab(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, rnd(7, 20), rnd(0.12, 0.4)); }
+    return (this.soot = new THREE.CanvasTexture(cv));
   }
   /** impacto: faíscas no aço, pó de tijolo na alvenaria, terra no chão */
   private hitSparks(x: number, y: number, m?: 'metal' | 'brick') {
@@ -1962,7 +1987,7 @@ export class GameView {
   /** Faixa de anúncio animada no centro da tela. */
   banner(text: string, cls = 'gold', go?: () => void) {
     const d = document.createElement('div');
-    d.className = 'banner ' + cls; d.textContent = text;
+    d.className = 'banner ' + cls; d.textContent = plain(tr(text));
     if (go) { d.classList.add('go'); d.addEventListener('pointerdown', ev => { ev.stopPropagation(); go(); d.remove(); }); }
     this.bannerHost.append(d);
     while (this.bannerHost.children.length > 3) this.bannerHost.firstElementChild?.remove();
@@ -2076,7 +2101,7 @@ export class GameView {
     const pulse = 0.5 + 0.5 * Math.sin(this.clock * R.pulse), sc = radius * R.size + R.gap + pulse * 1.5, a = this.clock * R.spin;
     this.selM.makeRotationY(a).scale(new THREE.Vector3(sc, 1, sc)).setPosition(x, 0.9, z);
     this.selRings.setMatrixAt(this.selN, this.selM);
-    this.selC.setHex(mine ? 0x7cfc9a : 0xff6b5e).multiplyScalar(R.glow * (0.7 + 0.3 * pulse)); // >1 → pega o bloom
+    this.selC.setHex(mine ? 0xece6d4 : 0xff6b5e).multiplyScalar(R.glow * (0.7 + 0.3 * pulse)); // >1 → pega o bloom
     this.selRings.setColorAt(this.selN, this.selC);
     this.selN++;
   }
@@ -2095,21 +2120,21 @@ export class GameView {
       }
       const d = DEFS[this.placing], ok = this.placeValid();
       this.ghost!.position.set((this.ghostT.x + d.w / 2) * TILE, 0, (this.ghostT.y + d.h / 2) * TILE);
-      this.poly(this.rectPoly(this.ghostT.x * TILE, this.ghostT.y * TILE, (this.ghostT.x + d.w) * TILE, (this.ghostT.y + d.h) * TILE), ok ? '#2ecc71' : '#e74c3c', 2.5, ok ? 'rgba(46,204,113,.22)' : 'rgba(231,76,60,.25)');
+      this.poly(this.rectPoly(this.ghostT.x * TILE, this.ghostT.y * TILE, (this.ghostT.x + d.w) * TILE, (this.ghostT.y + d.h) * TILE), ok ? '#b5c46b' : '#e74c3c', 2.5, ok ? 'rgba(181,196,107,.22)' : 'rgba(231,76,60,.25)');
       if (d.range > 0) this.poly(this.ringPoly((this.ghostT.x + d.w / 2) * TILE, (this.ghostT.y + d.h / 2) * TILE, d.range * TILE, 40), 'rgba(240,205,120,.8)', 1.4);
     }
     if (this.wallMode && this.wallPts.length) {
       const ok = this.wallPreview(); let n = 0;
-      this.wallPts.forEach(([tx, ty], i) => { if (ok[i]) n++; this.poly(this.rectPoly(tx * TILE + 1, ty * TILE + 1, (tx + 1) * TILE - 1, (ty + 1) * TILE - 1), ok[i] ? '#2ecc71' : '#e74c3c', 2, ok[i] ? 'rgba(46,204,113,.28)' : 'rgba(231,76,60,.28)'); });
+      this.wallPts.forEach(([tx, ty], i) => { if (ok[i]) n++; this.poly(this.rectPoly(tx * TILE + 1, ty * TILE + 1, (tx + 1) * TILE - 1, (ty + 1) * TILE - 1), ok[i] ? '#b5c46b' : '#e74c3c', 2, ok[i] ? 'rgba(181,196,107,.28)' : 'rgba(231,76,60,.28)'); });
       const [lx, ly] = this.wallPts[this.wallPts.length - 1], p = this.proj((lx + 0.5) * TILE, 20, (ly + 0.5) * TILE);
-      if (p.ok) { const c = this.octx, txt = `${n} trecho(s) · ◆ ${n * DEFS.wall.cost}`; c.font = '800 13px system-ui'; const tw = c.measureText(txt).width; c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(p.x - tw / 2 - 6, p.y - 30, tw + 12, 20); c.fillStyle = '#f2e8c8'; c.fillText(txt, p.x - tw / 2, p.y - 15); }
+      if (p.ok) { const c = this.octx, txt = `${n} ${tr(n > 1 ? 'trechos' : 'trecho')}, ${n * DEFS.wall.cost}`; c.font = "700 15px 'Barlow Semi Condensed', sans-serif"; const tw = c.measureText(txt).width; c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(p.x - tw / 2 - 6, p.y - 30, tw + 12, 20); c.fillStyle = '#f2e8c8'; c.fillText(txt, p.x - tw / 2, p.y - 15); }
     }
     for (const e of w.entities) {
       if (!e.alive || !w.isVisible(e)) continue;
       const r = this.ents.get(e.id); if (!r) continue;
       const sel = this.selection.includes(e) || this.inspect === e, mine = e.team === me, tcol = TEAM_COLORS[e.team];
       if (sel) {
-        const col = mine ? '#7cfc9a' : tcol.light;
+        const col = mine ? '#ece6d4' : tcol.light;
         if (e.building) this.brackets(this.rectPoly(e.tx * TILE - 1, e.ty * TILE - 1, (e.tx + e.def.w) * TILE + 1, (e.ty + e.def.h) * TILE + 1), col);
         else this.pushSelRing(r.fx ?? e.x, r.fz ?? e.y, e.radius, mine);
       }
@@ -2122,7 +2147,7 @@ export class GameView {
         if (showBar) {
           c.fillStyle = 'rgba(0,0,0,.78)'; c.fillRect(bx - 1.5, by - 1.5, bw + 3, 7);
           c.fillStyle = tcol.main; c.fillRect(bx - 1.5, by - 4, bw + 3, 2.5); // faixa na cor do slot
-          c.fillStyle = f > 0.5 ? '#4cd964' : f > 0.25 ? '#ffcc00' : '#ff3b30'; c.fillRect(bx, by, bw * f, 4);
+          c.fillStyle = f > 0.5 ? '#b5c46b' : f > 0.25 ? '#e3a93c' : '#d2422f'; c.fillRect(bx, by, bw * f, 4);
           if (sel && e.kind === 'harvester' && mine) { c.fillStyle = '#d9a441'; c.fillRect(bx, by + 6, bw * (e.cargo / 300), 2.5); }
         }
         for (let k = 1; k < e.tech; k++) { const px = bx + 4 + (k - 1) * 9, py = by - 5; c.fillStyle = '#e0b84a'; c.beginPath(); c.moveTo(px, py - 4); c.lineTo(px + 3.5, py); c.lineTo(px, py + 4); c.lineTo(px - 3.5, py); c.closePath(); c.fill(); }
@@ -2146,12 +2171,12 @@ export class GameView {
       const p1 = this.proj(tx, 1, ty);
       if (!p1.ok) continue;
       c.save();
-      c.strokeStyle = isAtk ? 'rgba(255, 90, 70, 0.75)' : 'rgba(124, 252, 154, 0.65)';
+      c.strokeStyle = isAtk ? 'rgba(255, 90, 70, 0.75)' : 'rgba(236, 230, 212, 0.7)';
       c.lineWidth = 1.6;
       c.setLineDash([6, 5]);
       c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke();
       c.setLineDash([]);
-      c.fillStyle = isAtk ? '#ff5a46' : '#7cfc9a';
+      c.fillStyle = isAtk ? '#ff5a46' : '#ece6d4';
       c.beginPath(); c.arc(p1.x, p1.y, 3.2, 0, Math.PI * 2); c.fill();
       let pq = p1; for (const q of u.queue) { const p2 = this.proj(q.x, 1, q.y); if (!p2.ok) break; c.setLineDash([3, 5]); c.beginPath(); c.moveTo(pq.x, pq.y); c.lineTo(p2.x, p2.y); c.stroke(); c.beginPath(); c.arc(p2.x, p2.y, 2.6, 0, 6.29); c.fill(); pq = p2; }
       c.restore();
@@ -2174,7 +2199,7 @@ export class GameView {
     if (this.box) {
       const b = this.box;
       c.fillStyle = 'rgba(124,252,154,.12)'; c.fillRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0));
-      c.strokeStyle = '#7cfc9a'; c.lineWidth = 1.5; c.strokeRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0));
+      c.strokeStyle = '#ece6d4'; c.lineWidth = 1.5; c.strokeRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0));
     }
   }
 }

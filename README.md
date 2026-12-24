@@ -13,47 +13,30 @@
 
 </div>
 
-## 🎮 O jogo
+![Frente de Ferro](store/graficos/banner-1024x500.png)
 
-**Frente de Ferro** é um RTS (estratégia em tempo real) de bases feito para o toque. Você constrói a base, coleta Cristal de Cobalto, treina tropas e destrói as construções do inimigo. Cada partida dura de 10 a 20 minutos.
+**[Jogar agora no navegador](https://bbrunno18.github.io/frente-de-ferro/)**
 
-Tudo é original: universo, facções, história, gráficos e sons (os gráficos e sons são gerados por código).
+## O jogo
 
-## 🛡️ Duas facções, dois jeitos de vencer
+Estratégia em tempo real ambientada em 1945, feita para o toque. Você ergue a base, toma poços de petróleo, treina tropas e destrói o inimigo em partidas de 10 a 20 minutos. É gratuito, sem anúncios e sem compras.
 
-| | **Vanguarda Solar** | **Sindicato Ferro** |
-|---|---|---|
-| Estilo | Blindados, energia e defesa | Velocidade, artilharia e pressão |
-| Vantagem | Mais blindagem e mais energia | Mais velocidade e alcance |
-| Tropa exclusiva | Tanque Prisma | Artilharia Pesada |
-| Superpoder | **Pulso Solar**, um feixe orbital em área | **Barragem de Artilharia**, uma chuva de obuses |
+- **Quatro exércitos:** Estados Unidos, Alemanha, União Soviética e Japão, cada um com veículo exclusivo e tropas que falam a própria língua.
+- **20 missões** com tutorial e **escaramuça** em 8 mapas.
+- **Quatro níveis:** Soldado, Sargento, Capitão e General.
+- **Online** com até 4 jogadores, por convite.
+- **Perfil do jogador** e ranking (o ranking aparece quando há servidor configurado, veja abaixo).
+- **Teste do aparelho e da conexão** nas configurações.
 
-## ✨ O que você encontra no jogo
+![Batalha](store/graficos/tela-3-batalha.png)
 
-- 🗺️ **Campanha com missões**, começando por um tutorial guiado ("Primeiro Contato").
-- 🤖 **Escaramuça contra IA**, com dificuldades diferentes e mapas gerados automaticamente.
-- 🌐 **Partidas online** entre jogadores.
-- 🏗️ **Economia e energia de verdade.** Sem energia, a produção cai pela metade e o radar desliga.
-- 🌳 **Árvore de tecnologia**, evolução de tropas em 3 níveis e veterania por abates.
-- 📖 **História com peso moral:** *quem poderia ter evitado a guerra?*
-- 🏆 **Conquistas** e efeitos sonoros gerados por código.
-- 📱 **Feito para o toque:** caixa de seleção, seleção do exército inteiro, zoom em pinça e minimapa. No computador, usa mouse e teclado.
-- 🚫 **Sem anúncios.**
+## Ranking
 
-## 💰 Modelo de negócio
-
-Baixar é grátis. As primeiras missões, a escaramuça e o online são gratuitos. A **Edição Completa** é uma compra única dentro do app e libera o restante da campanha e os conteúdos futuros.
-
-O mesmo código gera **dois apps**:
-
-| Versão | Para quê |
-|---|---|
-| **Completo** (`br.com.frentedeferro.rts`) | Google Play e App Store, com compra pela loja do aparelho e "Restaurar compras" |
-| **Demo** (`br.com.frentedeferro.demo`) | Teste fechado, TestFlight e envio a amigos |
+O servidor é um banco Postgres com funções próprias (`supabase/migrations/0001_ranking.sql`), que calculam os pontos. Rode essa migração em um projeto Supabase e defina `VITE_RANK_URL` e `VITE_RANK_KEY` (chave pública) no build. Sem isso, o perfil funciona só no aparelho.
 
 ## 🧱 Tecnologia
 
-TypeScript, Vite, Three.js, PeerJS (partidas online), Capacitor 7 (Android e iOS) e `cordova-plugin-purchase` (compra no app).
+TypeScript, Vite, Three.js, PeerJS (partidas online), Capacitor 7 (Android e iOS).
 
 ## 🚀 Como rodar
 

@@ -1,19 +1,26 @@
 import { sfx } from './Sfx';
 import { Storage } from '../systems/Storage';
 import { currentLang } from '../i18n';
+import type { Faction } from '../config';
+import { NAT } from './soundbank';
+import index from '../assets/voice/indice.json';
 
 /**
- * Locutor de campo e respostas das unidades. Em português usa falas gravadas (src/assets/voice: voz grave de
- * comandante para os avisos e voz de rádio para as tropas — geradas com Piper TTS, voz "edresson", CC BY 4.0);
- * em inglês, ou se a gravação faltar, usa a voz sintetizada do aparelho, o mais grave que ele permitir.
+ * Locutor de campo e respostas das unidades, só com falas gravadas (src/assets/voice, feitas por tools/som/vozes.py).
+ * O locutor fala o idioma do menu. As tropas respondem na língua do próprio exército (inglês, alemão, russo, japonês)
+ * ou, se o jogador preferir, em português. Se uma gravação faltar, entra a voz do aparelho.
  * Cada fala tem prioridade e intervalo mínimo para não virar falatório. Um bip de rádio antecede os avisos.
  */
 const files = import.meta.glob('../assets/voice/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const groups: Record<string, string[]> = {};
-for (const [path, url] of Object.entries(files)) (groups[path.split('/').pop()!.replace('.mp3', '').replace(/\d+$/, '')] ??= []).push(url);
-void sfx.loadFiles(groups);
+const asked = new Set<string>();
+/** baixa um pacote de falas (uma vez só): "locutor-pt", "tropas-de"… */
+function need(pack: string) {
+  if (asked.has(pack)) return; asked.add(pack);
+  const url = files[`../assets/voice/${pack}.mp3`], idx = (index as Record<string, Record<string, number[][]>>)[pack];
+  if (url && idx) void sfx.loadPack(url, idx, 'v_');
+}
 /** volume das falas gravadas: avisos do locutor e respostas das tropas */
-export const VOICE_MIX = { narrator: 1.0, troops: 0.75 };
+export const VOICE_MIX = { narrator: 1.1, troops: 0.72 };
 type Line = { pt: string[]; en: string[]; prio: number; cd: number; radio?: boolean };
 const L: Record<string, Line> = {
   built: { pt: ['Construção concluída.', 'Obra concluída.'], en: ['Construction complete.'], prio: 2, cd: 2, radio: true },
@@ -35,12 +42,9 @@ const L: Record<string, Line> = {
   win: { pt: ['Missão cumprida.', 'Vitória.'], en: ['Mission accomplished.'], prio: 5, cd: 1, radio: true },
   lose: { pt: ['Missão fracassada.'], en: ['Mission failed.'], prio: 5, cd: 1, radio: true },
   airfull: { pt: ['Aeródromo lotado.'], en: ['Airfield full.'], prio: 2, cd: 6, radio: true },
-  // respostas das tropas
-  selInf: { pt: ['Às ordens!', 'Pronto, comandante!', 'Na escuta.', 'Fala, comandante.', 'Pelotão em posição.', 'Qual é o alvo?'], en: ['Yes, sir!', 'Ready, commander!', 'Standing by.'], prio: 0, cd: 1.4 },
-  selVeh: { pt: ['Blindado em posição.', 'Motores ligados.', 'Aguardando ordens.', 'Canhão carregado.', 'Tripulação pronta.'], en: ['Armor in position.', 'Engines running.', 'Awaiting orders.'], prio: 0, cd: 1.4 },
-  selAir: { pt: ['Piloto na escuta.', 'Pronto para decolar.', 'Céu limpo, comandante.'], en: ['Pilot standing by.', 'Ready for takeoff.'], prio: 0, cd: 1.4 },
-  move: { pt: ['Em movimento!', 'Entendido.', 'Positivo.', 'A caminho.', 'Avançando!', 'Vamos, vamos!'], en: ['Moving out!', 'Understood.', 'Affirmative.', 'On my way.'], prio: 0, cd: 1.2 },
-  atk: { pt: ['Fogo à vontade!', 'Atacando!', 'Alvo confirmado.', 'Abrir fogo!', 'Acabem com eles!', 'Pela vitória!'], en: ['Open fire!', 'Attacking!', 'Target confirmed.'], prio: 0, cd: 1.2 },
+  // respostas das tropas (as falas gravadas ficam em grupos como selInfDE, moveVehSU, atkAirJP)
+  selInf: { pt: ['Às ordens!'], en: ['Yes, sir!'], prio: 0, cd: 1.6 }, selVeh: { pt: ['Aguardando ordens.'], en: ['Awaiting orders.'], prio: 0, cd: 1.6 }, selAir: { pt: ['Piloto na escuta.'], en: ['Pilot standing by.'], prio: 0, cd: 1.6 },
+  move: { pt: ['Em movimento!'], en: ['Moving out!'], prio: 0, cd: 1.4 }, atk: { pt: ['Atacar!'], en: ['Attack!'], prio: 0, cd: 1.4 },
 };
 
 class VoiceImpl {
@@ -60,9 +64,13 @@ class VoiceImpl {
     this.voice = vs.find(v => /br/i.test(v.lang) && /(male|masculin|daniel|felipe|ricardo|reed|eddy|rocko)/i.test(v.name))
       ?? vs.find(v => /br|us/i.test(v.lang)) ?? vs[0] ?? null;
   }
+  /** deixa prontas as falas do locutor e, na partida, as do exército do jogador */
+  prepare(f?: Faction) { need(currentLang() === 'en' ? 'locutor-en' : 'locutor-pt'); if (f) need('tropas-' + this.nat(f).toLowerCase()); }
+  private nat(f: Faction) { return Storage.data.troopLang === 'mine' ? (currentLang() === 'en' ? 'US' : 'PT') : NAT[f]; }
   enabled() { return Storage.data.voice !== false && !Storage.data.muted && sfx.volume > 0; }
 
-  say(key: string) {
+  /** `who`: tropa que responde (nação e tipo); sem ele, é o locutor */
+  say(key: string, who?: { faction: Faction; cat: string }) {
     const ln = L[key]; if (!ln || !this.enabled()) return;
     const now = performance.now() / 1000;
     if (now - (this.last.get(key) ?? -99) < ln.cd) return;
@@ -70,13 +78,14 @@ class VoiceImpl {
     if (speaking && ln.prio <= this.curPrio) return; // não atropela fala mais importante
     if (speaking && this.ok) speechSynthesis.cancel();
     this.last.set(key, now);
-    if (currentLang() !== 'en') {
-      if (ln.radio) sfx.radio();
-      const dur = sfx.speak(key, 1.1 * (ln.prio === 0 ? VOICE_MIX.troops : VOICE_MIX.narrator), ln.radio ? 0.14 : 0);
-      if (dur > 0) { this.curPrio = ln.prio; this.busyUntil = now + dur; return; }
-    }
-    const opts = currentLang() === 'en' ? ln.en : ln.pt, text = opts[Math.floor(Math.random() * opts.length)];
+    const en = currentLang() === 'en';
     if (ln.radio) sfx.radio();
+    const kind = who?.cat === 'infantry' ? 'Inf' : who?.cat === 'air' ? 'Air' : 'Veh', nat = who ? this.nat(who.faction) : '';
+    this.prepare(who?.faction);
+    const dur = sfx.speak(who ? (key.startsWith('sel') ? 'sel' : key) + kind + nat : en ? key + 'EN' : key, who ? VOICE_MIX.troops : VOICE_MIX.narrator, ln.radio ? 0.14 : 0);
+    if (dur > 0) { this.curPrio = ln.prio; this.busyUntil = now + dur; return; }
+    if (who) return; // pacote ainda baixando: a tropa responde na próxima ordem
+    const opts = currentLang() === 'en' ? ln.en : ln.pt, text = opts[Math.floor(Math.random() * opts.length)];
     if (!this.ok) return;
     const u = new SpeechSynthesisUtterance(text);
     if (!this.voice) this.pickVoice();

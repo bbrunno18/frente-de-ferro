@@ -1,0 +1,101 @@
+/* ===== Painéis da partida =====
+   Mesma identidade do menu: chapa verde-oliva pintada, giz e estêncil. Sem brilho, sem chanfro, sem neon:
+   a cor forte fica para o que pede ação (vermelho = perigo, giz = escolhido). */
+#app { --chalk: #ece6d4; --khaki: #c8bd98; --olive: #2c3020; --olive-2: #3d4229; --olive-3: #565c38; --deep: #1a1d13; --red: #b3281e; --amber: #e3a93c;
+  --stencil: 'Stardos Stencil', 'Stencil', Georgia, serif; --text: 'Barlow Semi Condensed', 'Arial Narrow', system-ui, sans-serif; }
+#app #sidebar, #app .hud, #app .fab, #app .mission, #app .banners, #app .wallbar, .tip, .os-toast { font-family: var(--text); font-weight: 500; color: var(--chalk); }
+.gl { width: 1.2em; height: 1.2em; display: block; flex: none; }
+
+/* barra lateral */
+#app #sidebar { background: var(--olive); border: 0; box-shadow: -10px 0 26px rgba(0,0,0,.45); gap: 8px; padding: 10px; scrollbar-width: none; }
+#app .sb-top { gap: 8px; }
+#app .credits { height: 42px; padding: 0 12px; gap: 9px; background: var(--deep); border: 0; border-radius: 0; box-shadow: none; color: var(--chalk); text-shadow: none; font: 700 clamp(22px, 3.6vh, 30px)/1 var(--stencil); font-variant-numeric: tabular-nums; }
+#app .credits .gl { width: 20px; height: 20px; color: var(--khaki); }
+#app .mini { width: 42px; height: 42px; display: grid; place-items: center; background: var(--olive-3); border: 0; border-radius: 0; box-shadow: none; color: var(--chalk); font-size: 18px; }
+#app .mini:hover { background: #687047; }
+#app .radar-row { height: clamp(96px, 29vh, 190px); }
+#app .radar-slot { background: var(--deep); border: 0; border-radius: 0; box-shadow: none; } #app .radar-slot::after { content: none; }
+#app .minimap { image-rendering: auto; width: auto; height: auto; max-width: 100%; max-height: 100%; }
+#app .power-row { display: grid; gap: 4px; }
+#app .power-text { display: flex; justify-content: space-between; font: 500 15px/1.1 var(--text); letter-spacing: 0; color: var(--khaki); text-align: left; } #app .power-text b { color: var(--chalk); font-variant-numeric: tabular-nums; }
+#app .power-text.low, #app .power-text.low b { color: #f08a7e; animation: none; }
+#app .power { width: auto; height: 7px; border: 0; border-radius: 0; background: var(--deep); box-shadow: none; display: block; }
+#app .power-fill { height: 100%; background: var(--khaki); transition: width .25s; } #app .power-fill.low { background: var(--red); animation: blink 1s infinite; }
+
+/* abas e itens de produção */
+#app .tabs { gap: 0; padding: 0; background: var(--deep); }
+#app .tabs button { flex: 1 1 auto; min-height: 44px; justify-content: center; gap: 2px; padding: 4px 0; clip-path: none; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--khaki); }
+#app .tabs button:hover { color: var(--chalk); } #app .tabs button.active { background: var(--chalk); color: var(--deep); box-shadow: none; }
+#app .tabs button span svg { width: 22px; height: 22px; } #app .tabs button span svg path[fill] { fill: var(--deep); } #app .tabs button.active span svg path[fill] { fill: var(--chalk); }
+#app .tabs button i { padding: 0 2px; font: 500 12px/1 var(--text); letter-spacing: 0; }
+#app .lists { margin: 0; padding: 0; background: none; border: 0; box-shadow: none; scrollbar-color: var(--olive-3) transparent; }
+#app .items { gap: 6px; }
+#app .item { clip-path: none; border: 0; border-radius: 0; background: var(--deep); box-shadow: none; align-items: stretch; transition: background .12s; }
+#app .item:hover { background: #262a1b; box-shadow: none; } #app .item:hover .icon { filter: brightness(1.12); }
+#app .item .nm { padding: 6px 6px 0; font: 700 clamp(12px, 1.75vh, 15px)/1.08 var(--text); letter-spacing: 0; text-transform: none; color: var(--chalk); }
+#app .item .cost { padding: 1px 6px 7px; font: 500 clamp(13px, 1.8vh, 15px)/1.15 var(--text); color: var(--khaki); font-variant-numeric: tabular-nums; } #app .item.poor .cost { color: #f08a7e; }
+#app .item .shade { background: rgba(20,22,14,.78); border: 0; box-shadow: none; }
+#app .item .tag { top: 6px; font: 700 16px/1 var(--text); color: var(--chalk); text-shadow: 0 1px 4px #000; display: grid; justify-items: center; } #app .item .tag .gl { width: 18px; height: 18px; color: var(--khaki); }
+#app .item .badge { top: 5px; right: 6px; min-width: 20px; padding: 2px 5px; font: 700 15px/1.1 var(--text); color: var(--deep); background: var(--chalk); text-shadow: none; text-align: center; } #app .item .badge:empty { display: none; }
+#app .item .cancel { bottom: auto; top: 5px; left: 5px; right: auto; width: 24px; height: 24px; padding: 6px; background: var(--red); border: 0; border-radius: 0; line-height: 1; } #app .item .cancel .gl { width: 12px; height: 12px; }
+#app .item.locked, #app .item.busy { filter: none; opacity: 1; } #app .item.locked .icon, #app .item.busy .icon { opacity: .3; filter: grayscale(1); } #app .item.locked .nm, #app .item.locked .cost, #app .item.busy .nm, #app .item.busy .cost { color: #8b8768; }
+#app .item.ready { background: var(--chalk); box-shadow: none; } #app .item.ready .nm, #app .item.ready .cost { color: var(--deep); } #app .item.ready .tag { font-size: 18px; animation: blink 1s infinite; color: var(--chalk); }
+#app .item.hl, #app .tabs button.hl { outline: 3px solid var(--amber); outline-offset: -3px; animation: none; }
+
+/* ordens sobre o mapa */
+#app #game > .actions.fab { gap: 4px; left: calc(env(safe-area-inset-left) + 10px); top: calc(env(safe-area-inset-top) + 10px); }
+#app #game > .actions.fab button { height: 42px; min-height: 42px; min-width: 126px; padding: 0 14px 0 11px; gap: 10px; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; background: rgba(26,29,19,.84); color: var(--khaki); font-size: 17px; }
+#app #game > .actions.fab button i { font: 700 16px/1 var(--text); letter-spacing: 0; text-transform: none; color: var(--chalk); }
+#app #game > .actions.fab button:hover { background: var(--olive-3); }
+#app #game > .actions.fab button.on, #app #game > .actions.fab button.sp.ready { background: var(--chalk); color: var(--deep); box-shadow: none; animation: none; } #app #game > .actions.fab button.on i, #app #game > .actions.fab button.sp.ready i { color: var(--deep); }
+#app #game > .actions.fab button.sp { height: 46px; min-height: 46px; } #app #game > .actions.fab button.sp.off { opacity: 1; } #app #game > .actions.fab button.sp.off i { color: var(--khaki); }
+
+/* avisos e faixas */
+#app .toasts { top: calc(env(safe-area-inset-top) + 12px); gap: 5px; }
+#app .toast { padding: 7px 16px 8px; border: 0; border-radius: 0; background: rgba(26,29,19,.88); font: 500 17px/1.25 var(--text); color: var(--chalk); }
+#app .banner { font: 700 clamp(20px, min(5.4vh, 6vw), 44px)/1.05 var(--stencil); letter-spacing: 0; text-transform: none; color: var(--chalk); text-shadow: 0 2px 14px rgba(0,0,0,.75); padding: 8px 60px 10px; background: linear-gradient(90deg, transparent, rgba(26,29,19,.82) 22%, rgba(26,29,19,.82) 78%, transparent); text-align: center; }
+#app .banner.big { font-size: clamp(30px, min(9vh, 9vw), 76px); } #app .banner.red { color: #fff1ec; text-shadow: none; background: linear-gradient(90deg, transparent, rgba(150,30,20,.9) 22%, rgba(150,30,20,.9) 78%, transparent); } #app .banner.ok { color: var(--chalk); text-shadow: 0 2px 14px rgba(0,0,0,.75); }
+
+#app .banners { top: 20%; } #app #game:has(.overlay:not(.hidden)) .banners { top: calc(env(safe-area-inset-top) + 6px); z-index: 30; } #app #game:has(.overlay:not(.hidden)) .banners .banner { font-size: 22px; padding: 6px 44px 7px; }
+
+/* cartão da seleção, construção e muro */
+#app .info { width: min(280px, 44%); padding: 12px 14px 14px; background: rgba(44,48,32,.95); border: 0; border-radius: 0; box-shadow: 0 10px 28px rgba(0,0,0,.4); } #app .info.enemy { box-shadow: inset 4px 0 0 var(--red), 0 10px 28px rgba(0,0,0,.4); }
+#app .info .ih b { font: 700 20px/1.1 var(--stencil); } #app .stars { color: var(--amber); font-size: 14px; } #app .stars u { color: #5c5f42; }
+#app .info .ih .x { width: 34px; height: 34px; margin: -7px -9px -7px 0; display: grid; place-items: center; border-radius: 0; background: none; color: var(--khaki); font-size: 12px; } #app .info .ih .x:hover { color: var(--chalk); }
+#app .info .hpbar { height: 7px; margin: 9px 0 6px; border: 0; border-radius: 0; background: var(--deep); } #app .info .meta, #app .info .note { font-size: 15px; line-height: 1.3; color: var(--khaki); }
+#app .info .ib { gap: 6px; margin-top: 10px; } #app .info .ib button { min-height: 42px; padding: 6px 10px; border-radius: 0; background: var(--chalk); color: var(--deep); font: 700 15px/1.1 var(--text); }
+#app .info .ib button.rp, #app .info .ib button.sl { flex: 0 0 44px; display: grid; place-items: center; background: var(--olive-3); color: var(--chalk); font-size: 16px; } #app .info .ib button:disabled { opacity: 1; background: var(--olive-2); color: #8b8768; }
+#app .placebar { padding: 8px 8px 8px 16px; gap: 6px; border: 0; border-radius: 0; background: rgba(44,48,32,.96); font: 700 18px var(--text); } #app .placebar span { margin-right: 10px; } #app .placebar button { min-height: 44px; padding: 8px 20px; border-radius: 0; font: 700 16px var(--text); }
+#app .placebar .ok { background: var(--chalk); color: var(--deep); } #app .placebar .ok:disabled { background: var(--olive-2); color: #8b8768; } #app .placebar .no { background: var(--olive-3); color: var(--chalk); }
+#app .wallbar { padding: 11px 18px; border: 0; border-radius: 0; background: rgba(44,48,32,.96); box-shadow: none; font: 700 16px var(--text); color: var(--chalk); } #app .wallbar b { color: var(--khaki); }
+
+/* missão */
+#app .mission { width: min(330px, 46vw); padding: 12px 14px 13px; border: 0; border-radius: 0; background: rgba(26,29,19,.84); box-shadow: none; font-size: 16px; line-height: 1.3; }
+#app .mission .mh { font: 700 19px/1.15 var(--stencil); color: var(--chalk); margin-bottom: 6px; } #app .mission .mh b { color: var(--khaki); } #app .mission .mtm, #app .mission li em { color: var(--amber); }
+#app .mission li { gap: 8px; padding: 2px 0; color: var(--khaki); } #app .mission li.cur { color: var(--chalk); font-weight: 500; } #app .mission li.ok, #app .mission li.ok i { color: #a9b665; }
+#app .mission .mtip { margin-top: 9px; padding: 8px 10px; border: 0; border-radius: 0; background: var(--chalk); color: var(--deep); font-weight: 500; }
+
+/* pausa, opções e fim de partida */
+#app .overlay { background: rgba(20,22,14,.62); }
+#app .overlay .panel { min-width: min(420px, 90%); max-width: 560px; padding: clamp(18px, 4vh, 32px) clamp(20px, 3vw, 36px); border: 0; border-radius: 0; background: var(--olive); box-shadow: 0 24px 70px rgba(0,0,0,.55); text-align: left; scrollbar-width: thin; }
+#app .overlay h2 { margin: 0 0 10px; font: 700 clamp(30px, 7vh, 52px)/1 var(--stencil); letter-spacing: 0; text-transform: none; color: var(--chalk); } #app .overlay p { margin: 0 0 18px; font-size: 18px; line-height: 1.45; color: var(--khaki); } #app .overlay p b { color: var(--chalk); } #app .overlay p small { font-size: 15px; }
+#app .overlay .btns { justify-content: flex-start; gap: 8px; } #app .overlay .btns button { min-height: 46px; padding: 9px 20px; border: 0; border-radius: 0; background: var(--olive-3) !important; color: var(--chalk) !important; box-shadow: none; font: 700 17px var(--text); }
+#app .overlay .btns button:hover { background: #687047 !important; } #app .overlay .btns .go { background: var(--chalk) !important; color: var(--deep) !important; } #app .overlay .btns .go:hover { background: #fffaf0 !important; } #app .overlay .btns .danger { background: var(--red) !important; }
+
+/* dicas */
+.tip { --chalk: #ece6d4; --khaki: #c8bd98; font-family: 'Barlow Semi Condensed', 'Arial Narrow', system-ui, sans-serif; max-width: 270px; padding: 12px 14px; background: rgba(26,29,19,.97); border: 0; border-radius: 0; box-shadow: 0 12px 30px rgba(0,0,0,.5); font-size: 15px; line-height: 1.35; }
+.tip .tn { font: 700 19px/1.15 'Stardos Stencil', Georgia, serif; color: var(--chalk); margin-bottom: 4px; } .tip .td { color: var(--khaki); margin-bottom: 7px; } .tip .ts { color: var(--khaki); } .tip .ts b { color: var(--chalk); font-weight: 700; } .tip .tg { color: #b5c46b; font-size: 15px; } .tip .tb, .tip .tr { color: #f08a7e; font-size: 15px; } .tip .tn.ally { color: #b5c46b; } .tip .tn.foe { color: #f08a7e; } .tip .tv { color: #e3a93c; }
+.os-toast { background: #2c3020; border: 0; border-radius: 0; font: 700 16px 'Barlow Semi Condensed', system-ui, sans-serif; }
+#app.playing #game::after { content: none; }
+
+/* celular deitado: barra compacta */
+html[data-short='1'][data-orient='landscape'] #app #sidebar { width: 25%; min-width: 188px; max-width: 236px; padding: 6px; gap: 5px; }
+html[data-short='1'][data-orient='landscape'] #app .credits { height: 36px; font-size: 21px; padding: 0 9px; } html[data-short='1'][data-orient='landscape'] #app .mini { width: 40px; height: 36px; }
+html[data-short='1'][data-orient='landscape'] #app .radar-row { height: clamp(78px, 27vh, 112px); } html[data-short='1'][data-orient='landscape'] #app .power-text { font-size: 13px; } html[data-short='1'][data-orient='landscape'] #app .power { height: 5px; }
+html[data-short='1'][data-orient='landscape'] #app .tabs button { min-height: 40px; } html[data-short='1'][data-orient='landscape'] #app .item .nm { font-size: 13px; padding-top: 4px; } html[data-short='1'][data-orient='landscape'] #app .item .cost { padding-bottom: 5px; }
+html[data-short='1'][data-orient='landscape'] #app #game > .actions.fab button { height: 40px; min-height: 40px; min-width: 112px; font-size: 16px; } html[data-short='1'][data-orient='landscape'] #app #game > .actions.fab button i { font-size: 15px; }
+html[data-short='1'][data-orient='landscape'] #app .toasts { left: 64%; width: 60%; } html[data-short='1'][data-orient='landscape'] #app .info { padding: 9px 12px 10px; } html[data-short='1'][data-orient='landscape'] #app .item .tag { top: 34px; } html[data-short='1'][data-orient='landscape'] #app .toast { font-size: 15px; padding: 5px 12px 6px; }
+/* em pé: painel embaixo */
+html[data-orient='portrait'] #app #sidebar { box-shadow: 0 -10px 26px rgba(0,0,0,.4); height: clamp(236px, 36%, 420px); padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+html[data-orient='portrait'] #app.playing #sidebar { gap: 7px 9px; grid-template-rows: auto minmax(0, 1fr) auto; } html[data-orient='portrait'] #app #sidebar .power-row { grid-area: ptext; } html[data-orient='portrait'] #app #sidebar .lists { margin: 0; min-height: 0; } html[data-orient='portrait'] #app .radar-row { height: auto; min-height: 0; } html[data-orient='portrait'] #app #sidebar .power-text { grid-area: auto; } html[data-orient='portrait'] #app .credits .gl { display: none; } html[data-orient='portrait'] #app .credits { min-width: 0; padding: 0 9px; font-size: 20px; } html[data-orient='portrait'] #app .mini { flex: none; width: 40px; } html[data-orient='portrait'] #app .toasts { left: auto; right: 10px; transform: none; width: auto; max-width: 62%; align-items: flex-end; } html[data-orient='portrait'] #app .items { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+@media (prefers-reduced-motion: reduce) { #app .item.ready .tag, #app .power-fill.low { animation: none; } }

@@ -34,7 +34,8 @@ export function defaultSlots(f0: Faction, f1: Faction, d: Difficulty = 'normal')
 }
 export type Armor = 'inf' | 'veh' | 'bld' | 'air';
 export type Faction = 'solar' | 'ferro' | 'boreal' | 'viboras';
-export type Difficulty = 'easy' | 'normal' | 'hard';
+/** níveis com nome de patente: Soldado, Sargento, Capitão e General */
+export type Difficulty = 'easy' | 'normal' | 'hard' | 'death';
 export type Category = 'structure' | 'infantry' | 'vehicle' | 'air';
 export type ProjectileKind = 'bullet' | 'rocket' | 'shell' | 'laser';
 export type Targets = 'ground' | 'air' | 'both';
@@ -185,11 +186,13 @@ export const FACTIONS: Record<Faction, FactionDef> = {
 };
 
 /** A IA ataca quando o exército pronto atinge um tamanho — sem cronômetro. */
-export interface DiffDef { label: string; need: number; growth: number; frac: number; speed: number; income: number; think: number }
+/** `sub`: explicação curta no menu; `flank`: divide o ataque em duas frentes; `grace`: segundos de paz antes do 1º ataque (só na escaramuça); `cap`: ondas do tamanho mínimo */
+export interface DiffDef { label: string; sub: string; flank?: boolean; cap?: boolean; grace: number; need: number; growth: number; frac: number; speed: number; income: number; think: number }
 export const DIFFS: Record<Difficulty, DiffDef> = {
-  easy: { label: 'Fácil', need: 9, growth: 2, frac: 0.7, speed: 0.75, income: 0.75, think: 2 },
-  normal: { label: 'Normal', need: 7, growth: 2, frac: 0.85, speed: 1, income: 1, think: 1 },
-  hard: { label: 'Difícil', need: 6, growth: 2, frac: 1, speed: 1.25, income: 1.25, think: 0.7 },
+  easy: { label: 'Soldado', sub: 'Fácil', grace: 210, cap: true, need: 6, growth: 1.5, frac: 0.7, speed: 0.75, income: 0.75, think: 2 },
+  normal: { label: 'Sargento', sub: 'Médio', grace: 130, need: 7, growth: 2, frac: 0.85, speed: 1, income: 1, think: 1 },
+  hard: { label: 'Capitão', sub: 'Difícil', grace: 80, need: 8, growth: 2, frac: 1, speed: 1.4, income: 1.45, think: 0.6 },
+  death: { label: 'General', sub: 'Morte', flank: true, grace: 25, need: 6, growth: 1, frac: 1, speed: 1.8, income: 2, think: 0.4 },
 };
 
 /** grama, deserto, neve (pinheiros) e outono (bosque); `town` troca os obstáculos por casas de barro */
@@ -223,6 +226,8 @@ export interface MatchOpts {
   mission?: import('./campaign/missions').Mission;
   onNext?: (m: import('./campaign/missions').Mission) => void;
   net?: import('./systems/Net').NetSession;
+  /** código desta partida online: os dois lados o informam ao ranking */
+  mid?: string;
   onExit: () => void;
 }
 

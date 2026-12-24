@@ -13,7 +13,7 @@ export type NetMsg =
   /** convidado → host: escolhe a própria facção e aliança */
   | { t: 'pick'; faction: Faction; alliance: number }
   /** host → cada convidado: inicia a partida (cada um recebe o seu `you`) */
-  | { t: 'start'; mapId: string; mapSize: MapSize; slots: Slot[]; you: Team; credits?: number; noSuper?: boolean; noFog?: boolean }
+  | { t: 'start'; mid?: string; mapId: string; mapSize: MapSize; slots: Slot[]; you: Team; credits?: number; noSuper?: boolean; noFog?: boolean }
   | { t: 'full' }
   | { t: 'cmd'; c: Cmd }
   | { t: 'snap'; s: Snapshot }
@@ -36,9 +36,9 @@ const idOf = (code: string) => `ffr-${code.toUpperCase()}`;
  * Sem isso usa o servidor público do PeerJS (só para testes). Testes locais: ?ph=host&pp=porta&ps=1.
  */
 const ENV = (import.meta as unknown as { env: Record<string, string | undefined> }).env;
-function peerOptions(): PeerOptions {
-  const q = new URLSearchParams(location.search);
-  const ice: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }];
+export const ICE: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }];
+export function peerOptions(): PeerOptions {
+  const q = new URLSearchParams(location.search), ice = [...ICE];
   if (ENV.VITE_TURN_URL) ice.push({ urls: ENV.VITE_TURN_URL.split(','), username: ENV.VITE_TURN_USER, credential: ENV.VITE_TURN_PASS });
   const o: PeerOptions = { debug: 0, config: { iceServers: ice } };
   const host = q.get('ph') ?? ENV.VITE_PEER_HOST;

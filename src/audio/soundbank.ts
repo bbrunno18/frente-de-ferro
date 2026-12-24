@@ -32,7 +32,7 @@ export const SND: Record<string, Snd> = {
 };
 export const sndOf = (group: string): Snd => SND[group] ?? SND[group.replace(/(US|DE|SU|JP)$/, '')] ?? s('misc', 0.7, 1, 0.1, 40);
 
-const NAT: Record<Faction, string> = { solar: 'US', ferro: 'DE', boreal: 'SU', viboras: 'JP' };
+export const NAT: Record<Faction, string> = { solar: 'US', ferro: 'DE', boreal: 'SU', viboras: 'JP' };
 /** chance de um fuzileiro soltar uma rajada de submetralhadora (MP40, PPSh…) em vez do tiro de fuzil */
 const SMG_MIX: Record<Faction, number> = { solar: 0.15, ferro: 0.28, boreal: 0.35, viboras: 0.08 };
 
