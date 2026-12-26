@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { REALISM } from './Realism';
 
 /**
  * Névoa de guerra dentro da iluminação: cada material escurece o próprio pixel conforme o mapa de visão,
@@ -22,18 +23,25 @@ const U = {
   fowMap: { value: null as THREE.Texture | null },
   fowSize: { value: new THREE.Vector2(1, 1) },
   fowK: { value: new THREE.Vector4(1, 1, 1, 0) }, // w = ligado
+  /** bruma rasteira: cor · (densidade, altura, tamanho dos bancos, tempo) */
+  mistC: { value: new THREE.Color() }, mistK: { value: new THREE.Vector4(0, 1, 1, 0) },
 };
 
 const C = THREE.ShaderChunk as unknown as Record<string, string>;
 if (!C.fog_vertex.includes('vFow')) {
-  C.fog_pars_vertex += '\n#ifdef USE_FOG\n\tvarying vec2 vFow;\n#endif\n';
-  C.fog_vertex += '\n#ifdef USE_FOG\n\tvFow = (cameraPosition + mvPosition.xyz * mat3(viewMatrix)).xz;\n#endif\n';
-  C.fog_pars_fragment += '\n#ifdef USE_FOG\n\tvarying vec2 vFow;\n\tuniform sampler2D fowMap;\n\tuniform vec2 fowSize;\n\tuniform vec4 fowK;\n#endif\n';
+  C.fog_pars_vertex += '\n#ifdef USE_FOG\n\tvarying vec3 vFow;\n#endif\n';
+  C.fog_vertex += '\n#ifdef USE_FOG\n\tvFow = cameraPosition + mvPosition.xyz * mat3(viewMatrix);\n#endif\n';
+  C.fog_pars_fragment += '\n#ifdef USE_FOG\n\tvarying vec3 vFow;\n\tuniform sampler2D fowMap;\n\tuniform vec2 fowSize;\n\tuniform vec4 fowK, mistK;\n\tuniform vec3 mistC;\n\tfloat mH(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }\n\tfloat mN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mH(i), mH(i + vec2(1.0, 0.0)), f.x), mix(mH(i + vec2(0.0, 1.0)), mH(i + vec2(1.0, 1.0)), f.x), f.y); }\n#endif\n';
   C.fog_fragment += `
 #ifdef USE_FOG
+	if (mistK.x > 0.001) { // bancos de bruma que correm rente ao chão: o alto dos prédios e das copas fica de fora
+		vec2 mP = vFow.xz * mistK.z + vec2(mistK.w, mistK.w * -0.45);
+		float mV = mN(mP) * 0.62 + mN(mP * 2.6 - vec2(mistK.w * 0.8, 0.0)) * 0.38;
+		gl_FragColor.rgb = mix(gl_FragColor.rgb, mistC, mistK.x * exp(-max(vFow.y, 0.0) / mistK.y) * smoothstep(0.3, 0.8, mV));
+	}
 	if (fowK.w > 0.5) {
-		vec2 fowV = texture2D(fowMap, vFow / fowSize).rg;
-		vec2 fowE = min(vFow, fowSize - vFow);
+		vec2 fowV = texture2D(fowMap, vFow.xz / fowSize).rg;
+		vec2 fowE = min(vFow.xz, fowSize - vFow.xz);
 		fowV *= smoothstep(${(-FOW.edge).toFixed(1)}, 0.0, min(fowE.x, fowE.y));
 		float fowL = dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11));
 		gl_FragColor.rgb = mix(mix(vec3(fowL), gl_FragColor.rgb, fowK.y) * fowK.x, gl_FragColor.rgb, fowV.r) * mix(vec3(0.82, 0.94, 1.12) * fowK.z, vec3(1.0), fowV.g);
@@ -60,7 +68,12 @@ export class FogOfWar {
     this.setOutput(linear);
   }
   /** com pós-processamento a conta é em luz linear; sem ele, já em sRGB (mesmo resultado visual) */
-  setOutput(linear: boolean) { const k = linear ? 0 : 1; U.fowK.value.set(FOW.dim[k], FOW.color, FOW.night[k], 1); }
+  setOutput(linear: boolean) { this.linear = linear; this.mist(this.mistCol, this.mistAmt); const k = linear ? 0 : 1; U.fowK.value.set(FOW.dim[k], FOW.color, FOW.night[k], 1); }
+  /** uniformes da visão, para efeitos de tela que também precisam escurecer fora dela */
+  readonly uniforms = U;
+  private linear = true; private mistCol = new THREE.Color(); private mistAmt = 0;
+  /** liga a bruma do mapa (0 = sem bruma) */
+  mist(col: THREE.Color, amt: number) { this.mistCol = col; this.mistAmt = amt; const c = U.mistC.value.copy(col); if (!this.linear) c.convertLinearToSRGB(); U.mistK.value.set(amt, REALISM.mist.height, REALISM.mist.size * 6.5, U.mistK.value.w); }
   /** lê a visão da simulação; duas passadas de borrão 1-2-1 arredondam os quadradinhos */
   update(visible: ArrayLike<number>, explored: ArrayLike<number>, snap = false) {
     const { w, h, goal, tmp } = this;
@@ -87,11 +100,12 @@ export class FogOfWar {
   }
   /** a visão abre e fecha suave, a cada quadro */
   tick(dt: number) {
+    U.mistK.value.w = (U.mistK.value.w + dt * REALISM.mist.wind) % 4096;
     if (!this.moving) return;
     const k = 1 - Math.exp(-dt / FOW.fade * 2.2), { cur, goal, data } = this; let far = false;
     for (let i = 0; i < cur.length; i++) { const d = goal[i] - cur[i]; if (d > 1 || d < -1) { cur[i] += d * k; far = true; } else cur[i] = goal[i]; data[(i >> 1) * 4 + (i & 1)] = cur[i]; }
     for (let i = 0; i < this.pc.length; i++) { const d = this.pg[i] - this.pc[i]; if (d > 1 || d < -1) { this.pc[i] += d * k; far = true; } else this.pc[i] = this.pg[i]; data[i * 4 + 2] = this.pc[i]; }
     this.moving = far; this.tex.needsUpdate = true;
   }
-  dispose() { U.fowK.value.w = 0; this.tex.dispose(); }
+  dispose() { U.fowK.value.w = 0; U.mistK.value.x = 0; this.tex.dispose(); }
 }

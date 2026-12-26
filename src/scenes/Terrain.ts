@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MAP_H, MAP_W, TILE, WORLD_H, WORLD_W, type Biome } from '../config';
 import { withFow } from './FogOfWar';
+import { MIRROR, REALISM, rippleTexture } from './Realism';
 import { groundTextures } from './groundTex';
 import { terrainRuts, type Pt2 } from '../ui/sprites';
 
@@ -15,7 +16,7 @@ export const TERRAIN = {
   /** variação de claro e escuro em escala larga */
   macro: 0.34,
   /** água: cor rasa, cor funda, tamanho e velocidade das ondas */
-  shallow: 0x3c4a3c, deep: 0x10201f, waves: 0.09, waveSpeed: 0.55,
+  shallow: 0x3a4a38, deep: 0x0c1a1a, waves: 0.34, waveSpeed: 0.55,
   /** resolução do mapa de camadas (pixels por lado) */
   splat: 768,
 };
@@ -82,20 +83,20 @@ function marks(bases: Pt2[], oil: Uint16Array, road: Pt2[], bump: boolean) {
 
 export interface Ground { mesh: THREE.Mesh; splat: Splat; tick(t: number): void; dispose(): void }
 
-export function buildGround(o: { terrain: Uint8Array; oil: Uint16Array; biome: Biome; town: boolean; city?: boolean; bases: Pt2[]; road: Pt2[]; low: boolean; aniso: number; sky: THREE.Color }): Ground {
+export function buildGround(o: { terrain: Uint8Array; oil: Uint16Array; biome: Biome; town: boolean; city?: boolean; bases: Pt2[]; road: Pt2[]; low: boolean; aniso: number; sky: THREE.Color; /** chão encharcado: 0 = seco, 1 = cheio de poças */ wet?: number }): Ground {
   const G = groundTextures(o.city ? 'city' : o.town ? 'town' : o.biome, o.low, o.aniso), sp = buildSplat(o.terrain, o.oil, o.bases, o.road, o.low);
   const map = marks(o.bases, o.oil, o.road, false), bump = o.low ? null : marks(o.bases, o.oil, o.road, true);
   const time = { value: 0 };
   const m = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 1.6, roughness: 0.95, metalness: 0, envMapIntensity: 0.5, color: o.biome === 'snow' ? 0xc4ccd8 : 0xffffff });
-  const P = TERRAIN, f = (n: number) => n.toFixed(4), v = (c: THREE.Vector3 | THREE.Color) => { const a = c.toArray(); return `vec3(${f(a[0])},${f(a[1])},${f(a[2])})`; };
+  const wetK = o.low ? 0 : o.wet ?? 0, P = TERRAIN, f = (n: number) => n.toFixed(4), v = (c: THREE.Vector3 | THREE.Color) => { const a = c.toArray(); return `vec3(${f(a[0])},${f(a[1])},${f(a[2])})`; };
   m.onBeforeCompile = sh => {
-    withFow(sh); Object.assign(sh.uniforms, { gCol: { value: G.col }, gNor: { value: G.nor }, gSplat: { value: sp.tex }, gTime: time });
+    withFow(sh); Object.assign(sh.uniforms, { gCol: { value: G.col }, gNor: { value: G.nor }, gSplat: { value: sp.tex }, gTime: time, gRip: { value: rippleTexture() } }, MIRROR);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = (modelMatrix * vec4(transformed, 1.0)).xz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 precision highp sampler2DArray;
-varying vec2 vG; uniform sampler2DArray gCol, gNor; uniform sampler2D gSplat; uniform float gTime;
-float gWater, gRough; vec3 gN;
+varying vec2 vG; uniform sampler2DArray gCol, gNor; uniform sampler2D gSplat, gRip, gMir; uniform mat4 gMirM; uniform float gTime, gMirK; uniform vec3 gSky;
+float gWater, gRough, gPud = 0.0, gDamp = 0.0; vec3 gN, gRef = vec3(0.0);
 float gBlend(float w, float ha, float hb) { return smoothstep(0.5 - ${f(0.5 - P.edge)}, 0.5 + ${f(0.5 - P.edge)}, w + (hb - ha) * ${f(P.edge)} * (1.0 - abs(w * 2.0 - 1.0))); }`)
       .replace('#include <map_fragment>', `
 vec2 gU = vG / ${f(P.repeat)}, gU2 = mat2(0.8, 0.6, -0.6, 0.8) * vG / ${f(P.repeat * 1.9)};
@@ -111,23 +112,33 @@ gC *= 1.0 + (gMac - 0.5) * ${f(P.macro * 2)};
 gC *= mix(0.72, 1.08, smoothstep(0.15, 0.6, gNn.b));   // frestas mais escuras
 gC *= texture2D(map, vMapUv).rgb * 2.0;
 gN = vec3((gNn.r - 0.5) * 2.0, 0.0, -(gNn.g - 0.5) * 2.0) * ${f(P.relief)};
-gRough = 0.96;
+gRough = mix(0.96, 0.7, gS.b * smoothstep(0.42, 0.72, gNn.b));   // topo das pedras do calçamento, polido pelo uso
 float wet = smoothstep(0.12, 0.5, gS.a); gC *= mix(1.0, 0.5, wet); gRough = mix(gRough, 0.45, wet);
+${wetK > 0 ? `float pB = texture2D(gRip, vG / 690.0).b * 0.62 + texture2D(gRip, vG / 263.0 + 0.37).b * 0.38 + (0.5 - gNn.b) * 0.12;
+float pG = max(gS.g * 0.95, gS.b * 0.8) * (1.0 - wet), pH = smoothstep(${f(0.74 - wetK * 0.14)}, ${f(0.83 - wetK * 0.14)}, pB) * pG, pW = smoothstep(${f(0.812 - wetK * 0.14)}, ${f(0.83 - wetK * 0.14)}, pB) * smoothstep(0.3, 0.6, pG);
+gC *= mix(1.0, 0.56, pH) * mix(1.0, 0.5, pW); gPud = pW; gDamp = pH; gRough = mix(mix(gRough, 0.2, pH * 0.85), 0.04, pW); gN *= 1.0 - 0.94 * pW;   // barro úmido em volta, poça lisa no meio` : ''}
 gWater = smoothstep(0.47, 0.55, gS.a + (gNn.b - 0.5) * 0.05);
 if (gWater > 0.001) {
-  vec2 w1 = vG / 46.0 + vec2(gTime, gTime * 0.6) * ${f(P.waveSpeed)}, w2 = vG / 27.0 - vec2(gTime * 0.7, -gTime) * ${f(P.waveSpeed)};
-  vec2 wv = vec2(cos(w1.x + sin(w1.y * 1.3)) + 0.6 * cos(w2.x * 1.7 + w2.y), cos(w1.y * 1.2 + sin(w1.x)) + 0.6 * sin(w2.y * 1.5 - w2.x)) * ${f(P.waves)};
-  float dp = smoothstep(0.5, 0.98, gS.a); vec3 wc = mix(${v(new THREE.Color(P.shallow))}, ${v(new THREE.Color(P.deep))}, dp);
+  vec2 w1 = vG / 176.0 + vec2(gTime, gTime * 0.6) * ${f(P.waveSpeed * 0.035)}, w2 = vG / 71.0 - vec2(gTime * 0.7, -gTime) * ${f(P.waveSpeed * 0.05)};
+  vec2 wv = ((texture2D(gRip, w1).rg - 0.5) * 1.1 + (texture2D(gRip, w2).rg - 0.5) * 0.9) * ${f(P.waves)};
+  float dp = smoothstep(0.5, 0.86, gS.a); vec3 wc = mix(gC * vec3(0.8, 0.95, 0.82) + ${v(new THREE.Color(P.shallow))} * 0.35, ${v(new THREE.Color(P.deep))}, sqrt(dp)); // no raso aparece o fundo
   vec3 vd = normalize(cameraPosition - vec3(vG.x, 0.0, vG.y)); vec3 wn = normalize(vec3(wv.x, 1.0, wv.y));
-  float fr = pow(1.0 - max(dot(vd, wn), 0.0), 3.0); wc = mix(wc, ${v(o.sky)}, clamp(fr * 1.1 + 0.06, 0.0, 0.8));
+  float fr = clamp(pow(1.0 - max(dot(vd, wn), 0.0), 3.0) * 1.6 + 0.1, 0.0, 0.8);
+  vec4 mq = gMirM * vec4(vG.x, 0.0, vG.y, 1.0), mr = gMirK > 0.0 ? textureLod(gMir, mq.xy / mq.w + wv * ${f(REALISM.mirror.ripple / P.waves)} * vec2(1.0, 1.6), 0.6) : vec4(0.0);
+  gRef = gWater * mix(gSky * fr * 0.7, mr.rgb * gMirK, mr.a); wc *= 1.0 - max(fr * 0.6, mr.a * gMirK * 0.8);
   wc += 0.16 * smoothstep(0.62, 0.53, gS.a) * smoothstep(0.42, 0.7, gMac + 0.12 * sin(gTime * 1.4 + vG.x * 0.05 + vG.y * 0.07)); // espuma na margem
-  gC = mix(gC, wc, gWater); gN = mix(gN, vec3(wv.x, 0.0, wv.y), gWater); gRough = mix(gRough, 0.13, gWater);
+  gC = mix(gC, wc, gWater); gN = mix(gN, vec3(wv.x, 0.0, wv.y), gWater); gRough = mix(gRough, 0.09, gWater);
 }
+${wetK > 0 ? `if (gDamp > 0.01) { // poça espelha nítido; barro úmido espelha borrado
+  vec4 mq = gMirM * vec4(vG.x, 0.0, vG.y, 1.0), mr = gMirK > 0.0 ? textureLod(gMir, mq.xy / mq.w, mix(${f(REALISM.mirror.blur)}, 0.0, gPud)) : vec4(0.0);
+  float ds = 1.0 - gWater, rk = mix(gDamp * 0.22, 0.85, gPud) * ds; gRef += mix(gSky * 0.2, mr.rgb * gMirK, mr.a) * rk; gC *= 1.0 - rk * mix(0.25, 0.8, mr.a);
+}` : ''}
 diffuseColor.rgb *= gC;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gRef;')
       .replace('#include <normal_fragment_maps>', `normal = normalize((viewMatrix * vec4(normalize(vec3(gN.x, 1.0, gN.z)), 0.0)).xyz);\n${bump ? 'vec3 gFlat = normal;\n#include <normal_fragment_maps>\nnormal = normalize(mix(normal, gFlat, gWater));' : ''}`);
   };
-  m.customProgramCacheKey = () => 'chao' + (bump ? 1 : 0) + WORLD_W + o.sky.getHexString();
+  m.customProgramCacheKey = () => 'chao' + (bump ? 1 : 0) + wetK + WORLD_W + o.sky.getHexString();
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W, WORLD_H), m);
   mesh.rotation.x = -Math.PI / 2; mesh.position.set(WORLD_W / 2, 0, WORLD_H / 2); mesh.receiveShadow = true;
   return { mesh, splat: sp, tick(t) { time.value = t; }, dispose() { G.dispose(); sp.tex.dispose(); map.dispose(); bump?.dispose(); m.dispose(); mesh.geometry.dispose(); } };

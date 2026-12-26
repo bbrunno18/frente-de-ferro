@@ -115,7 +115,7 @@ if (vHide * ${VEG.reveal.toFixed(2)} > fract(52.9829189 * fract(dot(floor(gl_Fra
   m.customProgramCacheKey = () => 'folha' + key; mats.set(key, m); return m;
 }
 let rockMat: THREE.MeshStandardMaterial | null = null;
-export const rockMaterial = () => (rockMat ??= new THREE.MeshStandardMaterial({ map: tex(pedras), roughness: 0.96, metalness: 0, envMapIntensity: 0.3 }));
+export const rockMaterial = () => (rockMat ??= new THREE.MeshStandardMaterial({ map: tex(pedras), bumpMap: tex(pedras), bumpScale: 2.2, roughness: 0.86, metalness: 0, envMapIntensity: 0.4 }));
 export function rockGeometry(i: number): THREE.BufferGeometry {
   const r = ROCK_MESHES[i], g = new THREE.BufferGeometry(), u = r.u.map((v, k) => (k % 2 ? 1 - v : (i + Math.min(0.998, Math.max(0.002, v))) / 3));
   g.setAttribute('position', new THREE.Float32BufferAttribute(r.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(r.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(r.i); return g;

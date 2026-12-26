@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TILE } from '../config';
+import { REALISM } from './Realism';
 
 /**
  * Iluminação cinematográfica do campo de batalha.
@@ -26,19 +27,19 @@ export const LIGHTING = {
   sunMoodTint: 0.35,
   /** compensa a luz física do three.js na escala deste jogo (1 = valor do preset) */
   sunScale: 1.7,
-  /** posição do sol relativa ao mapa (preset: x = 0,6·mapa, altura 65 para mapa 96, z = 0,4·mapa) */
-  sunDir: new THREE.Vector3(0.6 * 96, 65, 0.4 * 96).normalize(),
+  /** direção do sol: vem de REALISM.sun (sol baixo, sombra caindo para o lado e à vista do jogador) */
+  sunDir: REALISM.sun.clone().normalize(),
   sunDistance: 1000,
   /** sombras: resolução (celular usa a menor), viés contra "shadow acne" e suavidade da borda */
   shadowMapSize: 2048,
   shadowMapSizeMobile: 1024,
   shadowBias: -0.0005,
   shadowNormalBias: 0.6,
-  shadowRadius: 1.6,
+  shadowRadius: REALISM.shadowSoft,
 };
 
 /** Pós-processamento: brilho (bloom) só no que é bem claro — disparos, explosões, cristais, faróis. */
-export const BLOOM = { strength: 0.45, radius: 0.4, threshold: 0.88 };
+export const BLOOM = { strength: 0.45, radius: 0.4, threshold: REALISM.glow.threshold };
 
 export interface MapMood { haze: string; sun: number; sunI: number; hemi: number }
 
@@ -76,7 +77,7 @@ export function setupCinematicLighting(
   // 5. Sol principal com sombra
   const sunColor = new THREE.Color(L.sunColor);
   if (mood) sunColor.lerp(new THREE.Color(mood.sun), L.sunMoodTint);
-  const sunLight = new THREE.DirectionalLight(sunColor, L.sunIntensity * L.sunScale);
+  const sunLight = new THREE.DirectionalLight(sunColor, L.sunIntensity * L.sunScale * REALISM.sunGain);
   sunLight.castShadow = opts.shadows !== false;
   const ms = opts.mobile ? L.shadowMapSizeMobile : L.shadowMapSize;
   sunLight.shadow.mapSize.set(ms, ms);

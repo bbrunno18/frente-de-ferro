@@ -2,6 +2,7 @@ import tijolo from '../assets/nature/tijolo.webp?url';
 import zinco from '../assets/nature/zinco.webp?url';
 import tabua from '../assets/nature/tabua.webp?url';
 import { withFow } from '../scenes/FogOfWar';
+import { bevelBox } from '../scenes/Realism';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DEFS, FACTIONS, Faction, Kind, TILE } from '../config';
@@ -247,12 +248,13 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.54, 0.5), wScr * 0.45 * ${
 }
 
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
-export function mat(color: string | number, o: { metal?: number; rough?: number; emissive?: string | number; ei?: number; opacity?: number; grain?: boolean; pat?: Pattern; camo?: { a: string; b: string; s: number } } = {}): THREE.MeshStandardMaterial {
+export function mat(color: string | number, o: { metal?: number; rough?: number; emissive?: string | number; ei?: number; opacity?: number; grain?: boolean; /** verniz por cima da pintura (0 a 1) */ coat?: number; pat?: Pattern; camo?: { a: string; b: string; s: number } } = {}): THREE.MeshStandardMaterial {
   const useGrain = o.grain ?? (!o.emissive && (o.opacity ?? 1) >= 1);
-  const key = `${color}|${o.metal ?? 0.3}|${o.rough ?? 0.6}|${o.emissive ?? ''}|${o.ei ?? 0}|${o.opacity ?? 1}|${useGrain ? 1 : 0}|${o.camo ? o.camo.a + o.camo.b + o.camo.s : ''}|${o.pat ?? ''}`;
+  const key = `${color}|${o.metal ?? 0.3}|${o.rough ?? 0.6}|${o.emissive ?? ''}|${o.ei ?? 0}|${o.opacity ?? 1}|${useGrain ? 1 : 0}|${o.camo ? o.camo.a + o.camo.b + o.camo.s : ''}|${o.pat ?? ''}|${o.coat ?? 0}`;
   let m = matCache.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({
+    m = new (o.coat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
+      ...(o.coat ? { clearcoat: o.coat, clearcoatRoughness: o.coat < 0.4 ? 0.34 : 0.14 } : {}),
       color, metalness: o.metal ?? 0.3, roughness: o.rough ?? 0.6,
       emissive: o.emissive ?? 0x000000, emissiveIntensity: o.ei ?? 0,
       transparent: (o.opacity ?? 1) < 1, opacity: o.opacity ?? 1,
@@ -269,10 +271,12 @@ export function mat(color: string | number, o: { metal?: number; rough?: number;
 }
 
 type M = THREE.Material;
+/** acabamento dos modelos, conforme a qualidade escolhida: contorno desenhado, quinas biseladas e força da mancha sob a peça */
+export const FINISH = { outline: true, bevel: false, blob: 1, coat: 0 };
 const box = (w: number, h: number, d: number, m: M, x = 0, y = 0, z = 0) => {
-  const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y + h / 2, z); return o;
+  const o = new THREE.Mesh(FINISH.bevel ? bevelBox(w, h, d) : new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y + h / 2, z); return o;
 };
-const cyl = (rt: number, rb: number, h: number, m: M, x = 0, y = 0, z = 0, seg = 14) => {
+const cyl = (rt: number, rb: number, h: number, m: M, x = 0, y = 0, z = 0, seg = FINISH.bevel && rb > 3 ? 24 : 14) => {
   const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.position.set(x, y + h / 2, z); return o;
 };
 const sph = (r: number, m: M, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, half = false) => {
@@ -283,7 +287,7 @@ const cone = (r: number, h: number, m: M, x = 0, y = 0, z = 0, seg = 5) => {
   const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), m); o.position.set(x, y + h / 2, z); return o;
 };
 const prism = (w: number, h: number, d: number, m: M, x = 0, y = 0, z = 0) => {
-  const g = new THREE.CylinderGeometry(1, 1, w, 3);
+  const g = new THREE.CylinderGeometry(1, 1, w, 3).toNonIndexed(); g.computeVertexNormals(); // cada água do telhado é plana
   const o = new THREE.Mesh(g, m);
   o.rotation.z = Math.PI / 2; o.rotation.x = -Math.PI / 2; // cumeeira para cima
   o.scale.set(d / 1.74, 1, h / 1.5);
@@ -330,7 +334,7 @@ function mil(hex: string, k: number): string {
 }
 /** Materiais PBR (ajuste fino): aço pesado em vez de plástico colorido. */
 export const PBR = {
-  armor: { metal: 0.55, rough: 0.42 },                        // blindagem pintada
+  armor: { metal: 0.18, rough: 0.5 },                         // blindagem pintada: tinta não é metal; o brilho vem do verniz por cima
   darkSteel: { color: '#1e2226', metal: 0.85, rough: 0.35 },  // esteiras, canos de canhão, estruturas internas
   glow: { ei: 1.8 },                                          // faróis, visores e núcleos de energia
 };
@@ -358,7 +362,7 @@ setLampLight(false);
 function palette(f: Faction) {
   const P = FACTIONS[f], C = CAMO[f];
   return {
-    main: mat(body(f), { metal: PBR.armor.metal, rough: PBR.armor.rough, camo: { a: C.a, b: C.b, s: 0.11 } }), // blindagem pintada com desgaste metálico
+    main: mat(body(f), { metal: PBR.armor.metal, rough: PBR.armor.rough, coat: FINISH.coat, camo: { a: C.a, b: C.b, s: 0.11 } }), // blindagem pintada com desgaste metálico
     light: mat(mil(P.main, 0.35), { metal: 0.3, rough: 0.7 }),
     dark: mat(new THREE.Color(BODY[f]).multiplyScalar(0.55).getStyle(), { metal: 0.45, rough: 0.7 }),
     accent: mat(P.accent, { metal: 0.1, rough: 0.6 }),
@@ -374,7 +378,7 @@ function palette(f: Faction) {
     rust: mat('#7d5a43', { metal: 0.3, rough: 0.85, pat: 'zinco' }), // chapa enferrujada
     lamp: mat('#e8dcb4', { metal: 0.2, rough: 0.25, emissive: '#d9b46a', ei: 0.5 }), // faróis de blecaute (pouca luz) // faróis e visores acesos (pegam o bloom)
     red: mat('#b8392c', { metal: 0, rough: 0.5, emissive: '#5a120a', ei: 0.5 }),
-    glass: mat('#3c4a50', { metal: 0.85, rough: 0.12, emissive: '#0c1a1f', ei: 0.2, opacity: 0.9 }),
+    glass: mat('#3c4a50', { metal: 0.85, rough: 0.12, emissive: '#0c1a1f', ei: 0.2, opacity: 0.9, coat: 1 }),
     crystal: mat('#16130f', { metal: 0.3, rough: 0.12 }), // petróleo cru
     skin: mat('#a88a6c', { metal: 0, rough: 0.85 }),
     // materiais de época: madeira, tijolo, zinco corrugado, lona, latão e tambores de combustível
@@ -708,6 +712,7 @@ const tube = (r1: number, r2: number, len: number, m: M, x: number, y: number, z
 
 function buildUnit(kind: Kind, f: Faction): THREE.Group {
   const g = new THREE.Group(), c = palette(f);
+  if (DEFS[kind].armor === 'air') c.main = mat(body(f), { metal: 0.35, rough: 0.55, coat: 0.45, camo: { a: CAMO[f].a, b: CAMO[f].b, s: 0.11 } }); // pintura de avião leva verniz
   /** esteiras: correia, 6 rodas de apoio, roda motriz, roda guia e roletes de retorno */
   const tracks = (L: number, Wd: number, skirt = true) => {
     for (const z of [-Wd / 2, Wd / 2]) {
@@ -1086,7 +1091,17 @@ function buildUnit(kind: Kind, f: Faction): THREE.Group {
   return g;
 }
 let propM: THREE.MeshBasicMaterial | null = null;
-const propMat = () => propM ??= new THREE.MeshBasicMaterial({ color: 0x1a1a18, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+/** borrão de movimento da hélice: rastro das pás e o anel amarelo das pontas */
+const propMat = () => {
+  if (propM) return propM;
+  const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d')!, im = x.createImageData(S, S);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const u = (i + 0.5) / S * 2 - 1, v = (j + 0.5) / S * 2 - 1, r = Math.hypot(u, v), p = (j * S + i) * 4, tip = r > 0.87 && r < 0.97, k = Math.abs(Math.cos(Math.atan2(v, u) * 1.5)) ** 10;
+    im.data[p] = tip ? 196 : 22; im.data[p + 1] = tip ? 158 : 22; im.data[p + 2] = tip ? 58 : 20; im.data[p + 3] = r > 0.98 ? 0 : 255 * (tip ? 0.3 : 0.1 + 0.26 * k * (1 - r * 0.5));
+  }
+  x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return propM = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+};
 
 // ---------- otimização: funde malhas por material e desenha contornos ----------
 const edgeMats = new Map<THREE.Material, THREE.LineBasicMaterial>();
@@ -1148,10 +1163,10 @@ function aoBlob(w: number, d: number, strength: number): THREE.Mesh {
 export function buildModel(kind: Kind, f: Faction, ao = false): THREE.Group {
   const glb = DEFS[kind].building ? null : glbModel(kind, f);
   const g = glb ?? (DEFS[kind].building ? buildStructure(kind, f) : buildUnit(kind, f));
-  if (!glb) optimize(g, DEFS[kind].building || DEFS[kind].category !== 'infantry');
+  if (!glb) optimize(g, FINISH.outline && (DEFS[kind].building || DEFS[kind].category !== 'infantry'));
   if (ao && DEFS[kind].armor !== 'air') {
     const bb = new THREE.Box3().setFromObject(g), sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
-    const b = aoBlob(sz.x * 1.55 + 6, sz.z * 1.55 + 6, DEFS[kind].building ? 0.62 : 0.5);
+    const b = aoBlob(sz.x * 1.55 + 6, sz.z * 1.55 + 6, (DEFS[kind].building ? 0.62 : 0.5) * FINISH.blob);
     b.position.x = c.x; b.position.z = c.z; g.add(b);
   }
   g.traverse(o => {
