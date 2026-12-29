@@ -11,3 +11,7 @@ ios/App/Pods/
 ios/App/build/
 dist-site/
 dist-demo/
+
+# loja: segredos e arquivos locais da Cloudflare
+.dev.vars*
+.wrangler/

@@ -31,7 +31,7 @@ export function openFull(host: HTMLElement, done: () => void, o: { why?: string;
   const form = (msg = '') => {
     w.innerHTML = `<form class="panel sheet"><h2>Ativar o jogo completo</h2>
       <p class="hint">Cole aqui o código ou o link que você recebeu depois do pagamento.</p>
-      <textarea id="fu-code" rows="3" autocomplete="off" spellcheck="false" placeholder="FF1…" aria-label="Código de ativação"></textarea>
+      <textarea id="fu-code" rows="3" autocomplete="off" spellcheck="false" placeholder="FF2…" aria-label="Código de ativação"></textarea>
       <p class="pf-msg" role="alert">${msg}</p>
       <div class="btns"><button type="submit" class="go">Ativar</button><button type="button" id="fu-back">Voltar</button></div></form>`;
     const t = w.querySelector('textarea')!; t.focus();

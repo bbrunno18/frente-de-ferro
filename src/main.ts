@@ -55,7 +55,7 @@ async function boot() {
   sfx.setMuted(Storage.data.muted);
   voice.prepare();
   menu = new Menu(document.getElementById('app')!, startMatch);
-  // link de ativação recebido depois do pagamento: …/jogar/#ativar=FF1…
+  // link de ativação recebido depois do pagamento: …/jogar/#ativar=FF2…
   const activate = () => {
     const m = location.hash.match(/^#ativar=(.*)$/); if (!m) return;
     history.replaceState(null, '', location.pathname + location.search);

@@ -1,6 +1,7 @@
 import qrcode from 'qrcode-generator';
 import { FACTIONS, FREE_FACTIONS, type Faction } from '../src/config';
 import { insignia } from '../src/ui/insignia';
+import { Compra, lojaAberta } from './compra';
 import { JOGO, LOJA } from './config';
 import { novoPedido, pixCopiaCola } from './pix';
 
@@ -12,6 +13,12 @@ const reais = LOJA.preco.toLocaleString('pt-BR', { style: 'currency', currency: 
 todos('[data-preco]', e => { e.textContent = reais; });
 todos<HTMLAnchorElement>('[data-email]', e => { e.textContent = LOJA.email; e.href = 'mailto:' + LOJA.email; });
 { const v = LOJA.vendedor; $('[data-vendedor]').textContent = [v.nome, v.documento, v.endereco].filter(Boolean).join(', '); }
+/** venda automática, quando o servidor da loja estiver ligado; se não, vale a venda conferida à mão, mais abaixo */
+const auto = lojaAberta(LOJA.api).then(l => {
+  if (!l) return null; const p = (l.preco / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }), v = l.vendedor;
+  todos('[data-preco]', e => { e.textContent = p; }); $('[data-vendedor]').textContent = [v.nome, v.documento, v.endereco].filter(Boolean).join(', '); todos<HTMLAnchorElement>('[data-email]', e => { e.textContent = v.email; e.href = 'mailto:' + v.email; });
+  document.documentElement.classList.add('auto'); return new Compra($<HTMLDialogElement>('#compra'), LOJA.api, l);
+});
 const topo = $('.topo'), h1 = $('.hero h1');
 new IntersectionObserver(([e]) => topo.classList.toggle('cheio', !e.isIntersecting), { rootMargin: '-90px 0px 0px' }).observe(h1);
 
@@ -94,6 +101,9 @@ function avisar(p: Pedido) {
 }
 document.addEventListener('click', e => {
   if (!(e.target as HTMLElement).closest('[data-comprar]')) return;
-  dlg.showModal(); const p = guardado(); if (p?.id && p.email) pagar(p); else dados();
+  void auto.then(c => { if (dlg.open) return; if (c) return c.abre(); dlg.showModal(); const p = guardado(); if (p?.id && p.email) pagar(p); else dados(); });
 });
+// link "ver o pedido" que vai no e-mail: …/#pedido=FFXXXXXXX.chave
+const doLink = () => { const m = location.hash.match(/^#pedido=(FF[A-Z0-9]+\.[0-9a-f]+)$/); if (!m) return; history.replaceState(null, '', location.pathname); void auto.then(c => c?.abre(m[1])); };
+doLink(); window.addEventListener('hashchange', doLink);
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });

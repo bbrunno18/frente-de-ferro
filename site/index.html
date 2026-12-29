@@ -103,8 +103,10 @@ if (/[?&]sala=/.test(location.search) || /^#ativar=/.test(location.hash)) locati
     </table>
     <ol class="passos">
       <li><b>Pague com Pix</b> O site mostra o QR Code e o código para copiar.</li>
-      <li><b>Avise que pagou</b> Um toque manda o número do seu pedido.</li>
-      <li><b>Receba o seu link</b> Assim que o Pix for conferido, chega um link. Abra e o jogo completo é ativado na hora.</li>
+      <li class="so-manual"><b>Avise que pagou</b> Um toque manda o número do seu pedido.</li>
+      <li class="so-manual"><b>Receba o seu link</b> Assim que o Pix for conferido, chega um link. Abra e o jogo completo é ativado na hora.</li>
+      <li class="so-auto"><b>Espere uns segundos</b> A tela percebe que o Pix caiu e libera o jogo na hora.</li>
+      <li class="so-auto"><b>Guarde o e-mail</b> O link também vai para você, para ativar os outros aparelhos.</li>
     </ol>
   </div>
 </section>
@@ -114,9 +116,9 @@ if (/[?&]sala=/.test(location.search) || /^#ativar=/.test(location.hash)) locati
   <div>
     <details><summary>Preciso instalar alguma coisa?</summary><p>Não. O jogo abre no navegador, no celular ou no computador. Se quiser, adicione à tela inicial e ele abre como um aplicativo.</p></details>
     <details><summary>Roda no meu celular?</summary><p>Funciona melhor em aparelhos com 3 GB de memória ou mais, com o Chrome ou o Safari atualizados. Em aparelhos mais simples, o jogo começa sozinho no modo leve. Em Configurações há um teste do aparelho e da conexão.</p></details>
-    <details><summary>Quanto tempo leva para receber o código?</summary><p>Uma pessoa confere cada Pix, então não é automático. Costuma depender do horário: à noite pode ficar para o dia seguinte. O jogo grátis já funciona enquanto você espera.</p></details>
+    <details><summary>Quanto tempo leva para receber o código?</summary><p class="so-auto">Alguns segundos depois do Pix. O jogo é liberado na própria tela e o link também vai para o seu e-mail. Se não chegar, olhe a caixa de spam ou toque em Comprar e depois em "Já comprei e perdi o link".</p><p class="so-manual">Uma pessoa confere cada Pix, então não é automático. Costuma depender do horário: à noite pode ficar para o dia seguinte. O jogo grátis já funciona enquanto você espera.</p></details>
     <details><summary>O código vale em mais de um aparelho?</summary><p>Sim. Guarde a mensagem: o mesmo código ativa o seu celular e o seu computador. Ele leva o seu nome e é só seu.</p></details>
-    <details><summary>Comprei e me arrependi. E agora?</summary><p>Você tem 7 dias para desistir da compra e receber o dinheiro de volta. Basta responder à mensagem do pedido ou escrever para <a data-email></a>.</p></details>
+    <details><summary>Comprei e me arrependi. E agora?</summary><p>Você tem 7 dias para desistir da compra e receber o dinheiro de volta. <span class="so-auto">Abra o e-mail da compra e toque em "Ver o pedido ou pedir a devolução".</span> Também basta responder à mensagem do pedido ou escrever para <a data-email></a>.</p></details>
     <details><summary>Meus amigos também precisam comprar?</summary><p>Não. Quem tem a Edição Completa cria a sala, e os amigos entram de graça pelo convite, com os exércitos e as tropas novas liberados naquela partida.</p></details>
     <details><summary>É para qual idade?</summary><p>O jogo mostra combates da Segunda Guerra, com sangue. Recomendamos a partir de 16 anos. Não usamos símbolos nazistas.</p></details>
   </div>
@@ -127,7 +129,7 @@ if (/[?&]sala=/.test(location.search) || /^#ativar=/.test(location.hash)) locati
 
 <footer class="rodape">
   <p><b>Frente de Ferro</b>, um jogo de <span data-vendedor></span>. Contato: <a data-email></a></p>
-  <p><a href="./privacidade.html">Política de privacidade</a> <a href="https://github.com/bbrunno18/frente-de-ferro" rel="noopener">Código no GitHub</a></p>
+  <p><a href="./termos.html">Termos e condições</a> <a href="./privacidade.html">Política de privacidade</a> <a href="https://github.com/bbrunno18/frente-de-ferro" rel="noopener">Código no GitHub</a></p>
 </footer>
 
 <dialog id="compra" aria-labelledby="c-t"></dialog>

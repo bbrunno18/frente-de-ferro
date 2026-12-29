@@ -3,6 +3,8 @@
  * Tudo aqui aparece no site: não coloque senha nem a chave que assina os códigos.
  */
 export const LOJA = {
+  /** endereço do servidor da loja (pasta loja/). '.' = o mesmo endereço do site. Sem servidor, o site usa a venda conferida à mão */
+  api: '.',
   preco: 9.9,
   pix: { chave: 'bbrunno20@hotmail.com', /** até 25 letras, sem acento */ nome: 'BRUNNO ALMEIDA', /** até 15 letras, sem acento */ cidade: 'BRASILIA' },
   email: 'bbrunno18@yahoo.com.br',

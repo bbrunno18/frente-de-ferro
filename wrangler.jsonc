@@ -1,0 +1,12 @@
+{
+  // Loja e site do Frente de Ferro na Cloudflare. Passo a passo: loja/LEIA-ME.md
+  "name": "frente-de-ferro",
+  "main": "loja/index.ts",
+  "compatibility_date": "2026-12-01",
+  "keep_vars": true, // não apaga os ajustes feitos no painel
+  "build": { "command": "npm run build:site" },
+  "assets": { "directory": "dist-site", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "frente-de-ferro-loja" }], // sem id: a Cloudflare cria o banco no primeiro envio
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "observability": { "enabled": true }
+}

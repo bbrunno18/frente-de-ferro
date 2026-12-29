@@ -15,6 +15,8 @@ export interface SaveData {
   prof?: import('./Rank').Prof;
   /** código da Edição Completa (src/premium/License.ts) */
   license?: string;
+  /** último dia em que a loja confirmou o código */
+  licenseSeen?: string;
   prologue: boolean;
   gameSpeed: number;
   lang: 'auto' | 'pt' | 'en';
