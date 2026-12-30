@@ -10,10 +10,12 @@ Enquanto faltar algum ajuste abaixo, o site continua com a venda conferida à m�
 
 1. Crie a conta grátis em https://dash.cloudflare.com/sign-up.
 2. Em **Workers & Pages**, toque em **Create application**, escolha **GitHub** e autorize o repositório `frente-de-ferro`.
-3. Confira os campos: comando de build **vazio**, comando de deploy `npx wrangler deploy`. Toque em **Save and Deploy**.
+3. Confira os campos: comando de build `npm run build:site`, comando de deploy `npx wrangler deploy`. O de build é obrigatório: sem ele o site não é montado e o envio falha. Toque em **Save and Deploy**.
 4. No fim aparece o seu endereço, parecido com `https://frente-de-ferro.SEU-NOME.workers.dev`. Abra: o site e o jogo já devem funcionar.
 
 O banco de dados é criado sozinho nesse primeiro envio. Daí em diante, todo envio para o GitHub atualiza o site.
+
+**Se o envio falhar com erro de autenticação no D1:** a chave que a Cloudflare cria para os envios pode vir sem permissão para o banco. Abra **My Profile → API Tokens**, edite a chave usada pelo projeto, acrescente **Account → D1 → Edit**, salve e repita o envio.
 
 Os ajustes dos próximos passos vão em **Settings → Variables and Secrets** do projeto. Use o tipo **Secret** para chaves e **Text** para o resto.
 
